@@ -1,0 +1,1 @@
+[{"inputs":[{"internalType":"bytes","name":"message","type":"bytes"},{"internalType":"bytes","name":"attestation","type":"bytes"}],"name":"mintUsdcToReserveHandler","outputs":[],"stateMutability":"nonpayable","type":"function"}]
