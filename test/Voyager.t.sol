@@ -10,6 +10,7 @@ import "../src/interfaces/IVoyager.sol";
 
 contract VoyagerTest is Test {
     Voyager public voyager;
+    string public chainId;
     UpgradeableERC20 public token;
     UpgradeableERC20 public route;
     UpgradeableERC20 public usdc;
@@ -30,6 +31,7 @@ contract VoyagerTest is Test {
     address public recipient;
 
     function setUp() public {
+        chainId = "80001";
         token = new UpgradeableERC20();
         token.initialize("TEST1", "TEST1");
         route = new UpgradeableERC20();
@@ -47,7 +49,8 @@ contract VoyagerTest is Test {
             address(native),
             gatewayContract,
             routerMiddleware,
-            bytes("routerMiddlewareAddress")
+            bytes("routerMiddlewareAddress"),
+            chainId
         );
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);

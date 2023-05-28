@@ -19,5 +19,8 @@
     "lint": "prettier \"./**\" --write --ignore-unknown"
   },
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "rimraf": "^5.0.1"
+  }
 }

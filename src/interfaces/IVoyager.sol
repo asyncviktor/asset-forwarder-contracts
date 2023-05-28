@@ -6,19 +6,16 @@ pragma solidity ^0.8.4;
 interface IVoyager {
     event FundsDeposited(
         uint256 amount,
-        uint256 originChainId,
         bytes32 destChainIdBytes,
         int64 relayerFeePct,
         uint256 depositId,
         address srcToken,
         bytes recipient,
-        address depositor,
-        address routerMiddleware
+        address depositor
     );
     event FundsPaid(
         bytes32 messageHash,
         address forwarder,
-        uint256 chainId,
         uint256 nonce,
         bytes routerAddress
     );

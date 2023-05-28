@@ -20,6 +20,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     using SafeERC20 for IERC20;
     using Address for address;
 
+    string public chainId;
     IWETH public immutable wrappedNativeToken;
     address public routerMiddleware;
     bytes32 public routerMiddlewareBase;
@@ -42,8 +43,10 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         address _routerMiddleware,
-        bytes memory _routerMiddlewareBase
+        bytes memory _routerMiddlewareBase,
+        string memory _chainId
     ) {
+        chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         routerMiddleware = _routerMiddleware;
         gatewayContract = _gatewayContract;
@@ -69,7 +72,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         _unpause();
     }
 
-    function chainId() internal view returns (uint256) {
+    function getChainId() internal view returns (uint256) {
         uint256 id;
         assembly {
             id := chainid()
@@ -100,14 +103,12 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
 
         emit FundsDeposited(
             amount,
-            chainId(),
             destChainIdBytes,
             relayerFeePct,
             newNonce,
             srcToken,
             recipient,
-            msg.sender,
-            routerMiddleware
+            msg.sender
         );
     }
 
@@ -149,7 +150,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         emit FundsPaid(
             messageHash,
             msg.sender,
-            chainId(),
             newNonce,
             relayData.routerAddress
         );
