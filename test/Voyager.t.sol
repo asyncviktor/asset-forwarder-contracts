@@ -48,7 +48,6 @@ contract VoyagerTest is Test {
         voyager = new Voyager(
             address(native),
             gatewayContract,
-            routerMiddleware,
             bytes("routerMiddlewareAddress"),
             chainId
         );

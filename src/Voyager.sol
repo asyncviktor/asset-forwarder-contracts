@@ -22,7 +22,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
 
     string public chainId;
     IWETH public immutable wrappedNativeToken;
-    address public routerMiddleware;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
     uint256 public depositNonce;
@@ -42,13 +41,11 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     constructor(
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
-        address _routerMiddleware,
         bytes memory _routerMiddlewareBase,
         string memory _chainId
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
-        routerMiddleware = _routerMiddleware;
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -57,9 +54,12 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     }
 
     function update(address value, uint index, bytes calldata value2) public {
-        if (index == 1) routerMiddleware = value;
-        else if (index == 2) gatewayContract = value;
-        else if (index == 3) routerMiddlewareBase = keccak256(value2);
+        if (index == 1) gatewayContract = value;
+        else if (index == 2) routerMiddlewareBase = keccak256(value2);
+    }
+
+    function updateChainId(string memory _newChainId) public {
+        chainId = _newChainId;
     }
 
     function pause() external onlyRole(PAUSER) whenNotPaused {
