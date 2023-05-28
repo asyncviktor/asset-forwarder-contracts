@@ -10,7 +10,7 @@ contract Native is ERC20 {
         string memory name_,
         string memory symbol_,
         uint8 decimals_
-    ) ERC20(name_, symbol_) {
+    ) ERC20(name_, symbol_, 18) {
         _decimals = decimals_;
         // only for testing purposes
         _mint(msg.sender, 1000000000000000000000000);

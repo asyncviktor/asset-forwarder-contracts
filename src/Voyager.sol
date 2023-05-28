@@ -21,8 +21,9 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     using Address for address;
 
     IWETH public immutable wrappedNativeToken;
-    // address public immutable usdcToken;
-    // address public immutable routeToken;
+    address public routerMiddleware;
+    bytes32 public routerMiddlewareBase;
+    address public gatewayContract;
     uint256 public depositNonce;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
@@ -30,12 +31,32 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     mapping(bytes32 => bool) public executeRecord;
 
     error MessageAlreadyExecuted();
+    error InvalidGateway();
+    error InvalidRequestSender();
+    error InvalidRefundData();
+    error InvalidRelayerFee();
+    error InvalidAmount();
+    error AmountTooLarge();
 
-    constructor(address _wrappedNativeTokenAddress) {
+    constructor(
+        address _wrappedNativeTokenAddress,
+        address _gatewayContract,
+        address _routerMiddleware,
+        bytes memory _routerMiddlewareBase
+    ) {
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
+        routerMiddleware = _routerMiddleware;
+        gatewayContract = _gatewayContract;
+        routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _setupRole(RESOURCE_SETTER, msg.sender);
         _setupRole(PAUSER, msg.sender);
+    }
+
+    function update(address value, uint index, bytes calldata value2) public {
+        if (index == 1) routerMiddleware = value;
+        else if (index == 2) gatewayContract = value;
+        else if (index == 3) routerMiddlewareBase = keccak256(value2);
     }
 
     function pause() external onlyRole(PAUSER) whenNotPaused {
@@ -63,11 +84,11 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         uint256 amount,
         int64 relayerFeePct
     ) external payable nonReentrant whenNotPaused {
-        require(SignedMath.abs(relayerFeePct) < 0.5e18, "Invalid relayer fee");
-        require(amount <= MAX_TRANSFER_SIZE, "Amount too large");
+        if (SignedMath.abs(relayerFeePct) > 0.5e18) revert InvalidRelayerFee();
+        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken) && msg.value > 0) {
-            require(msg.value == amount, "msg.value must match amount");
+            if (msg.value != amount) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}();
         } else
             IERC20(srcToken).safeTransferFrom(
@@ -85,51 +106,19 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             newNonce,
             srcToken,
             recipient,
-            msg.sender
+            msg.sender,
+            routerMiddleware
         );
     }
 
     function iRelay(
         RelayData memory relayData
-    )
-        external
-        payable
-        // uint256 amount,
-        // bytes32 srcChainId,
-        // uint256 relayerFeePct,
-        // uint256 depositId,
-        // address destToken,
-        // bytes memory recipient,
-        // bytes calldata depositor,
-        // bytes calldata routerAddress
-        nonReentrant
-        whenNotPaused
-    {
-        {
-            address _recipient = bytesToAddress(relayData.recipient);
-
-            if (relayData.destToken == address(wrappedNativeToken)) {
-                IERC20(relayData.destToken).safeTransferFrom(
-                    msg.sender,
-                    address(this),
-                    relayData.amount
-                );
-                _unwrapwrappedNativeTokenTo(
-                    payable(_recipient),
-                    relayData.amount
-                );
-            } else
-                IERC20(relayData.destToken).safeTransferFrom(
-                    msg.sender,
-                    _recipient,
-                    relayData.amount
-                );
-        }
+    ) external payable nonReentrant whenNotPaused {
+        // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
                 relayData.amount,
                 relayData.srcChainId,
-                relayData.relayerFeePct,
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
@@ -140,6 +129,22 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
+        address _recipient = bytesToAddress(relayData.recipient);
+
+        if (relayData.destToken == address(wrappedNativeToken)) {
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                address(this),
+                relayData.amount
+            );
+            _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
+        } else
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                _recipient,
+                relayData.amount
+            );
+
         uint256 newNonce = depositNonce++;
         emit FundsPaid(
             messageHash,
@@ -148,6 +153,31 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             newNonce,
             relayData.routerAddress
         );
+    }
+
+    function iReceive(
+        string calldata requestSender,
+        bytes memory packet
+    ) external returns (bytes memory) {
+        if (msg.sender != address(gatewayContract)) revert InvalidGateway();
+        if (routerMiddlewareBase != keccak256(bytes(requestSender)))
+            revert InvalidRequestSender();
+
+        (
+            bytes memory _recipient,
+            address[] memory tokens,
+            uint256[] memory amounts
+        ) = abi.decode(packet, (bytes, address[], uint256[]));
+
+        address recipient = bytesToAddress(_recipient);
+        uint256 count = tokens.length;
+
+        if (count != amounts.length) revert InvalidRefundData();
+
+        for (uint256 i = 0; i < tokens.length; i++) {
+            IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
+        }
+        return "";
     }
 
     function bytesToAddress(

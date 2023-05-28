@@ -15,8 +15,17 @@ contract VoyagerTest is Test {
     UpgradeableERC20 public usdc;
     Native public native;
     address public tokenAddress;
+    address public gatewayContract;
+    address public routerMiddleware;
+
     event ISendEvent(address);
     error MessageAlreadyExecuted();
+    error InvalidGateway();
+    error InvalidRequestSender();
+    error InvalidRefundData();
+    error InvalidRelayerFee();
+    error InvalidAmount();
+    error AmountTooLarge();
 
     address public recipient;
 
@@ -31,12 +40,22 @@ contract VoyagerTest is Test {
         UpgradeableERC20 token2 = new UpgradeableERC20();
         token2.initialize("TEST2", "TEST2");
 
+        gatewayContract = address(this);
+        routerMiddleware = address(2);
         native = new Native("Test2", "TEST", 18);
-        voyager = new Voyager(address(native));
+        voyager = new Voyager(
+            address(native),
+            gatewayContract,
+            routerMiddleware,
+            bytes("routerMiddlewareAddress")
+        );
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);
         usdc.approve(address(voyager), 10000000000000000);
         native.approve(address(voyager), 10000000000000000);
+        token.transfer(address(voyager), 10000000000000000);
+        usdc.transfer(address(voyager), 10000000000000000);
+        route.transfer(address(voyager), 10000000000000000);
     }
 
     function testISend() public {
@@ -66,6 +85,35 @@ contract VoyagerTest is Test {
             bytes("1231232132132132"),
             address(usdc),
             100000,
+            111803226717313
+        );
+    }
+
+    function testISendReverts() public {
+        vm.expectRevert(InvalidRelayerFee.selector);
+        voyager.iSend(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(route),
+            100000,
+            1118032267173130000
+        );
+
+        vm.expectRevert(AmountTooLarge.selector);
+        voyager.iSend(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(route),
+            1e37,
+            111803226717313
+        );
+
+        vm.expectRevert(InvalidAmount.selector);
+        voyager.iSend{value: 100000}(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(native),
+            1000,
             111803226717313
         );
     }
@@ -108,5 +156,49 @@ contract VoyagerTest is Test {
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
         voyager.iRelay{value: 100000}(relayData);
+    }
+
+    function testIRecieve() public {
+        address[] memory tokens = new address[](2);
+        uint[] memory amounts = new uint[](2);
+
+        amounts[0] = 1000;
+        amounts[1] = 1000;
+
+        tokens[0] = address(route);
+        tokens[1] = address(usdc);
+
+        bytes memory packet = abi.encode(
+            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            tokens,
+            amounts
+        );
+        voyager.iReceive("routerMiddlewareAddress", packet);
+    }
+
+    function testIRecieveReverts() public {
+        address[] memory tokens = new address[](2);
+        uint[] memory amounts = new uint[](1);
+
+        amounts[0] = 1000;
+
+        tokens[0] = address(route);
+        tokens[1] = address(usdc);
+
+        bytes memory packet = abi.encode(
+            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            tokens,
+            amounts
+        );
+        vm.startPrank(msg.sender);
+        vm.expectRevert(InvalidGateway.selector);
+        voyager.iReceive("routerMiddlewareAddress", packet);
+        vm.stopPrank();
+
+        vm.expectRevert(InvalidRequestSender.selector);
+        voyager.iReceive("routerMiddleware", packet);
+
+        vm.expectRevert(InvalidRefundData.selector);
+        voyager.iReceive("routerMiddlewareAddress", packet);
     }
 }
