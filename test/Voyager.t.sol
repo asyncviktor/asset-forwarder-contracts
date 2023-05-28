@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.13;
+
+import "openzeppelin-contracts/contracts/token/ERC20/ERC20.sol";
+import "forge-std/Test.sol";
+import "../src/mock/Native.sol";
+import "../src/Voyager.sol";
+import "../src/ERC20Upgradable.sol";
+import "../src/interfaces/IVoyager.sol";
+
+contract VoyagerTest is Test {
+    Voyager public voyager;
+    UpgradeableERC20 public token;
+    UpgradeableERC20 public route;
+    UpgradeableERC20 public usdc;
+    Native public native;
+    address public tokenAddress;
+    event ISendEvent(address);
+    error MessageAlreadyExecuted();
+
+    address public recipient;
+
+    function setUp() public {
+        token = new UpgradeableERC20();
+        token.initialize("TEST1", "TEST1");
+        route = new UpgradeableERC20();
+        route.initialize("TEST1", "TEST1");
+        usdc = new UpgradeableERC20();
+        usdc.initialize("TEST1", "TEST1");
+
+        UpgradeableERC20 token2 = new UpgradeableERC20();
+        token2.initialize("TEST2", "TEST2");
+
+        native = new Native("Test2", "TEST", 18);
+        voyager = new Voyager(address(native));
+        token.approve(address(voyager), 10000000000000000);
+        route.approve(address(voyager), 10000000000000000);
+        usdc.approve(address(voyager), 10000000000000000);
+        native.approve(address(voyager), 10000000000000000);
+    }
+
+    function testISend() public {
+        voyager.iSend(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(token),
+            100000,
+            111803226717313
+        );
+    }
+
+    function testISendRoute() public {
+        voyager.iSend(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(route),
+            100000,
+            111803226717313
+        );
+    }
+
+    function testISendUsdc() public {
+        // log("TEST");
+        voyager.iSend(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(usdc),
+            100000,
+            111803226717313
+        );
+    }
+
+    function testISendNative() public {
+        voyager.iSend{value: 100000}(
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(native),
+            100000,
+            111803226717313
+        );
+    }
+
+    function testIRelay() public {
+        IVoyager.RelayData memory relayData = IVoyager.RelayData({
+            amount: 1000,
+            srcChainId: bytes32("chainId"),
+            relayerFeePct: 111803226717313,
+            depositId: 1,
+            destToken: address(token),
+            recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+        });
+        voyager.iRelay(relayData);
+        vm.expectRevert(MessageAlreadyExecuted.selector);
+        voyager.iRelay(relayData);
+    }
+
+    function testIRelayNative() public {
+        IVoyager.RelayData memory relayData = IVoyager.RelayData({
+            amount: 100000,
+            srcChainId: bytes32("chainId"),
+            relayerFeePct: 111803226717313,
+            depositId: 1,
+            destToken: address(native),
+            recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+        });
+        voyager.iRelay{value: 100000}(relayData);
+    }
+}
