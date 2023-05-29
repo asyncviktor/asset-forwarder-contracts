@@ -99,7 +99,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 address(this),
                 amount
             );
-        uint256 newNonce = depositNonce++;
+        uint256 newNonce = ++depositNonce;
 
         emit FundsDeposited(
             amount,
@@ -146,7 +146,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 relayData.amount
             );
 
-        uint256 newNonce = depositNonce++;
+        uint256 newNonce = ++depositNonce;
         emit FundsPaid(
             messageHash,
             msg.sender,
