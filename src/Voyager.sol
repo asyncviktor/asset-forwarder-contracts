@@ -147,17 +147,13 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
 
         uint256 newNonce = ++depositNonce;
-        emit FundsPaid(
-            messageHash,
-            msg.sender,
-            newNonce,
-            relayData.routerAddress
-        );
+        emit FundsPaid(messageHash, msg.sender, newNonce);
     }
 
     function iReceive(
         string calldata requestSender,
-        bytes memory packet
+        bytes memory packet,
+        string calldata
     ) external returns (bytes memory) {
         if (msg.sender != address(gatewayContract)) revert InvalidGateway();
         if (routerMiddlewareBase != keccak256(bytes(requestSender)))

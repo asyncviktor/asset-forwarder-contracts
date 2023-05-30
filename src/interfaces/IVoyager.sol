@@ -13,12 +13,7 @@ interface IVoyager {
         bytes recipient,
         address depositor
     );
-    event FundsPaid(
-        bytes32 messageHash,
-        address forwarder,
-        uint256 nonce,
-        bytes routerAddress
-    );
+    event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce);
 
     struct RelayData {
         uint256 amount;

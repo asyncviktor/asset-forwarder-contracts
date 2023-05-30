@@ -175,7 +175,7 @@ contract VoyagerTest is Test {
             tokens,
             amounts
         );
-        voyager.iReceive("routerMiddlewareAddress", packet);
+        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
     }
 
     function testIRecieveReverts() public {
@@ -194,13 +194,13 @@ contract VoyagerTest is Test {
         );
         vm.startPrank(msg.sender);
         vm.expectRevert(InvalidGateway.selector);
-        voyager.iReceive("routerMiddlewareAddress", packet);
+        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
         vm.stopPrank();
 
         vm.expectRevert(InvalidRequestSender.selector);
-        voyager.iReceive("routerMiddleware", packet);
+        voyager.iReceive("routerMiddleware", packet, "chainId");
 
         vm.expectRevert(InvalidRefundData.selector);
-        voyager.iReceive("routerMiddlewareAddress", packet);
+        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
     }
 }
