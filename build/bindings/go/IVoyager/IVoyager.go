@@ -31,7 +31,7 @@ var (
 
 // IVoyagerMetaData contains all meta data concerning the IVoyager contract.
 var IVoyagerMetaData = &bind.MetaData{
-	ABI: "[{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"int64\",\"name\":\"relayerFeePct\",\"type\":\"int64\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"FundsDeposited\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"routerAddress\",\"type\":\"bytes\"}],\"name\":\"FundsPaid\",\"type\":\"event\"}]",
+	ABI: "[{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"int64\",\"name\":\"relayerFeePct\",\"type\":\"int64\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"FundsDeposited\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"}],\"name\":\"FundsPaid\",\"type\":\"event\"}]",
 }
 
 // IVoyagerABI is the input ABI used to generate the binding from.
@@ -389,16 +389,15 @@ func (it *IVoyagerFundsPaidIterator) Close() error {
 
 // IVoyagerFundsPaid represents a FundsPaid event raised by the IVoyager contract.
 type IVoyagerFundsPaid struct {
-	MessageHash   [32]byte
-	Forwarder     common.Address
-	Nonce         *big.Int
-	RouterAddress []byte
-	Raw           types.Log // Blockchain specific contextual infos
+	MessageHash [32]byte
+	Forwarder   common.Address
+	Nonce       *big.Int
+	Raw         types.Log // Blockchain specific contextual infos
 }
 
-// FilterFundsPaid is a free log retrieval operation binding the contract event 0x4244fde17a876331b5b20d55bb79a64e1d221738fd8cdcbbd3a28b63cdac93c1.
+// FilterFundsPaid is a free log retrieval operation binding the contract event 0x0f3ca0b27903ec13ef88a7ea8be837cc19b0d7f71a735f2083215739a8004464.
 //
-// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, bytes routerAddress)
+// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce)
 func (_IVoyager *IVoyagerFilterer) FilterFundsPaid(opts *bind.FilterOpts) (*IVoyagerFundsPaidIterator, error) {
 
 	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsPaid")
@@ -408,9 +407,9 @@ func (_IVoyager *IVoyagerFilterer) FilterFundsPaid(opts *bind.FilterOpts) (*IVoy
 	return &IVoyagerFundsPaidIterator{contract: _IVoyager.contract, event: "FundsPaid", logs: logs, sub: sub}, nil
 }
 
-// WatchFundsPaid is a free log subscription operation binding the contract event 0x4244fde17a876331b5b20d55bb79a64e1d221738fd8cdcbbd3a28b63cdac93c1.
+// WatchFundsPaid is a free log subscription operation binding the contract event 0x0f3ca0b27903ec13ef88a7ea8be837cc19b0d7f71a735f2083215739a8004464.
 //
-// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, bytes routerAddress)
+// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce)
 func (_IVoyager *IVoyagerFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsPaid) (event.Subscription, error) {
 
 	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsPaid")
@@ -445,9 +444,9 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink cha
 	}), nil
 }
 
-// ParseFundsPaid is a log parse operation binding the contract event 0x4244fde17a876331b5b20d55bb79a64e1d221738fd8cdcbbd3a28b63cdac93c1.
+// ParseFundsPaid is a log parse operation binding the contract event 0x0f3ca0b27903ec13ef88a7ea8be837cc19b0d7f71a735f2083215739a8004464.
 //
-// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, bytes routerAddress)
+// Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce)
 func (_IVoyager *IVoyagerFilterer) ParseFundsPaid(log types.Log) (*IVoyagerFundsPaid, error) {
 	event := new(IVoyagerFundsPaid)
 	if err := _IVoyager.contract.UnpackLog(event, "FundsPaid", log); err != nil {
