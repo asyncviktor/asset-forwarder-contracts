@@ -18,6 +18,7 @@ contract VoyagerTest is Test {
     address public tokenAddress;
     address public gatewayContract;
     address public routerMiddleware;
+    uint256 public expiryTimePeriod;
 
     event ISendEvent(address);
     error MessageAlreadyExecuted();
@@ -38,6 +39,7 @@ contract VoyagerTest is Test {
         route.initialize("TEST1", "TEST1");
         usdc = new UpgradeableERC20();
         usdc.initialize("TEST1", "TEST1");
+        expiryTimePeriod = 1000;
 
         UpgradeableERC20 token2 = new UpgradeableERC20();
         token2.initialize("TEST2", "TEST2");
@@ -49,7 +51,8 @@ contract VoyagerTest is Test {
             address(native),
             gatewayContract,
             bytes("routerMiddlewareAddress"),
-            chainId
+            chainId,
+            expiryTimePeriod
         );
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);

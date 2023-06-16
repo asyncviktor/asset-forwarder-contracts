@@ -11,7 +11,8 @@ interface IVoyager {
         uint256 depositId,
         address srcToken,
         bytes recipient,
-        address depositor
+        address depositor,
+        uint256 expiryTimestamp
     );
     event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce);
 
