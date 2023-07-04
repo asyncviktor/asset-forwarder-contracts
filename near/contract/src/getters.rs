@@ -1,0 +1,64 @@
+use crate::{
+    constants::*,
+    contract::*,
+    types::{Bytes32, RoleData},
+};
+use near_sdk::{env, json_types::U128, near_bindgen, AccountId};
+
+#[near_bindgen]
+impl Voyager {
+    pub fn get_contract_version(&self) -> String {
+        CONTRACT_VERSION.to_string()
+    }
+
+    pub fn get_contract_name(&self) -> String {
+        CONTRACT_NAME.to_string()
+    }
+
+    pub fn get_chain_id(&self) -> String {
+        self.chain_id.clone()
+    }
+
+    pub fn get_router_middleware_base(&self) -> Bytes32 {
+        self.router_middleware_base.clone()
+    }
+
+    pub fn get_gateway(&self) -> AccountId {
+        self.gateway.clone()
+    }
+
+    pub fn get_deposit_nonce(&self) -> U128 {
+        self.deposit_nonce.clone()
+    }
+
+    pub fn get_execute_record(&self, message_hash: Bytes32) -> bool {
+        self.execute_record.get(&message_hash).unwrap_or(false)
+    }
+
+    pub fn get_expiry_time_period(&self) -> U128 {
+        self.expiry_time_period.clone()
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.clone()
+    }
+
+    // get if an account has a specific role
+    pub fn has_role(&self, role: Vec<u8>, account: AccountId) -> bool {
+        let is_role_data: Option<RoleData> = self.roles.get(&role);
+        if is_role_data.is_none() {
+            return false;
+        }
+        let role_data: RoleData = is_role_data.unwrap();
+        role_data.members.contains(&account)
+    }
+
+    // get the admin role for a role
+    pub fn get_role_admin(&self, role: Vec<u8>) -> Vec<u8> {
+        let is_role_data: Option<RoleData> = self.roles.get(&role);
+        if is_role_data.is_none() {
+            env::panic_str("get_role_admin: role is not present");
+        }
+        is_role_data.unwrap().admin_role.clone()
+    }
+}
