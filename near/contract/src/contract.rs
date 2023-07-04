@@ -27,8 +27,6 @@ pub struct Voyager {
     pub execute_record: UnorderedMap<Bytes32, bool>,
     // mapping to store roles for access control
     pub roles: UnorderedMap<Vec<u8>, RoleData>,
-    // requestId => ackMessage
-    pub expiry_time_period: U128,
     // bool suggesting if the contract is paused
     pub paused: bool,
 }
@@ -39,8 +37,7 @@ impl Voyager {
     pub fn new(
         chain_id: String,
         router_middleware_base: String,
-        gateway: AccountId,
-        expiry_time_period: U128,
+        gateway: AccountId
     ) -> Self {
         let mut contract: Voyager = Self {
             chain_id,
@@ -51,7 +48,6 @@ impl Voyager {
             deposit_nonce: U128::from(0),
             execute_record: UnorderedMap::new(b'p'),
             roles: UnorderedMap::new(b'r'),
-            expiry_time_period,
             paused: false,
         };
 

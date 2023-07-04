@@ -35,10 +35,6 @@ impl Voyager {
         self.execute_record.get(&message_hash).unwrap_or(false)
     }
 
-    pub fn get_expiry_time_period(&self) -> U128 {
-        self.expiry_time_period.clone()
-    }
-
     pub fn is_paused(&self) -> bool {
         self.paused.clone()
     }

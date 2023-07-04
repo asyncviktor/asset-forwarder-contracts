@@ -104,11 +104,6 @@ impl Voyager {
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
 
-        let expiry_timestamp = add_u128(
-            U128::from(u128::from(env::block_timestamp() * 10_u64.pow(9))),
-            self.expiry_time_period,
-        );
-
         let funds_deposit_event: EventLog =
             EventLog::new(FundsDeposited(vec![FundsDepositedEvent {
                 amount,
@@ -118,7 +113,6 @@ impl Voyager {
                 src_token,
                 recipient,
                 depositor: sender_id,
-                expiry_timestamp,
             }]));
 
         env::log_str(&funds_deposit_event.to_string());

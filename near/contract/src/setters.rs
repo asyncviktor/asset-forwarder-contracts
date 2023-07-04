@@ -30,13 +30,6 @@ impl Voyager {
         self.gateway = gateway;
     }
 
-    pub fn set_expiry_time_period(&mut self, expiry_time_period: U128) {
-        if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
-            env::panic_str("set_router_middleware_base: only resource setter");
-        }
-        self.expiry_time_period = expiry_time_period;
-    }
-
     pub fn pause(&mut self) {
         if !self.has_role(PAUSER.to_vec(), env::predecessor_account_id()) {
             env::panic_str("pause: only pauser");

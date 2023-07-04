@@ -58,7 +58,6 @@ pub struct FundsDepositedEvent {
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: AccountId,
-    pub expiry_timestamp: U128,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
