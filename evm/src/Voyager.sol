@@ -29,7 +29,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
-    uint256 public expiryTimePeriod;
 
     error MessageAlreadyExecuted();
     error InvalidGateway();
@@ -43,14 +42,12 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId,
-        uint256 _expiryTimePeriod
+        string memory _chainId
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
-        expiryTimePeriod = _expiryTimePeriod;
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _setupRole(RESOURCE_SETTER, msg.sender);
         _setupRole(PAUSER, msg.sender);
@@ -104,7 +101,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
 
         uint256 newNonce = ++depositNonce;
-        uint256 expiryTimestamp = block.timestamp + expiryTimePeriod;
 
         emit FundsDeposited(
             amount,
@@ -113,8 +109,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             newNonce,
             srcToken,
             recipient,
-            msg.sender,
-            expiryTimestamp
+            msg.sender
         );
     }
 
@@ -216,6 +211,8 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
     }
 
+    // TODO: do we need this? We should not have it like this as this will
+    // not be decentralized. We should have withdraw fees instead.
     function rescue(address token) external nonReentrant {
         IERC20(token).safeTransfer(
             msg.sender,
