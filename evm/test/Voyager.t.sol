@@ -18,6 +18,8 @@ contract VoyagerTest is Test {
     address public tokenAddress;
     address public gatewayContract;
     address public routerMiddleware;
+    uint256 public depositFee;
+    uint256 public relayFee;
 
     event ISendEvent(address);
     error MessageAlreadyExecuted();
@@ -45,11 +47,16 @@ contract VoyagerTest is Test {
         gatewayContract = address(this);
         routerMiddleware = address(2);
         native = new Native("Test2", "TEST", 18);
+        depositFee = 1000000000000000000;
+        relayFee = 1000000000000000000;
+
         voyager = new Voyager(
             address(native),
             gatewayContract,
             bytes("routerMiddlewareAddress"),
-            chainId
+            chainId,
+            depositFee,
+            relayFee
         );
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);
@@ -61,7 +68,7 @@ contract VoyagerTest is Test {
     }
 
     function testISend() public {
-        voyager.iSend(
+        voyager.iSend{value: 1000000000000000000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(token),
@@ -71,7 +78,7 @@ contract VoyagerTest is Test {
     }
 
     function testISendRoute() public {
-        voyager.iSend(
+        voyager.iSend{value: 1000000000000000000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
@@ -82,7 +89,7 @@ contract VoyagerTest is Test {
 
     function testISendUsdc() public {
         // log("TEST");
-        voyager.iSend(
+        voyager.iSend{value: 1000000000000000000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(usdc),
@@ -92,17 +99,17 @@ contract VoyagerTest is Test {
     }
 
     function testISendReverts() public {
-        vm.expectRevert(InvalidRelayerFee.selector);
-        voyager.iSend(
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(route),
-            100000,
-            1118032267173130000
-        );
+        // vm.expectRevert(InvalidRelayerFee.selector);
+        // voyager.iSend{value: 1000000000000000000}(
+        //     bytes32("chainId"),
+        //     bytes("1231232132132132"),
+        //     address(route),
+        //     100000,
+        //     1118032267173130000
+        // );
 
         vm.expectRevert(AmountTooLarge.selector);
-        voyager.iSend(
+        voyager.iSend{value: 1000000000000000000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
@@ -111,7 +118,7 @@ contract VoyagerTest is Test {
         );
 
         vm.expectRevert(InvalidAmount.selector);
-        voyager.iSend{value: 100000}(
+        voyager.iSend{value: 1000000000000000001}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),
@@ -121,7 +128,7 @@ contract VoyagerTest is Test {
     }
 
     function testISendNative() public {
-        voyager.iSend{value: 100000}(
+        voyager.iSend{value: 1000000000000100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),
@@ -141,9 +148,9 @@ contract VoyagerTest is Test {
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay(relayData);
+        voyager.iRelay{value: 1000000000000000000}(relayData);
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        voyager.iRelay(relayData);
+        voyager.iRelay{value: 1000000000000000000}(relayData);
     }
 
     function testIRelayNative() public {
@@ -157,7 +164,7 @@ contract VoyagerTest is Test {
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 100000}(relayData);
+        voyager.iRelay{value: 1000000000000100000}(relayData);
     }
 
     function testIRecieve() public {
