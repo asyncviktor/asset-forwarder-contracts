@@ -29,6 +29,10 @@ pub struct Voyager {
     pub roles: UnorderedMap<Vec<u8>, RoleData>,
     // bool suggesting if the contract is paused
     pub paused: bool,
+    // fee for depositing tokens
+    pub deposit_fee: U128,
+    // fee for relaying msg
+    pub relay_fee: U128
 }
 
 #[near_bindgen]
@@ -37,7 +41,9 @@ impl Voyager {
     pub fn new(
         chain_id: String,
         router_middleware_base: String,
-        gateway: AccountId
+        gateway: AccountId,
+        deposit_fee: U128,
+        relay_fee: U128
     ) -> Self {
         let mut contract: Voyager = Self {
             chain_id,
@@ -49,6 +55,8 @@ impl Voyager {
             execute_record: UnorderedMap::new(b'p'),
             roles: UnorderedMap::new(b'r'),
             paused: false,
+            deposit_fee,
+            relay_fee
         };
 
         let members: Vec<AccountId> = vec![env::predecessor_account_id()];

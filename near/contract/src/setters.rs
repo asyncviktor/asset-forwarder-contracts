@@ -3,7 +3,7 @@ use crate::{
     contract::*,
     types::RoleData,
 };
-use near_sdk::{env, json_types::U128, near_bindgen, AccountId};
+use near_sdk::{env, near_bindgen, AccountId, json_types::U128};
 
 #[near_bindgen]
 impl Voyager {
@@ -52,6 +52,22 @@ impl Voyager {
         }
 
         self.paused = false;
+    }
+
+    pub fn set_deposit_fee(&mut self, deposit_fee: U128) {
+        if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
+            env::panic_str("set_deposit_fee: only resource setter");
+        }
+
+        self.deposit_fee = deposit_fee;
+    }
+
+    pub fn set_relay_fee(&mut self, relay_fee: U128) {
+        if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
+            env::panic_str("set_relay_fee: only resource setter");
+        }
+
+        self.relay_fee = relay_fee;
     }
 
     // Grant role to an address: Can only be done by the role admin

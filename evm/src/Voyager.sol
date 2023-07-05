@@ -109,7 +109,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         int64 relayerFeePct
     ) external payable nonReentrant whenNotPaused {
         uint256 _depositFee = depositFee;
-        if (msg.value < _depositFee) revert InsufficientDepositFee();
         // if (SignedMath.abs(relayerFeePct) > 0.5e18) revert InvalidRelayerFee();
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
@@ -118,12 +117,15 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         ) {
             if (msg.value != amount + _depositFee) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}();
-        } else
+        } else {
+            if (msg.value != _depositFee) revert InsufficientDepositFee();
+
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
                 amount
             );
+        }
 
         uint256 newNonce = ++depositNonce;
 
@@ -142,7 +144,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         RelayData memory relayData
     ) external payable nonReentrant whenNotPaused {
         uint256 _relayFee = relayFee;
-        if (msg.value < _relayFee) revert InsufficientRelayFee();
 
         // Check is message is already executed
         bytes32 messageHash = keccak256(
@@ -171,12 +172,15 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 relayData.amount
             );
             _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
-        } else
+        } else {
+            if (msg.value != _relayFee) revert InsufficientRelayFee();
+
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
                 _recipient,
                 relayData.amount
             );
+        }
 
         uint256 newNonce = ++depositNonce;
         emit FundsPaid(messageHash, msg.sender, newNonce);

@@ -39,6 +39,14 @@ impl Voyager {
         self.paused.clone()
     }
 
+    pub fn get_deposit_fee(&self) -> U128 {
+        self.deposit_fee.clone() 
+    }
+
+    pub fn get_relay_fee(&self) -> U128 {
+        self.relay_fee.clone()
+    }
+
     // get if an account has a specific role
     pub fn has_role(&self, role: Vec<u8>, account: AccountId) -> bool {
         let is_role_data: Option<RoleData> = self.roles.get(&role);

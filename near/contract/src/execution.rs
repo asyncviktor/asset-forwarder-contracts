@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, TGAS},
     contract::*,
@@ -63,6 +65,10 @@ impl Voyager {
 
     #[payable]
     fn deposit(&mut self, sender_id: AccountId, amount: U128, payload: Vec<u8>) {
+        if env::attached_deposit() != u128::from(self.get_deposit_fee()) {
+            env::panic_str("deposit: insufficient fee");
+        }
+
         let decoded_data: Vec<Token> = decode(
             &[
                 ParamType::Uint(64),
@@ -71,7 +77,7 @@ impl Voyager {
                 ParamType::Uint(64),
             ],
             &payload,
-        ).expect("deposit: could not decode payload into request_id, dest_chain_id_bytes, recipient and relayer_fee_pct");
+        ).expect("deposit: could not decode payload into request_type, dest_chain_id_bytes, recipient and relayer_fee_pct");
 
         let src_token: AccountId = env::predecessor_account_id();
 
@@ -97,9 +103,9 @@ impl Voyager {
                 .as_u64(),
         ));
 
-        if relayer_fee_pct > U128::from(u128::from(5_u64.pow(17))) {
-            env::panic_str("deposit: invalid relayer fee pct");
-        }
+        // if relayer_fee_pct > U128::from(u128::from(5_u64.pow(17))) {
+        //     env::panic_str("deposit: invalid relayer fee pct");
+        // }
 
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
@@ -118,6 +124,84 @@ impl Voyager {
         env::log_str(&funds_deposit_event.to_string());
     }
 
+    #[payable]
+    pub fn deposit_near(&mut self, payload: Vec<u8>) {
+        if self.paused {
+            env::panic_str("ft_on_transfer: contract is paused");
+        }
+
+        // dest_chain_id_bytes: Bytes32, recipient: Vec<u8>, amount: U128, relayer_fee_pct: U128
+        let decoded_data: Vec<Token> = decode(
+            &[
+                ParamType::FixedBytes(32),
+                ParamType::Bytes,
+                ParamType::Uint(128),
+                ParamType::Uint(128)
+            ],
+            &payload,
+        ).expect("deposit_near: could not decode payload into dest_chain_id_bytes, recipient, amount and relayer_fee_pct");
+
+        let src_token: AccountId = AccountId::from_str("native").expect("deposit_near: could not parse native token as src token");
+
+        let dest_chain_id_bytes: Vec<u8> = decoded_data[0]
+            .clone()
+            .into_fixed_bytes()
+            .expect("deposit_near: error in getting dest_chain_id_bytes");
+
+        let dest_chain_id_bytes: Bytes32 = dest_chain_id_bytes
+            .try_into()
+            .expect("deposit_near: dest_chain_id_bytes is invalid");
+
+        let recipient: Vec<u8> = decoded_data[1]
+            .clone()
+            .into_bytes()
+            .expect("deposit_near: error in getting recipient");
+
+        let amount: U128 = U128::from(u128::from(
+            decoded_data[2]
+                .clone()
+                .into_uint()
+                .expect("deposit_near: error in getting amount")
+                .as_u64(),
+        ));
+
+        let relayer_fee_pct: U128 = U128::from(u128::from(
+            decoded_data[3]
+                .clone()
+                .into_uint()
+                .expect("deposit_near: error in getting relayer fee pct")
+                .as_u64(),
+        ));
+
+        if env::attached_deposit() != u128::from(self.get_deposit_fee()) + u128::from(amount.clone()) {
+            env::panic_str("deposit_near: insufficient fee");
+        }
+
+        if amount > U128::from(MAX_TRANSFER_SIZE) {
+            env::panic_str("ft_on_transfer: invalid amount");
+        }
+
+        // if relayer_fee_pct > U128::from(u128::from(5_u64.pow(17))) {
+        //     env::panic_str("deposit: invalid relayer fee pct");
+        // }
+
+        let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
+        self.deposit_nonce = new_nonce.clone();
+
+        let funds_deposit_event: EventLog =
+            EventLog::new(FundsDeposited(vec![FundsDepositedEvent {
+                amount,
+                dest_chain_id_bytes,
+                relayer_fee_pct,
+                deposit_id: new_nonce,
+                src_token,
+                recipient,
+                depositor: env::predecessor_account_id(),
+            }]));
+
+        env::log_str(&funds_deposit_event.to_string());
+    }
+
     // TODO: Add non reentrancy
     #[payable]
     fn i_relay(
@@ -126,13 +210,16 @@ impl Voyager {
         amount: U128,
         payload: Vec<u8>,
     ) -> PromiseOrValue<U128> {
-        if self.paused {
-            env::panic_str("i_relay: contract is paused");
+        if env::attached_deposit() != u128::from(self.get_relay_fee()) {
+            env::panic_str("i_relay: insufficient fee");
         }
+
+        let native_token: AccountId = AccountId::from_str("native").expect("i_relay: could not parse native token into account id");
 
         let decoded_data: Vec<Token> =
             decode(&[ParamType::Uint(64), get_relay_data_params()], &payload)
                 .expect("i_relay: could not decode payload into relay data");
+        
         let data: Vec<Token> = decoded_data[1]
             .clone()
             .into_tuple()
@@ -231,14 +318,18 @@ impl Voyager {
             .parse()
             .expect("i_relay: could not decode recipient into account id");
 
-        token::ext(data.dest_token)
-            .with_static_gas(Gas(10 * TGAS))
-            .ft_transfer(recipient, data.amount, None)
-            .then(
-                Self::ext(env::current_account_id())
-                    .i_relay_token_transfer_callback(relay_data, msg_hash, sender_id),
-            )
-            .into()
+        if data.dest_token.clone() != native_token.clone() {
+            token::ext(data.dest_token)
+                .with_static_gas(Gas(10 * TGAS))
+                .ft_transfer(recipient, data.amount, None)
+                .then(
+                    Self::ext(env::current_account_id())
+                        .i_relay_token_transfer_callback(relay_data, msg_hash, sender_id),
+                )
+                .into()
+        } else {
+            Promise::new(recipient).transfer(u128::from(data.amount)).into()
+        }
     }
 
     #[private]
@@ -311,6 +402,8 @@ impl Voyager {
 
     // TODO: handle refund failure scenario
     fn refund_forwarder(&mut self, packet: Vec<u8>) -> PromiseOrValue<Vec<u8>> {
+        let native_token: AccountId = AccountId::from_str("native").expect("i_relay: could not parse native token into account id");
+
         let decoded: Vec<Token> = decode(
             &[
                 ParamType::Uint(64),
@@ -364,22 +457,35 @@ impl Voyager {
             env::panic_str("refund_forwarder: array length mismatch");
         }
 
-        let mut promise: Promise = token::ext(tokens_array[0].clone())
-            .with_static_gas(Gas(10 * TGAS))
-            .ft_transfer(recipient.clone(), amounts_array[0].clone(), None);
+        let mut promise: Promise;
+        if tokens_array[0] != native_token {            
+            promise = token::ext(tokens_array[0].clone())
+                .with_static_gas(Gas(10 * TGAS))
+                .ft_transfer(recipient.clone(), amounts_array[0].clone(), None);
+        } else {
+            promise = Promise::new(recipient.clone()).transfer(u128::from(amounts_array[0].clone()));
+        }
 
         for i in 1..tokens_array.len() {
-            promise = promise.and(
-                token::ext(tokens_array[i].clone())
-                    .with_static_gas(Gas(10 * TGAS))
-                    .ft_transfer(recipient.clone(), amounts_array[i].clone(), None),
-            )
+            if tokens_array[i] != native_token {            
+                promise = promise.and(
+                    token::ext(tokens_array[i].clone())
+                        .with_static_gas(Gas(10 * TGAS))
+                        .ft_transfer(recipient.clone(), amounts_array[i].clone(), None),
+                )
+            } else {
+                promise = promise.and(
+                    Promise::new(recipient.clone()).transfer(u128::from(amounts_array[i].clone()))
+                )
+            }
         }
 
         promise.into()
     }
 
     fn handle_expired_tx(&mut self, payload: Vec<u8>) -> PromiseOrValue<Vec<u8>> {
+        let native_token: AccountId = AccountId::from_str("native").expect("i_relay: could not parse native token into account id");
+
         let decoded: Vec<Token> = decode(
             &[
                 ParamType::Uint(64),
@@ -416,10 +522,14 @@ impl Voyager {
                 .as_u128(),
         );
 
-        token::ext(token_addr)
-            .with_static_gas(Gas(10 * TGAS))
-            .ft_transfer(recipient, amount, None)
-            .into()
+        if token_addr != native_token {
+            token::ext(token_addr)
+                .with_static_gas(Gas(10 * TGAS))
+                .ft_transfer(recipient, amount, None)
+                .into()
+        } else {
+            Promise::new(recipient).transfer(u128::from(amount)).into()
+        }
     }
 
     pub fn rescue_token(
