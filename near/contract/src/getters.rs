@@ -1,7 +1,7 @@
 use crate::{
     constants::*,
     contract::*,
-    types::{Bytes32, RoleData},
+    types::{Bytes32, ForwarderBalances, RoleData},
 };
 use near_sdk::{env, json_types::U128, near_bindgen, AccountId};
 
@@ -40,11 +40,33 @@ impl Voyager {
     }
 
     pub fn get_deposit_fee(&self) -> U128 {
-        self.deposit_fee.clone() 
+        self.deposit_fee.clone()
     }
 
     pub fn get_relay_fee(&self) -> U128 {
         self.relay_fee.clone()
+    }
+
+    pub fn get_forwarder_balance(&self, forwarder: AccountId, token: AccountId) -> U128 {
+        self.forwarder_balances
+            .get(&ForwarderBalances { forwarder, token })
+            .unwrap_or(U128::from(0))
+    }
+
+    pub fn get_all_forwarder_balance(&self, forwarder: AccountId) -> Vec<(AccountId, U128)> {
+        let mut result: Vec<(AccountId, U128)> = Vec::new();
+        let prefix: &[u8] = forwarder.as_bytes();
+
+        let mut iter = self.forwarder_balances.iter();
+
+        while let Some((key, value)) = iter.next() {
+            // Check if the key starts with the given `forwarder` prefix
+            if key.forwarder.as_bytes().starts_with(&prefix) {
+                result.push((key.token, value));
+            }
+        }
+
+        result
     }
 
     // get if an account has a specific role

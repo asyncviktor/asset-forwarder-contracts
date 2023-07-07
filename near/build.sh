@@ -2,6 +2,17 @@
 
 echo ">> Building contracts"
 
+required_version="1.69"
+
+installed_version=$(cargo --version | awk '{print $2}')
+
+if [[ "$installed_version" == $required_version* ]]; then
+  echo "Cargo version $installed_version is valid."
+else 
+  echo "Cargo version $installed_version is not valid. Please install the version $required_version"
+  exit 1
+fi
+
 rm -rf artifacts
 mkdir artifacts
 

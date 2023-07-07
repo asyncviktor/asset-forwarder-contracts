@@ -1,6 +1,6 @@
 use crate::{
     constants::{ADMIN_ROLE, PAUSER, RESOURCE_SETTER},
-    types::RoleData,
+    types::{ForwarderBalances, RoleData},
 };
 
 use crate::types::Bytes32;
@@ -32,7 +32,15 @@ pub struct Voyager {
     // fee for depositing tokens
     pub deposit_fee: U128,
     // fee for relaying msg
-    pub relay_fee: U128
+    pub relay_fee: U128,
+    // deposit lock for reentrancy check
+    pub deposit_lock: bool,
+    // relay lock for reentrancy check
+    pub relay_lock: bool,
+    // forwarder + token => balance
+    pub forwarder_balances: UnorderedMap<ForwarderBalances, U128>,
+    // forwarder withdraw refund lock
+    pub forwarder_withdraw_refund_lock: bool,
 }
 
 #[near_bindgen]
@@ -43,7 +51,7 @@ impl Voyager {
         router_middleware_base: String,
         gateway: AccountId,
         deposit_fee: U128,
-        relay_fee: U128
+        relay_fee: U128,
     ) -> Self {
         let mut contract: Voyager = Self {
             chain_id,
@@ -56,7 +64,11 @@ impl Voyager {
             roles: UnorderedMap::new(b'r'),
             paused: false,
             deposit_fee,
-            relay_fee
+            relay_fee,
+            deposit_lock: false,
+            relay_lock: false,
+            forwarder_balances: UnorderedMap::new(b'b'),
+            forwarder_withdraw_refund_lock: false,
         };
 
         let members: Vec<AccountId> = vec![env::predecessor_account_id()];

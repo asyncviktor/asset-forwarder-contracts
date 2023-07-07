@@ -28,3 +28,11 @@ pub struct RoleData {
     pub members: Vec<AccountId>,
     pub admin_role: Vec<u8>,
 }
+
+#[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+#[serde(crate = "near_sdk::serde")]
+pub struct ForwarderBalances {
+    pub forwarder: AccountId,
+    pub token: AccountId,
+}
