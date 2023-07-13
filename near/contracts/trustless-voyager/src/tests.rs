@@ -142,7 +142,7 @@ fn test_near_deposit() {
 }
 
 #[test]
-#[should_panic(expected = "ft_on_transfer: contract is paused")]
+#[should_panic(expected = "deposit_near: contract is paused")]
 fn cannot_deposit_near_on_paused_contract() {
     let mut voyager: Voyager = init_voyager();
     voyager.pause();
@@ -384,7 +384,7 @@ fn test_i_relay() {
     ];
     let relayer_fee_pct: u128 = 10_u128.pow(18);
     let deposit_id: u64 = 1;
-    let dest_token: String = "usdc".to_string();
+    let dest_token: String = env::predecessor_account_id().to_string();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
@@ -535,7 +535,7 @@ fn cannot_relay_again() {
     ];
     let relayer_fee_pct: u128 = 10_u128.pow(18);
     let deposit_id: u64 = 1;
-    let dest_token: String = "usdc".to_string();
+    let dest_token: String = env::predecessor_account_id().to_string();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
@@ -589,6 +589,153 @@ fn cannot_relay_again() {
 
     voyager.set_relay_lock();
     voyager.ft_on_transfer(sender_id, amount, hex::encode(encoded_payload));
+}
+
+#[test]
+fn test_i_relay_near() {
+    let mut voyager: Voyager = init_voyager();
+    let amount: U128 = U128::from(1000000_u128);
+
+    let src_chain_id_bytes: Vec<u8> = vec![
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        10, 1, 2,
+    ];
+    let relayer_fee_pct: u128 = 10_u128.pow(18);
+    let deposit_id: u64 = 1;
+    let dest_token: String = "native".to_string();
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
+    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
+
+    let src_chain_id_bytes_token: Token = Token::FixedBytes(src_chain_id_bytes);
+    let relayer_fee_pct_token: Token = Token::Uint(U256::from(relayer_fee_pct));
+    let deposit_id_token: Token = Token::Uint(U256::from(deposit_id));
+    let dest_token_token: Token = Token::String(dest_token);
+    let recipient_token: Token = Token::Bytes(recipient);
+    let depositor_token: Token = Token::Bytes(depositor);
+    let router_address_token: Token = Token::Bytes(router_address);
+
+    let relay_data_token: Token = Token::Tuple(vec![
+        src_chain_id_bytes_token.clone(),
+        relayer_fee_pct_token.clone(),
+        deposit_id_token.clone(),
+        dest_token_token.clone(),
+        recipient_token.clone(),
+        depositor_token.clone(),
+        router_address_token.clone(),
+    ]);
+
+    let amount_token: Token = Token::Uint(U256::from(amount.0));
+    let encoded_data: Vec<u8> = encode(&[
+        amount_token,
+        src_chain_id_bytes_token,
+        deposit_id_token,
+        dest_token_token,
+        recipient_token,
+        depositor_token,
+        relayer_fee_pct_token,
+    ]);
+
+    let msg_hash: Bytes32 = env::keccak256(&encoded_data).try_into().unwrap();
+
+    let exec_status: bool = voyager.get_execute_record(msg_hash.clone());
+    assert_eq!(exec_status, false);
+
+    let encoded_payload: Vec<u8> = encode(&[relay_data_token]);
+
+    set_context(
+        &env::predecessor_account_id().to_string(),
+        RELAY_FEE + amount.0,
+    );
+    voyager.i_relay_near(encoded_payload);
+
+    let exec_status: bool = voyager.get_execute_record(msg_hash);
+    assert_eq!(exec_status, true);
+}
+
+#[test]
+#[should_panic(expected = "i_relay_near: could not decode payload into relay data, error: ")]
+fn cannot_relay_near_with_invalid_data() {
+    let mut voyager: Voyager = init_voyager();
+    let amount: U128 = U128::from(1000000_u128);
+
+    let src_chain_id_bytes: Vec<u8> = vec![
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        10, 1, 2,
+    ];
+    let relayer_fee_pct: u128 = 10_u128.pow(18);
+    let dest_token: String = "native".to_string();
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
+    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
+
+    let src_chain_id_bytes_token: Token = Token::FixedBytes(src_chain_id_bytes);
+    let relayer_fee_pct_token: Token = Token::Uint(U256::from(relayer_fee_pct));
+    let dest_token_token: Token = Token::String(dest_token);
+    let recipient_token: Token = Token::Bytes(recipient);
+    let depositor_token: Token = Token::Bytes(depositor);
+    let router_address_token: Token = Token::Bytes(router_address);
+
+    let relay_data_token: Token = Token::Tuple(vec![
+        src_chain_id_bytes_token.clone(),
+        relayer_fee_pct_token.clone(),
+        dest_token_token.clone(),
+        recipient_token.clone(),
+        depositor_token.clone(),
+        router_address_token.clone(),
+    ]);
+
+    let encoded_payload: Vec<u8> = encode(&[relay_data_token]);
+
+    set_context(
+        &env::predecessor_account_id().to_string(),
+        RELAY_FEE + amount.0,
+    );
+    voyager.i_relay_near(encoded_payload);
+}
+
+#[test]
+#[should_panic(expected = "i_relay_near: dest token should be native token")]
+fn cannot_relay_near_with_ft_address() {
+    let mut voyager: Voyager = init_voyager();
+    let amount: U128 = U128::from(1000000_u128);
+
+    let src_chain_id_bytes: Vec<u8> = vec![
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        10, 1, 2,
+    ];
+    let relayer_fee_pct: u128 = 10_u128.pow(18);
+    let deposit_id: u64 = 1;
+    let dest_token: String = "non-native".to_string();
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
+    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
+
+    let src_chain_id_bytes_token: Token = Token::FixedBytes(src_chain_id_bytes);
+    let relayer_fee_pct_token: Token = Token::Uint(U256::from(relayer_fee_pct));
+    let deposit_id_token: Token = Token::Uint(U256::from(deposit_id));
+    let dest_token_token: Token = Token::String(dest_token);
+    let recipient_token: Token = Token::Bytes(recipient);
+    let depositor_token: Token = Token::Bytes(depositor);
+    let router_address_token: Token = Token::Bytes(router_address);
+
+    let relay_data_token: Token = Token::Tuple(vec![
+        src_chain_id_bytes_token.clone(),
+        relayer_fee_pct_token.clone(),
+        deposit_id_token.clone(),
+        dest_token_token.clone(),
+        recipient_token.clone(),
+        depositor_token.clone(),
+        router_address_token.clone(),
+    ]);
+
+    let encoded_payload: Vec<u8> = encode(&[relay_data_token]);
+
+    set_context(
+        &env::predecessor_account_id().to_string(),
+        RELAY_FEE + amount.0,
+    );
+    voyager.i_relay_near(encoded_payload.clone());
 }
 
 #[test]
@@ -761,7 +908,7 @@ fn test_refund_forwarder() {
         amounts_token,
     ]);
 
-    set_context(GATEWAY, 0);
+    set_context(GATEWAY, 2);
     voyager.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
@@ -769,12 +916,15 @@ fn test_refund_forwarder() {
     );
 
     assert_eq!(
-        voyager.get_all_forwarder_balance(AccountId::from_str("recipient").unwrap()).len(), 0
+        voyager
+            .get_all_forwarder_balance(AccountId::from_str("recipient").unwrap())
+            .len(),
+        0
     );
 }
 
 #[test]
-#[should_panic(expected="refund_forwarder: no balances to withdraw")]
+#[should_panic(expected = "refund_forwarder: no balances to withdraw")]
 fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
     let mut voyager: Voyager = init_voyager();
 
@@ -1019,12 +1169,13 @@ fn test_forwarder_withdraw_refund() {
     voyager.forwarder_withdraw_refund();
 
     assert_eq!(
-        voyager.get_all_forwarder_balance(recipient.clone()).len(), 0
+        voyager.get_all_forwarder_balance(recipient.clone()).len(),
+        0
     );
 }
 
 #[test]
-#[should_panic(expected="forwarder_withdraw_refund: contract is paused")]
+#[should_panic(expected = "forwarder_withdraw_refund: contract is paused")]
 fn cannot_forwarder_withdraw_refund_if_paused() {
     let mut voyager: Voyager = init_voyager();
     voyager.pause();
@@ -1039,8 +1190,33 @@ fn cannot_forwarder_withdraw_refund_if_paused() {
 }
 
 #[test]
-#[should_panic(expected="forwarder_withdraw_refund: no balances left to withdraw")]
+#[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
 fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
     let mut voyager: Voyager = init_voyager();
     voyager.forwarder_withdraw_refund();
+}
+
+#[test]
+fn hex_encode() {
+    println!(
+        "{:?}",
+        hex::encode(vec![
+            28, 213, 158, 162, 83, 93, 149, 71, 97, 181, 24, 150, 72, 206, 83, 251, 51, 143, 244,
+            234
+        ])
+    );
+    println!(
+        "{:?}",
+        hex::encode(vec![
+            85, 47, 89, 197, 189, 16, 71, 56, 140, 128, 247, 42, 84, 203, 230, 180, 166, 153, 219,
+            194
+        ])
+    );
+    println!(
+        "{:?}",
+        hex::encode(vec![
+            93, 122, 52, 248, 194, 16, 206, 53, 166, 164, 207, 107, 243, 119, 90, 21, 192, 236,
+            246, 122
+        ])
+    );
 }

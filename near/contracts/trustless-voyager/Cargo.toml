@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 near-sdk = "4.0.0"
 schemars = "0.8.12"
 hex = { version = "0.4.3", default-features = false }
-router-wasm-bindings = { version = "0.1.17", default-features = false, features = ["ethabi"] }
+router-wasm-bindings = { version = "0.2.4", default-features = false, features = ["ethabi"] }
 getrandom = {version = "0.2.10", features = ["custom"]}
 
 [profile.release]

@@ -156,11 +156,11 @@ impl Voyager {
     #[payable]
     pub fn deposit_near(&mut self, payload: Vec<u8>) {
         if self.paused {
-            env::panic_str("ft_on_transfer: contract is paused");
+            env::panic_str("deposit_near: contract is paused");
         }
 
         if self.deposit_lock {
-            env::panic_str("deposit: deposit locked, please don't try to reenter");
+            env::panic_str("deposit_near: deposit locked, please don't try to reenter");
         }
 
         Self::set_deposit_lock(self);
@@ -281,12 +281,10 @@ impl Voyager {
 
         Self::set_relay_lock(self);
 
-        if env::attached_deposit() != u128::from(self.get_relay_fee()) {
+        if env::attached_deposit() < u128::from(self.get_relay_fee()) {
             Self::set_relay_lock(self);
             env::panic_str("i_relay: insufficient fee");
         }
-
-        let native_token: AccountId = AccountId::from_str("native").unwrap();
 
         let decoded_data = decode(&[ParamType::Uint(64), get_relay_data_params()], &payload);
 
@@ -439,7 +437,6 @@ impl Voyager {
         ]);
 
         let msg_hash: Result<Bytes32, Vec<u8>> = env::keccak256(&encoded_data).try_into();
-        // .expect("i_relay: could not get msg hash in bytes32");
 
         if msg_hash.is_err() {
             Self::set_relay_lock(self);
@@ -485,20 +482,21 @@ impl Voyager {
 
         let recipient: AccountId = recipient.unwrap();
 
-        if data.dest_token.clone() != native_token.clone() {
-            token::ext(data.dest_token)
-                .with_static_gas(Gas(10 * TGAS))
-                .ft_transfer(recipient, data.amount, None)
-                .then(
-                    Self::ext(env::current_account_id())
-                        .i_relay_token_transfer_callback(relay_data, msg_hash, sender_id),
-                )
-                .into()
-        } else {
-            Promise::new(recipient)
-                .transfer(u128::from(data.amount))
-                .into()
+        if data.dest_token.clone() != env::predecessor_account_id() {
+            env::panic_str(
+                "i_relay: dest token is not the same as the token transferred by the forwarder",
+            );
         }
+
+        token::ext(data.dest_token)
+            .with_attached_deposit(1)
+            .with_static_gas(Gas(10 * TGAS))
+            .ft_transfer(recipient, data.amount, None)
+            .then(
+                Self::ext(env::current_account_id())
+                    .i_relay_token_transfer_callback(relay_data, msg_hash, sender_id),
+            )
+            .into()
     }
 
     #[private]
@@ -533,6 +531,7 @@ impl Voyager {
             }
             PromiseResult::Failed => {
                 let promise: PromiseOrValue<U128> = token::ext(relay_data.dest_token)
+                    .with_attached_deposit(1)
                     .ft_transfer(token_payer, relay_data.amount, None)
                     .into();
 
@@ -543,6 +542,281 @@ impl Voyager {
         }
     }
 
+    #[payable]
+    pub fn i_relay_near(&mut self, payload: Vec<u8>) -> PromiseOrValue<U128> {
+        if self.relay_lock {
+            env::panic_str("i_relay_near: relay locked, please don't try to reenter");
+        }
+
+        Self::set_relay_lock(self);
+
+        if env::attached_deposit() <= u128::from(self.get_relay_fee()) {
+            Self::set_relay_lock(self);
+            env::panic_str("i_relay_near: insufficient fee");
+        }
+
+        let amount: u128 = env::attached_deposit() - u128::from(self.get_relay_fee());
+        let sender_id: AccountId = env::predecessor_account_id();
+
+        let native_token: AccountId = AccountId::from_str("native").unwrap();
+
+        let decoded_data = decode(&[get_relay_data_params()], &payload);
+
+        if decoded_data.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: could not decode payload into relay data, error: {:?}",
+                decoded_data.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let decoded_data: Vec<Token> = decoded_data.unwrap();
+
+        let data: Option<Vec<Token>> = decoded_data[0].clone().into_tuple();
+        // .expect("i_relay_near: could not decode decoded data into tuple");
+
+        if data.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode decoded data into tuple");
+            env::panic_str(&format_str);
+        }
+
+        let data: Vec<Token> = data.unwrap();
+
+        let src_chain_id: Option<Vec<u8>> = data[0].clone().into_fixed_bytes();
+
+        if src_chain_id.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode src_chain_id in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let src_chain_id: Result<Bytes32, Vec<u8>> = src_chain_id.unwrap().try_into();
+
+        if src_chain_id.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: invalid src_chain_id, error: {:?}",
+                src_chain_id.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let src_chain_id: Bytes32 = src_chain_id.unwrap();
+
+        let relayer_fee_pct: Option<U256> = data[1].clone().into_uint();
+
+        if relayer_fee_pct.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode relayer_fee_pct in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let relayer_fee_pct: U128 = U128::from(relayer_fee_pct.unwrap().as_u128());
+
+        let deposit_id: Option<U256> = data[2].clone().into_uint();
+
+        if deposit_id.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode deposit_id in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let deposit_id: U128 = U128::from(deposit_id.unwrap().as_u128());
+
+        let dest_token: Option<String> = data[3].clone().into_string();
+
+        if dest_token.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode dest_token in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let dest_token = dest_token.unwrap().parse();
+        if dest_token.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: could not decode dest_token in relay data to account id, error: {:?}",
+                dest_token.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let dest_token: AccountId = dest_token.unwrap();
+
+        if dest_token != native_token {
+            env::panic_str("i_relay_near: dest token should be native token");
+        }
+
+        let recipient: Option<Vec<u8>> = data[4].clone().into_bytes();
+
+        if recipient.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode recipient in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let recipient: Vec<u8> = recipient.unwrap();
+
+        let depositor: Option<Vec<u8>> = data[5].clone().into_bytes();
+
+        if depositor.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode depositor in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let depositor: Vec<u8> = depositor.unwrap();
+
+        let router_address: Option<Vec<u8>> = data[6].clone().into_bytes();
+
+        if router_address.is_none() {
+            Self::set_relay_lock(self);
+            let format_str: String =
+                format!("i_relay_near: could not decode router_address in relay data");
+            env::panic_str(&format_str);
+        }
+
+        let router_address: Vec<u8> = router_address.unwrap();
+
+        let relay_data: RelayData = RelayData {
+            amount: U128::from(amount),
+            src_chain_id,
+            relayer_fee_pct,
+            deposit_id,
+            dest_token,
+            recipient,
+            depositor,
+            router_address,
+        };
+
+        let data: RelayData = relay_data.clone();
+
+        let amount_token: Token = Token::Uint(U256::from(u128::from(data.amount.clone())));
+        let src_chain_id_token: Token = Token::FixedBytes(data.src_chain_id.to_vec());
+        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(data.deposit_id)));
+        let dest_token_token: Token = Token::String(data.dest_token.clone().to_string());
+        let recipient_token: Token = Token::Bytes(data.recipient.clone());
+        let depositor_token: Token = Token::Bytes(data.depositor);
+        let relayer_fee_pct_token: Token =
+            Token::Uint(U256::from(u128::from(data.relayer_fee_pct)));
+
+        let encoded_data: Vec<u8> = encode(&[
+            amount_token,
+            src_chain_id_token,
+            deposit_id_token,
+            dest_token_token,
+            recipient_token,
+            depositor_token,
+            relayer_fee_pct_token,
+        ]);
+
+        let msg_hash: Result<Bytes32, Vec<u8>> = env::keccak256(&encoded_data).try_into();
+
+        if msg_hash.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: could not get msg hash in bytes32, error: {:?}",
+                msg_hash.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let msg_hash: Bytes32 = msg_hash.unwrap();
+
+        let exec_record: bool = self.get_execute_record(msg_hash.clone());
+
+        if exec_record {
+            Self::set_relay_lock(self);
+            env::panic_str("i_relay_near: msg already executed");
+        }
+
+        self.execute_record.insert(&msg_hash, &true);
+
+        let recipient = String::from_utf8(data.recipient);
+
+        if recipient.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: could not decode recipient into string, error: {:?}",
+                recipient.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let recipient = recipient.unwrap().parse();
+
+        if recipient.is_err() {
+            Self::set_relay_lock(self);
+            let format_str: String = format!(
+                "i_relay_near: could not decode recipient into account id, error: {:?}",
+                recipient.unwrap_err()
+            );
+            env::panic_str(&format_str);
+        }
+
+        let recipient: AccountId = recipient.unwrap();
+
+        Promise::new(recipient)
+            .transfer(u128::from(data.amount))
+            .then(
+                Self::ext(env::current_account_id())
+                    .i_relay_near_callback(relay_data, msg_hash, sender_id),
+            )
+            .into()
+    }
+
+    #[private]
+    pub fn i_relay_near_callback(
+        &mut self,
+        relay_data: RelayData,
+        msg_hash: Bytes32,
+        token_payer: AccountId,
+    ) -> PromiseOrValue<U128> {
+        match env::promise_result(0) {
+            PromiseResult::NotReady => {
+                log!(
+                    "Unreachable code for: iRelay Near Transfer Request for msg hash {:?}",
+                    msg_hash.clone()
+                );
+                Self::set_relay_lock(self);
+                unreachable!();
+            }
+            PromiseResult::Successful(_) => {
+                let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
+                self.deposit_nonce = new_nonce.clone();
+                let funds_paid_event: EventLog = EventLog::new(FundsPaid(vec![FundsPaidEvent {
+                    message_hash: msg_hash,
+                    forwarder: token_payer,
+                    nonce: new_nonce,
+                }]));
+
+                env::log_str(&funds_paid_event.to_string());
+
+                Self::set_relay_lock(self);
+                PromiseOrValue::Value(U128::from(0))
+            }
+            PromiseResult::Failed => {
+                let promise: PromiseOrValue<U128> = Promise::new(token_payer)
+                    .transfer(u128::from(relay_data.amount))
+                    .into();
+
+                Self::set_relay_lock(self);
+
+                promise
+            }
+        }
+    }
+
+    #[payable]
     pub fn i_receive(
         &mut self,
         request_sender: String,
@@ -651,13 +925,14 @@ impl Voyager {
         if token_and_amounts.len() == 0 {
             env::panic_str("refund_forwarder: no balances to withdraw");
         }
-    
+
         Self::reset_all_forwarder_balance(self, recipient.clone());
 
         let mut promise: Promise;
         if token_and_amounts[0].0 != native_token {
             promise = token::ext(token_and_amounts[0].0.clone())
                 .with_static_gas(Gas(10 * TGAS))
+                .with_attached_deposit(1)
                 .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
         } else {
             promise = Promise::new(recipient.clone())
@@ -669,6 +944,7 @@ impl Voyager {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
                         .with_static_gas(Gas(10 * TGAS))
+                        .with_attached_deposit(1)
                         .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
                 )
             } else {
@@ -738,6 +1014,7 @@ impl Voyager {
         }
     }
 
+    #[payable]
     pub fn forwarder_withdraw_refund(&mut self) -> Promise {
         if self.paused {
             env::panic_str("forwarder_withdraw_refund: contract is paused");
@@ -765,6 +1042,7 @@ impl Voyager {
         let mut promise: Promise;
         if token_and_amounts[0].0 != native_token {
             promise = token::ext(token_and_amounts[0].0.clone())
+            .with_attached_deposit(1)
                 .with_static_gas(Gas(10 * TGAS))
                 .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
         } else {
@@ -776,6 +1054,7 @@ impl Voyager {
             if token_and_amounts[i].0 != native_token {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
+                        .with_attached_deposit(1)
                         .with_static_gas(Gas(10 * TGAS))
                         .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
                 )
@@ -838,6 +1117,7 @@ impl Voyager {
 
         if token_addr != native_token {
             token::ext(token_addr)
+                .with_attached_deposit(1)
                 .with_static_gas(Gas(10 * TGAS))
                 .ft_transfer(recipient, amount, None)
                 .into()
@@ -867,6 +1147,7 @@ impl Voyager {
         }
 
         token::ext(token_addr)
+            .with_attached_deposit(1)
             .with_static_gas(Gas(10 * TGAS))
             .ft_transfer(recipient, amount, None)
     }

@@ -1,6 +1,8 @@
 [workspace]
 members = [
-    "contract",
+    "contracts/trustless-voyager",
+    "contracts/token",
+    "integration-test"
 ]
 
 [profile.release]

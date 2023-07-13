@@ -5,7 +5,9 @@
   "scripts": {
     "build": "sh build.sh",
     "deploy": "sh deploy.sh",
-    "test": "cd gateway-upgradeable && cargo test"
+    "test:unit-test": "sh build.sh && cd contracts/trustless-voyager && cargo test && cd ../..",
+    "test:integration-test": "sh build.sh && cargo run --example trustless_voyager",
+    "test": "npm run test:unit-test && npm run test:integration-test"
   },
   "devDependencies": {
     "near-cli": "^3.3.0"
