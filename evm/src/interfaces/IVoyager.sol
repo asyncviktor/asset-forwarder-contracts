@@ -7,7 +7,7 @@ interface IVoyager {
     event FundsDeposited(
         uint256 amount,
         bytes32 destChainIdBytes,
-        int64 relayerFeePct,
+        uint256 destAmount,
         uint256 depositId,
         address srcToken,
         bytes recipient,
@@ -18,7 +18,6 @@ interface IVoyager {
     struct RelayData {
         uint256 amount;
         bytes32 srcChainId;
-        uint256 relayerFeePct;
         uint256 depositId;
         address destToken;
         bytes recipient;

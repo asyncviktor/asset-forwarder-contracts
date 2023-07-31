@@ -13,6 +13,8 @@ docs/
 # Dotenv file
 .env
 node_modules
-lib
+/lib
 
 typechain
+
+.DS_Store

@@ -6,7 +6,6 @@ import "openzeppelin-contracts/contracts/security/Pausable.sol";
 import "openzeppelin-contracts/contracts/access/AccessControl.sol";
 import "openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol";
 // import "openzeppelin-contracts/contracts/utils/math/SignedMath.sol";
-import "openzeppelin-contracts/contracts/utils/Address.sol";
 import "./ReentrancyGuard.sol";
 import "./interfaces/IVoyager.sol";
 import "./interfaces/IWETH.sol";
@@ -16,7 +15,6 @@ import "./interfaces/IWETH.sol";
 /// @notice This contract is intended to be used with the Bridge contract.
 contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     using SafeERC20 for IERC20;
-    using Address for address;
 
     string public chainId;
     IWETH public immutable wrappedNativeToken;
@@ -24,40 +22,33 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     address public gatewayContract;
     uint256 public depositNonce;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
+    uint256 public constant MIN_FEE = 1e5; //TODO: can be removed 
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
-    uint256 public depositFee;
-    uint256 public relayFee;
 
     error MessageAlreadyExecuted();
     error InvalidGateway();
     error InvalidRequestSender();
     error InvalidRefundData();
-    // error InvalidRelayerFee();
     error InvalidAmount();
     error AmountTooLarge();
-    error InsufficientDepositFee();
-    error InsufficientRelayFee();
+    error InsufficientFee();
 
     constructor(
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId,
-        uint256 _depositFee,
-        uint256 _relayFee
+        string memory _chainId
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
-        depositFee = _depositFee;
-        relayFee = _relayFee;
 
-        _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
-        _setupRole(RESOURCE_SETTER, msg.sender);
-        _setupRole(PAUSER, msg.sender);
+        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _grantRole(RESOURCE_SETTER, msg.sender);
+        _grantRole(PAUSER, msg.sender);
     }
 
     function update(
@@ -67,14 +58,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     ) public onlyRole(RESOURCE_SETTER) {
         if (index == 1) gatewayContract = value;
         else if (index == 2) routerMiddlewareBase = keccak256(value2);
-    }
-
-    function updateFee(
-        uint index,
-        uint256 fee
-    ) public onlyRole(RESOURCE_SETTER) {
-        if (index == 1) depositFee = fee;
-        else if (index == 2) relayFee = fee;
     }
 
     function updateChainId(
@@ -93,12 +76,10 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         _unpause();
     }
 
-    function getChainId() internal view returns (uint256) {
-        uint256 id;
+    function getChainId() internal view returns (uint256 id) {
         assembly {
             id := chainid()
         }
-        return id;
     }
 
     function iSend(
@@ -106,20 +87,17 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         bytes calldata recipient,
         address srcToken,
         uint256 amount,
-        int64 relayerFeePct
+        uint256 destAmount
     ) external payable nonReentrant whenNotPaused {
-        uint256 _depositFee = depositFee;
-        // if (SignedMath.abs(relayerFeePct) > 0.5e18) revert InvalidRelayerFee();
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+        if (amount > MAX_TRANSFER_SIZE || destAmount > amount) revert AmountTooLarge();
 
         if (
-            srcToken == address(wrappedNativeToken) && msg.value > _depositFee
+            srcToken == address(wrappedNativeToken) 
         ) {
-            if (msg.value != amount + _depositFee) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}();
+            if (msg.value != amount + MIN_FEE) revert InvalidAmount();
+            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
-            if (msg.value != _depositFee) revert InsufficientDepositFee();
-
+            if (msg.value != MIN_FEE) revert InsufficientFee();
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
@@ -127,13 +105,11 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
         }
 
-        uint256 newNonce = ++depositNonce;
-
         emit FundsDeposited(
             amount,
             destChainIdBytes,
-            relayerFeePct,
-            newNonce,
+            destAmount,
+            ++depositNonce,
             srcToken,
             recipient,
             msg.sender
@@ -143,8 +119,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     function iRelay(
         RelayData memory relayData
     ) external payable nonReentrant whenNotPaused {
-        uint256 _relayFee = relayFee;
-
         // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
@@ -153,8 +127,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor,
-                relayData.relayerFeePct
+                relayData.depositor
             )
         );
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
@@ -163,7 +136,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         address _recipient = bytesToAddress(relayData.recipient);
 
         if (relayData.destToken == address(wrappedNativeToken)) {
-            if (relayData.amount + _relayFee != msg.value)
+            if (relayData.amount + MIN_FEE != msg.value)
                 revert InvalidAmount();
 
             IERC20(relayData.destToken).safeTransferFrom(
@@ -173,7 +146,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
             _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
         } else {
-            if (msg.value != _relayFee) revert InsufficientRelayFee();
+            if (msg.value != MIN_FEE) revert InsufficientFee();
 
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -182,8 +155,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
         }
 
-        uint256 newNonce = ++depositNonce;
-        emit FundsPaid(messageHash, msg.sender, newNonce);
+        emit FundsPaid(messageHash, msg.sender, ++depositNonce);
     }
 
     function iReceive(
@@ -237,7 +209,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         address payable to,
         uint256 amount
     ) internal {
-        if (address(to).isContract()) {
+        if (isContract(to)) {
             IERC20(address(wrappedNativeToken)).safeTransfer(to, amount);
         } else {
             wrappedNativeToken.withdraw(amount);
@@ -245,6 +217,15 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             to.transfer(amount);
         }
     }
+
+    function isContract(address addr) internal view returns (bool) {
+        uint256 size;
+        assembly {
+            size := extcodesize(addr)
+        }
+        return size > 0;
+    }
+    
 
     // TODO: do we need this? We should not have it like this as this will
     // not be decentralized. We should have withdraw fees instead.

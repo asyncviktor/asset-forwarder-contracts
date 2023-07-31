@@ -54,9 +54,7 @@ contract VoyagerTest is Test {
             address(native),
             gatewayContract,
             bytes("routerMiddlewareAddress"),
-            chainId,
-            depositFee,
-            relayFee
+            chainId
         );
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);
@@ -68,33 +66,33 @@ contract VoyagerTest is Test {
     }
 
     function testISend() public {
-        voyager.iSend{value: 1000000000000000000}(
+        voyager.iSend{value: 100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(token),
             100000,
-            111803226717313
+            1000
         );
     }
 
     function testISendRoute() public {
-        voyager.iSend{value: 1000000000000000000}(
+        voyager.iSend{value: 100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
             100000,
-            111803226717313
+            10000
         );
     }
 
     function testISendUsdc() public {
         // log("TEST");
-        voyager.iSend{value: 1000000000000000000}(
+        voyager.iSend{value: 100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(usdc),
             100000,
-            111803226717313
+            1000
         );
     }
 
@@ -109,31 +107,31 @@ contract VoyagerTest is Test {
         // );
 
         vm.expectRevert(AmountTooLarge.selector);
-        voyager.iSend{value: 1000000000000000000}(
+        voyager.iSend{value: 100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
             1e37,
-            111803226717313
+            10000
         );
 
         vm.expectRevert(InvalidAmount.selector);
-        voyager.iSend{value: 1000000000000000001}(
+        voyager.iSend{value: 100000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),
             1000,
-            111803226717313
+            100
         );
     }
 
     function testISendNative() public {
-        voyager.iSend{value: 1000000000000100000}(
+        voyager.iSend{value: 200000}(
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),
             100000,
-            111803226717313
+            1000
         );
     }
 
@@ -141,30 +139,28 @@ contract VoyagerTest is Test {
         IVoyager.RelayData memory relayData = IVoyager.RelayData({
             amount: 1000,
             srcChainId: bytes32("chainId"),
-            relayerFeePct: 111803226717313,
             depositId: 1,
             destToken: address(token),
             recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 1000000000000000000}(relayData);
+        voyager.iRelay{value: 100000}(relayData);
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        voyager.iRelay{value: 1000000000000000000}(relayData);
+        voyager.iRelay{value: 100000}(relayData);
     }
 
     function testIRelayNative() public {
         IVoyager.RelayData memory relayData = IVoyager.RelayData({
             amount: 100000,
             srcChainId: bytes32("chainId"),
-            relayerFeePct: 111803226717313,
             depositId: 1,
             destToken: address(native),
             recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 1000000000000100000}(relayData);
+        voyager.iRelay{value: 200000}(relayData);
     }
 
     function testIRecieve() public {
@@ -195,6 +191,7 @@ contract VoyagerTest is Test {
         tokens[1] = address(usdc);
 
         bytes memory packet = abi.encode(
+            1,
             bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             tokens,
             amounts
