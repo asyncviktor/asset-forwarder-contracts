@@ -5,6 +5,7 @@ pragma solidity ^0.8.4;
 /// @author Router Protocol.
 interface IVoyager {
     event FundsDeposited(
+        uint256 widgetId,
         uint256 amount,
         bytes32 destChainIdBytes,
         uint256 destAmount,

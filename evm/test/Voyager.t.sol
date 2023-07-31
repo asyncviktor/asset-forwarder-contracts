@@ -67,6 +67,7 @@ contract VoyagerTest is Test {
 
     function testISend() public {
         voyager.iSend{value: 100000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(token),
@@ -77,6 +78,7 @@ contract VoyagerTest is Test {
 
     function testISendRoute() public {
         voyager.iSend{value: 100000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
@@ -88,6 +90,7 @@ contract VoyagerTest is Test {
     function testISendUsdc() public {
         // log("TEST");
         voyager.iSend{value: 100000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(usdc),
@@ -108,6 +111,7 @@ contract VoyagerTest is Test {
 
         vm.expectRevert(AmountTooLarge.selector);
         voyager.iSend{value: 100000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(route),
@@ -117,6 +121,7 @@ contract VoyagerTest is Test {
 
         vm.expectRevert(InvalidAmount.selector);
         voyager.iSend{value: 100000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),
@@ -127,6 +132,7 @@ contract VoyagerTest is Test {
 
     function testISendNative() public {
         voyager.iSend{value: 200000}(
+            1,
             bytes32("chainId"),
             bytes("1231232132132132"),
             address(native),

@@ -83,6 +83,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     }
 
     function iSend(
+        uint256 widgetId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
         address srcToken,
@@ -106,6 +107,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
 
         emit FundsDeposited(
+            widgetId,
             amount,
             destChainIdBytes,
             destAmount,
