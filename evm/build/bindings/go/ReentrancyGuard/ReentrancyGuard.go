@@ -32,7 +32,7 @@ var (
 // ReentrancyGuardMetaData contains all meta data concerning the ReentrancyGuard contract.
 var ReentrancyGuardMetaData = &bind.MetaData{
 	ABI: "[{\"inputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"constructor\"}]",
-	Bin: "0x6080604052348015600f57600080fd5b506000805460ff19166001179055603f80602a6000396000f3fe6080604052600080fdfea264697066735822122073de4e84fdfdac972c27314b7b38a660cf3849477ae432eb00c6fc94527ab37f64736f6c63430008140033",
+	Bin: "0x6080604052348015600f57600080fd5b506000805460ff19166001179055603f80602a6000396000f3fe6080604052600080fdfea264697066735822122012a7d58df313078c6eabddf82ae5ab844ebe6599b8b9963fe23cb17dff343cb164736f6c63430008150033",
 }
 
 // ReentrancyGuardABI is the input ABI used to generate the binding from.
