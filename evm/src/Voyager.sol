@@ -22,7 +22,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     address public gatewayContract;
     uint256 public depositNonce;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
-    uint256 public constant MIN_FEE = 1e5; //TODO: can be removed 
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
@@ -33,7 +32,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     error InvalidRefundData();
     error InvalidAmount();
     error AmountTooLarge();
-    error InsufficientFee();
 
     constructor(
         address _wrappedNativeTokenAddress,
@@ -90,15 +88,12 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         uint256 amount,
         uint256 destAmount
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE || destAmount > amount) revert AmountTooLarge();
+        if (amount > MAX_TRANSFER_SIZE || destAmount > amount)
+            revert AmountTooLarge();
 
-        if (
-            srcToken == address(wrappedNativeToken) 
-        ) {
-            if (msg.value != amount + MIN_FEE) revert InvalidAmount();
+        if (srcToken == address(wrappedNativeToken)) {
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
-            if (msg.value != MIN_FEE) revert InsufficientFee();
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
@@ -138,8 +133,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         address _recipient = bytesToAddress(relayData.recipient);
 
         if (relayData.destToken == address(wrappedNativeToken)) {
-            if (relayData.amount + MIN_FEE != msg.value)
-                revert InvalidAmount();
+            if (relayData.amount != msg.value) revert InvalidAmount();
 
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -148,8 +142,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
             _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
         } else {
-            if (msg.value != MIN_FEE) revert InsufficientFee();
-
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
                 _recipient,
@@ -227,7 +219,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
         return size > 0;
     }
-    
 
     // TODO: do we need this? We should not have it like this as this will
     // not be decentralized. We should have withdraw fees instead.
