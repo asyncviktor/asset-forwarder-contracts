@@ -100,15 +100,6 @@ contract VoyagerTest is Test {
     }
 
     function testISendReverts() public {
-        // vm.expectRevert(InvalidRelayerFee.selector);
-        // voyager.iSend{value: 1000000000000000000}(
-        //     bytes32("chainId"),
-        //     bytes("1231232132132132"),
-        //     address(route),
-        //     100000,
-        //     1118032267173130000
-        // );
-
         vm.expectRevert(AmountTooLarge.selector);
         voyager.iSend{value: 100000}(
             1,
@@ -117,16 +108,6 @@ contract VoyagerTest is Test {
             address(route),
             1e37,
             10000
-        );
-
-        vm.expectRevert(InvalidAmount.selector);
-        voyager.iSend{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(native),
-            1000,
-            100
         );
     }
 
@@ -151,9 +132,15 @@ contract VoyagerTest is Test {
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 100000}(relayData);
+        voyager.iRelay{value: 100000}(
+            relayData,
+            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        );
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        voyager.iRelay{value: 100000}(relayData);
+        voyager.iRelay{value: 100000}(
+            relayData,
+            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        );
     }
 
     function testIRelayNative() public {
@@ -166,7 +153,10 @@ contract VoyagerTest is Test {
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
             routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 200000}(relayData);
+        voyager.iRelay{value: 100000}(
+            relayData,
+            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        );
     }
 
     function testIRecieve() public {

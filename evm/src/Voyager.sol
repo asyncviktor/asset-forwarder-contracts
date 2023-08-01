@@ -114,7 +114,8 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     }
 
     function iRelay(
-        RelayData memory relayData
+        RelayData memory relayData,
+        string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
         bytes32 messageHash = keccak256(
@@ -149,7 +150,12 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
         }
 
-        emit FundsPaid(messageHash, msg.sender, ++depositNonce);
+        emit FundsPaid(
+            messageHash,
+            msg.sender,
+            ++depositNonce,
+            forwarderRouterAddress
+        );
     }
 
     function iReceive(
