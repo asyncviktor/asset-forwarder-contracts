@@ -5,7 +5,7 @@ pragma solidity ^0.8.4;
 /// @author Router Protocol.
 interface IVoyager {
     event FundsDeposited(
-        uint256 widgetId,
+        uint256 partnerId,
         uint256 amount,
         bytes32 destChainIdBytes,
         uint256 destAmount,
@@ -23,6 +23,7 @@ interface IVoyager {
         address destToken;
         bytes recipient;
         bytes depositor;
+        // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
         bytes routerAddress;
     }
 

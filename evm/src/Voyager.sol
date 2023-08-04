@@ -81,7 +81,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     }
 
     function iSend(
-        uint256 widgetId,
+        uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
         address srcToken,
@@ -102,7 +102,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
 
         emit FundsDeposited(
-            widgetId,
+            partnerId,
             amount,
             destChainIdBytes,
             destAmount,
@@ -125,7 +125,8 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor
+                relayData.depositor,
+                address(this)
             )
         );
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();

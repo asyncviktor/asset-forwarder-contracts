@@ -68,7 +68,7 @@ sh scripts/createBinding.sh
 
 ```ts
 function iSend(
-    uint256 widgetId,
+    uint256 partnerId,
     bytes32 destChainIdBytes,
     bytes calldata recipient,
     address srcToken,
