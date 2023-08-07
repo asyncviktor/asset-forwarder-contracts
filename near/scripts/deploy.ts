@@ -1,0 +1,107 @@
+import fs from "fs-extra";
+import dotenv from "dotenv";
+import * as nearAPI from "near-api-js";
+const { keyStores, KeyPair, connect } = nearAPI;
+import BN from "bn.js";
+import { DeploymentStore, getGateway, parseCommandLineArgs } from "./utils";
+dotenv.config();
+
+const homedir = require("os").homedir();
+const CREDENTIALS_DIR = ".near-credentials";
+const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
+
+export async function deployVoyager() {
+  try {
+    const store = new DeploymentStore();
+    let { net, env, args, contract } = parseCommandLineArgs(process.argv);
+    if (!env) {
+      if (!process.env.ROUTER_NETWORK)
+        throw new Error("Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'");
+      env = process.env.ROUTER_NETWORK;
+    }
+    const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
+    if (!signerAddress)
+      throw new Error("Please add NEAR_SIGNER_ADDRESS to .env file");
+
+    if (!net) net = "testnet";
+    const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
+    if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
+    if (cargs.length == 2)
+      cargs.push(await getGateway());
+    if (!contract) contract = "trustless_voyager"
+    if (contract != "trustless_voyager" && contract != "token") throw new Error("contract should be '--contract trustless_voyager' or '--contract token'")
+
+
+    const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
+      CREDENTIALS_PATH
+    );
+    if ((await myKeyStore.getKey(env, signerAddress)) == null) {
+      const privateKey = process.env.NEAR_PRIVATE_KEY;
+      if (!privateKey) {
+        throw new Error("Please add NEAR_PRIVATE_KEY to .env file");
+      }
+      // creates a public / private key pair using the provided private key
+      const keyPair = KeyPair.fromString(privateKey);
+      // adds the keyPair you created to keyStore
+      await myKeyStore.setKey(env, signerAddress, keyPair);
+    }
+
+    const connectionConfig = {
+      networkId: env,
+      keyStore: myKeyStore, // first create a key store
+      nodeUrl: `https://rpc.${env}.near.org`,
+      walletUrl: `https://wallet.${env}.near.org`,
+      helperUrl: `https://helper.${env}.near.org`,
+      explorerUrl: `https://explorer.${env}.near.org`,
+    };
+    //@ts-ignore
+    const nearConnection = await connect(connectionConfig);
+    const account = await nearConnection.account(signerAddress);
+
+    const timestamp = Date.now();
+    const contractKeyPair = nearAPI.KeyPair.fromRandom("ed25519");
+    const contractAddress = contract + timestamp + "." + signerAddress;
+
+    await account.createAccount(
+      contractAddress, // new account name
+      contractKeyPair.getPublicKey(), // public key for new account
+      new BN("20000000000000000000000000") // initial balance for new account in yoctoNEAR
+    );
+    const pingPongAccount = await nearConnection.account(contractAddress);
+    await myKeyStore.setKey(env, contractAddress, contractKeyPair);
+
+    console.log(`Deploying ${contract} started`);
+    const C11 = await pingPongAccount.deployContract(
+      fs.readFileSync(`${__dirname}/../artifacts/${contract}.wasm`)
+    );
+
+    console.log(`${contract} deployment status: `, C11.status);
+    console.log(`Deployed ${contract} to `, contractAddress);
+
+    await store.store(env, cargs[0], contract, "", contractAddress)
+
+    const voyagerInstance: any = new nearAPI.Contract(
+      account,
+      contractAddress,
+      {
+        changeMethods: ["new"], // your smart-contract has a function `my_smart_contract_function`
+        viewMethods: [],
+      }
+    );
+
+    console.log(`Initializing ${contract} Contract Started!!`);
+    await voyagerInstance.new({
+      args: {
+        chain_id: cargs[0],
+        router_middleware_base: cargs[1],
+        gateway: cargs[2],
+      },
+      gas: 50000000000000,
+    });
+    console.log(`Initializing ${contract} Contract Ended!!`);
+  } catch (e) {
+    console.log(e);
+  }
+}
+
+deployVoyager();

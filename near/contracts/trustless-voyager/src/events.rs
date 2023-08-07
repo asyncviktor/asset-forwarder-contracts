@@ -51,9 +51,10 @@ impl fmt::Display for EventLog {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(crate = "near_sdk::serde")]
 pub struct FundsDepositedEvent {
+    pub partner_id: U128,
     pub amount: U128,
     pub dest_chain_id_bytes: Bytes32,
-    pub relayer_fee_pct: U128,
+    pub dest_amount: U128,
     pub deposit_id: U128,
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
@@ -66,4 +67,5 @@ pub struct FundsPaidEvent {
     pub message_hash: Bytes32,
     pub forwarder: AccountId,
     pub nonce: U128,
+    pub forwarder_router_address: String,
 }

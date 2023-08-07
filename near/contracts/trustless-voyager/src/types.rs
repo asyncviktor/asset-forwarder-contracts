@@ -13,7 +13,6 @@ pub type Bytes32 = [u8; 32];
 pub struct RelayData {
     pub amount: U128,
     pub src_chain_id: Bytes32,
-    pub relayer_fee_pct: U128,
     pub deposit_id: U128,
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,

@@ -7,6 +7,9 @@ import {
   ChainGrpcMultiChainApi,
 } from "@routerprotocol/router-chain-sdk-ts";
 import dotenv from "dotenv";
+import fs from "fs";
+import fse from "fs-extra";
+
 dotenv.config();
 
 const env = process.env.ROUTER_NETWORK;
@@ -57,4 +60,60 @@ export async function getGateway(
     console.log("Error in getting gateway from grpc: ", e);
     return "";
   }
+}
+
+
+
+export class DeploymentStore {
+  storePath: string = `deployment/deployments.json`;
+
+  constructor(
+    storePath?: string,
+  ) {
+    if (storePath) this.storePath = storePath;
+    (async () => {
+      try {
+        const fileExists = await fse.pathExists(this.storePath);
+        if (!fileExists) {
+          await fse.ensureDir("deployment");
+          await fse.writeJSON(this.storePath, {}, { spaces: 2 });
+        }
+      } catch (error) {
+        console.error("Error creating file:", error);
+      }
+    })()
+  }
+
+  async store(
+    pkey: string, //primary key
+    skey: string, //secondary key
+    kname: string, //key name
+    proxyAddr: string,
+    implementationAddr: string,
+  ) {
+    const deploymentData = await JSON.parse(fs.readFileSync(this.storePath, "utf-8"));
+    if (!deploymentData[pkey])
+      deploymentData[pkey] = {};
+
+    if (!deploymentData[pkey][skey])
+      deploymentData[pkey][skey] = {};
+
+    deploymentData[pkey][skey][kname] = {
+      proxy: proxyAddr,
+      implementation: [implementationAddr],
+      creationTime: Date.now(),
+      updatedTime: [Date.now()],
+    };
+    fs.writeFileSync(this.storePath, JSON.stringify(deploymentData));
+  }
+}
+
+
+export function parseCommandLineArgs(args: string[]): any {
+  const parsedArgs: any = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith("--")) parsedArgs[arg.slice(2)] = args[i + 1];
+  }
+  return parsedArgs;
 }

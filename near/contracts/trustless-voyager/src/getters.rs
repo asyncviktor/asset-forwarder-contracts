@@ -39,14 +39,6 @@ impl Voyager {
         self.paused.clone()
     }
 
-    pub fn get_deposit_fee(&self) -> U128 {
-        self.deposit_fee.clone()
-    }
-
-    pub fn get_relay_fee(&self) -> U128 {
-        self.relay_fee.clone()
-    }
-
     pub fn get_forwarder_balance(&self, forwarder: AccountId, token: AccountId) -> U128 {
         self.forwarder_balances
             .get(&ForwarderBalances { forwarder, token })
@@ -65,7 +57,6 @@ impl Voyager {
                 result.push((key.token, value));
             }
         }
-
         result
     }
 
