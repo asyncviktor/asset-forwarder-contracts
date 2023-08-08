@@ -14,7 +14,37 @@ interface IVoyager {
         bytes recipient,
         address depositor
     );
-    event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress);
+
+    event FundsDepositedWithMessage(
+        uint256 partnerId,
+        uint256 amount,
+        bytes32 destChainIdBytes,
+        uint256 destAmount,
+        uint256 depositId,
+        address srcToken,
+        bytes recipient,
+        address depositor,
+        bytes message
+    );
+    event FundsPaid(
+        bytes32 messageHash,
+        address forwarder,
+        uint256 nonce,
+        string forwarderRouterAddress
+    );
+     event FundsPaidWithMessage(
+        bytes32 messageHash,
+        address forwarder,
+        uint256 nonce,
+        string forwarderRouterAddress,
+        bytes message
+    );
+    event FundsPaidMessageFailed(
+        bytes32 messageHash,
+        address forwarder,
+        uint256 nonce,
+        string forwarderRouterAddress
+    );
 
     struct RelayData {
         uint256 amount;
@@ -25,6 +55,18 @@ interface IVoyager {
         bytes depositor;
         // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
         bytes routerAddress;
+    }
+
+    struct RelayDataMessage {
+        uint256 amount;
+        bytes32 srcChainId;
+        uint256 depositId;
+        address destToken;
+        bytes recipient;
+        bytes depositor;
+        // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
+        bytes routerAddress;
+        bytes message;
     }
 
     /**

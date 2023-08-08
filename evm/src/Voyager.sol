@@ -13,6 +13,15 @@ import "./interfaces/IWETH.sol";
 /// @title Handles ERC20 deposits and deposit executions.
 /// @author Router Protocol.
 /// @notice This contract is intended to be used with the Bridge contract.
+interface VoyagerMessageHandler {
+    function handleVoyagerMessage(
+        address tokenSent,
+        uint256 amount,
+        address relayer,
+        bytes memory message
+    ) external;
+}
+
 contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     using SafeERC20 for IERC20;
 
@@ -113,6 +122,41 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         );
     }
 
+    function iSendMessage(
+        uint256 partnerId,
+        bytes32 destChainIdBytes,
+        bytes calldata recipient,
+        address srcToken,
+        uint256 amount,
+        uint256 destAmount,
+        bytes memory message
+    ) external payable nonReentrant whenNotPaused {
+        if (amount > MAX_TRANSFER_SIZE || destAmount > amount)
+            revert AmountTooLarge();
+
+        if (srcToken == address(wrappedNativeToken)) {
+            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
+        } else {
+            IERC20(srcToken).safeTransferFrom(
+                msg.sender,
+                address(this),
+                amount
+            );
+        }
+
+        emit FundsDepositedWithMessage(
+            partnerId,
+            amount,
+            destChainIdBytes,
+            destAmount,
+            ++depositNonce,
+            srcToken,
+            recipient,
+            msg.sender,
+            message
+        );
+    }
+
     function iRelay(
         RelayData memory relayData,
         string memory forwarderRouterAddress
@@ -157,6 +201,79 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             ++depositNonce,
             forwarderRouterAddress
         );
+    }
+
+    function iRelayMessage(
+        RelayDataMessage memory relayData,
+        string memory forwarderRouterAddress
+    ) external payable nonReentrant whenNotPaused {
+        // Check is message is already executed
+        bytes32 messageHash = keccak256(
+            abi.encode(
+                relayData.amount,
+                relayData.srcChainId,
+                relayData.depositId,
+                relayData.destToken,
+                relayData.recipient,
+                relayData.depositor,
+                address(this),
+                relayData.message
+            )
+        );
+        if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
+        executeRecord[messageHash] = true;
+
+        address _recipient = bytesToAddress(relayData.recipient);
+
+        if (relayData.destToken == address(wrappedNativeToken)) {
+            if (relayData.amount != msg.value) revert InvalidAmount();
+
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                address(this),
+                relayData.amount
+            );
+            _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
+        } else {
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                _recipient,
+                relayData.amount
+            );
+        }
+
+        if (isContract(_recipient) && relayData.message.length > 0) {
+            try
+                VoyagerMessageHandler(_recipient).handleVoyagerMessage(
+                    relayData.destToken,
+                    relayData.amount,
+                    msg.sender,
+                    relayData.message
+                )
+            {
+                emit FundsPaidWithMessage(
+                    messageHash,
+                    msg.sender,
+                    ++depositNonce,
+                    forwarderRouterAddress,
+                    relayData.message
+                );
+            } catch {
+                emit FundsPaidMessageFailed(
+                    messageHash,
+                    msg.sender,
+                    ++depositNonce,
+                    forwarderRouterAddress
+                );
+            }
+        } else {
+            emit FundsPaid(
+                messageHash,
+                msg.sender,
+                ++depositNonce,
+                forwarderRouterAddress
+            );
+        }
     }
 
     function iReceive(

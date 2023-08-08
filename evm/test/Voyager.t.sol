@@ -8,6 +8,9 @@ import "../src/Voyager.sol";
 import "../src/ERC20Upgradable.sol";
 import "../src/interfaces/IVoyager.sol";
 
+import "../src/mock/Interactor.sol";
+import "../src/mock/Dummy.sol";
+
 contract VoyagerTest is Test {
     Voyager public voyager;
     string public chainId;
@@ -20,6 +23,9 @@ contract VoyagerTest is Test {
     address public routerMiddleware;
     uint256 public depositFee;
     uint256 public relayFee;
+
+    Interactor public interactor;
+    Dummy public dummy;
 
     event ISendEvent(address);
     error MessageAlreadyExecuted();
@@ -56,6 +62,10 @@ contract VoyagerTest is Test {
             bytes("routerMiddlewareAddress"),
             chainId
         );
+
+        interactor = new Interactor();
+        dummy = new Dummy();
+
         token.approve(address(voyager), 10000000000000000);
         route.approve(address(voyager), 10000000000000000);
         usdc.approve(address(voyager), 10000000000000000);
@@ -202,5 +212,58 @@ contract VoyagerTest is Test {
 
         vm.expectRevert(InvalidRefundData.selector);
         voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
+    }
+
+    function testIDepositMessage() public {
+        voyager.iSendMessage{value: 100000}(
+            1,
+            bytes32("chainId"),
+            bytes("1231232132132132"),
+            address(usdc),
+            100000,
+            1000,
+            bytes("chainId")
+        );
+    }
+
+    //Test relay message being executed on dummy contracts
+    function testIRelayMessage() public {
+        //message payload
+        bytes memory payload = abi.encode(address(dummy), bytes("message"));
+
+        address recip = address(interactor);
+
+        IVoyager.RelayDataMessage memory relayDataMessage = IVoyager
+            .RelayDataMessage({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 1,
+                destToken: address(token),
+                recipient: abi.encodePacked(recip),
+                depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+                routerAddress: bytes(
+                    "0x777000622973412F5edc6F8EAd3A06CD614f66b0"
+                ),
+                message: payload
+            });
+        voyager.iRelayMessage{value: 100000}(
+            relayDataMessage,
+            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        );
+
+        //checking retry to be reverted
+        vm.expectRevert(MessageAlreadyExecuted.selector);
+        voyager.iRelayMessage{value: 100000}(
+            relayDataMessage,
+            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        );
+
+        //expect balance of interactor contract to be destination amount
+        uint interactorTokenBalance = token.balanceOf(recip);
+        assertEq(interactorTokenBalance, 1000);
+
+        //expect count of dummy contract to be incremented
+        uint count = dummy.count();
+        assertEq(count, 1);
     }
 }
