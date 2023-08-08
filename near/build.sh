@@ -2,7 +2,7 @@
 
 echo ">> Building contracts"
 
-required_version="1.71.0"
+required_version="1.69.0" # always this
 
 installed_version=$(cargo --version | awk '{print $2}')
 

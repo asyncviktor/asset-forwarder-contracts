@@ -1,5 +1,5 @@
 [package]
-name = "trustless-voyager-integration-test"
+name = "irelay-integration-test"
 version = "0.1.0"
 publish = false
 edition = "2018"
@@ -21,5 +21,7 @@ hex = { version = "0.4.3", default-features = false }
 near-sdk = {version = "4.1.1"}
 
 [[example]]
-name = "trustless_voyager"
-path = "src/trustless_voyager.rs"
+name = "irelay"
+path = "src/irelay.rs"
+
+

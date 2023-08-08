@@ -10,6 +10,7 @@ const homedir = require("os").homedir();
 const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
+//╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk"                          ─╯
 export async function deployVoyager() {
   try {
     const store = new DeploymentStore();
@@ -25,13 +26,30 @@ export async function deployVoyager() {
 
     if (!net) net = "testnet";
     const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
-    if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
-    if (cargs.length == 2)
-      cargs.push(await getGateway());
+
     if (!contract) contract = "trustless_voyager"
     if (contract != "trustless_voyager" && contract != "token") throw new Error("contract should be '--contract trustless_voyager' or '--contract token'")
 
+    if (contract == "trustless_voyager") {
+      if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
+      if (cargs.length == 2)
+        cargs.push(await getGateway());
+      args = {
+        chain_id: cargs[0],
+        router_middleware_base: cargs[1],
+        gateway: cargs[2],
+      };
+    }
 
+    if (contract == "token") {
+      //❯ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18"
+      if (cargs.length != 3) throw new Error(`Pass contract args as --args "name,symbol,decimals"`)
+      args = {
+        name: cargs[0],
+        symbol: cargs[1],
+        decimals: Number(cargs[2]),
+      };
+    }
     const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
       CREDENTIALS_PATH
     );
@@ -65,13 +83,13 @@ export async function deployVoyager() {
     await account.createAccount(
       contractAddress, // new account name
       contractKeyPair.getPublicKey(), // public key for new account
-      new BN("20000000000000000000000000") // initial balance for new account in yoctoNEAR
+      new BN("50000000000000000000000000") // initial balance for new account in yoctoNEAR
     );
-    const pingPongAccount = await nearConnection.account(contractAddress);
+    const contractAccount = await nearConnection.account(contractAddress);
     await myKeyStore.setKey(env, contractAddress, contractKeyPair);
 
     console.log(`Deploying ${contract} started`);
-    const C11 = await pingPongAccount.deployContract(
+    const C11 = await contractAccount.deployContract(
       fs.readFileSync(`${__dirname}/../artifacts/${contract}.wasm`)
     );
 
@@ -80,7 +98,7 @@ export async function deployVoyager() {
 
     await store.store(env, cargs[0], contract, "", contractAddress)
 
-    const voyagerInstance: any = new nearAPI.Contract(
+    const contractInstance: any = new nearAPI.Contract(
       account,
       contractAddress,
       {
@@ -90,12 +108,8 @@ export async function deployVoyager() {
     );
 
     console.log(`Initializing ${contract} Contract Started!!`);
-    await voyagerInstance.new({
-      args: {
-        chain_id: cargs[0],
-        router_middleware_base: cargs[1],
-        gateway: cargs[2],
-      },
+    await contractInstance.new({
+      args,
       gas: 50000000000000,
     });
     console.log(`Initializing ${contract} Contract Ended!!`);

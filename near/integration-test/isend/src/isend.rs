@@ -1,0 +1,745 @@
+use std::str::FromStr;
+
+use near_sdk::json_types::U128;
+use near_workspaces::{network::Sandbox, sandbox, Account, AccountId, Contract, Worker};
+use router_wasm_bindings::ethabi::{encode, ethereum_types::U256, Token};
+use serde_json::json;
+
+const TRUSTLESS_VOYAGER_WASM_FILEPATH: &str = "artifacts/trustless_voyager.wasm";
+const TOKEN_WASM_FILEPATH: &str = "artifacts/token.wasm";
+const MAX_TRANSFER_SIZE: u128 = 10_u128.pow(36);
+const CHAIN_ID: &str = "near-testnet";
+const ROUTER_MIDDLEWARE_BASE: &str = "middleware";
+const GATEWAY: &str = "gateway";
+type Bytes32 = [u8; 32];
+const CHAIN_ID_VEC: [u8; 32] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1,
+    2,
+];
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let mut num_tests: u64 = 0;
+    let worker: Worker<Sandbox> = sandbox().await?;
+    let mut failed_tests: Vec<(String, anyhow::Error)> = vec![];
+
+    println!("Started Integration Test For ISend...");
+
+    // Test token deposits
+    num_tests += 1;
+    let t1: Result<(), anyhow::Error> = test_token_deposit(&worker).await;
+    match t1 {
+        Err(e) => {
+            let name: String = String::from("test_token_deposit");
+            failed_tests.push((name.clone(), e));
+            println!(
+                "      Failed ❌ {name} :  {:?}",
+                failed_tests[failed_tests.len() - 1]
+            );
+        }
+        _ => {}
+    }
+
+    num_tests += 1;
+    let t2 = cannot_deposit_if_contract_is_paused(&worker).await;
+    match t2 {
+        Err(e) => {
+            let name: String = String::from("cannot_deposit_if_contract_is_paused");
+            failed_tests.push((name.clone(), e));
+            println!(
+                "      Failed ❌ {name} : {:?}",
+                failed_tests[failed_tests.len() - 1]
+            );
+        }
+        _ => {}
+    }
+
+    num_tests += 1;
+    let t3 = cannot_deposit_if_amount_too_large(&worker).await;
+    match t3 {
+        Err(e) => {
+            let name: String = String::from("cannot_deposit_if_amount_too_large");
+            failed_tests.push((name.clone(), e));
+            println!("      Failed ❌ {name}");
+        }
+        _ => {}
+    }
+
+    num_tests += 1;
+    let t4 = cannot_deposit_if_invalid_payload(&worker).await;
+    match t4 {
+        Err(e) => {
+            let name: String = String::from("cannot_deposit_if_invalid_payload");
+            failed_tests.push((name.clone(), e));
+            println!("      Failed ❌ {name}");
+        }
+        _ => {}
+    }
+
+    num_tests += 1;
+    let t5 = cannot_deposit_if_invalid_tx_type(&worker).await;
+    match t5 {
+        Err(e) => {
+            let name: String = String::from("cannot_deposit_if_invalid_tx_type");
+            failed_tests.push((name.clone(), e));
+            println!(
+                "      Failed ❌ {name} : {:?}",
+                failed_tests[failed_tests.len() - 1]
+            );
+        }
+        _ => {}
+    }
+
+    num_tests += 1;
+    let t6 = test_native_deposit(&worker).await;
+    match t6 {
+        Err(e) => {
+            let name: String = String::from("test_native_deposit");
+            failed_tests.push((name.clone(), e));
+            println!("      Failed ❌ {name} : {:?}", failed_tests.last());
+        }
+        _ => {}
+    }
+
+    println!(
+        "{} tests passed out of {}",
+        num_tests - failed_tests.len() as u64,
+        num_tests
+    );
+
+    for i in 0..failed_tests.len() {
+        println!("");
+        println!("Error in {}", failed_tests[i].0);
+        println!("{:#?}", failed_tests[i].1);
+        println!("");
+    }
+
+    Ok(())
+}
+
+async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let root_account_id: &AccountId = root_account.id();
+    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let voyager: Contract = deploy_voyager(worker).await?;
+
+    let initial_balance: u128 = 10_u128.pow(24);
+    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    mint_token(
+        worker,
+        &token,
+        root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+    let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let partner_id = U128(1);
+    let user_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let amount: u64 = 10_u64.pow(8);
+    let dest_amount = U128(amount as u128 - 100);
+    let msg = get_isend_payload(
+        U128(1),
+        partner_id,
+        chain_id_bytes,
+        recipient,
+        token.id().clone(),
+        dest_amount,
+    );
+
+    root_account
+        .call(token.id(), "ft_transfer_call")
+        .args_json(json!({
+            "receiver_id": voyager.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(msg)
+        }))
+        .gas(100000000000000)
+        .deposit(1)
+        .transact()
+        .await?
+        .unwrap();
+
+    let user_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+
+    let voyager_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    if user_ft_balance_before != initial_balance.clone().to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_before != initial_balance"
+        ));
+    }
+    if user_ft_balance_after == (amount - 100).to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_after != (initial_balance.clone() - amount as u128)"
+        ));
+    }
+
+    if voyager_ft_balance_before != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 1"));
+    }
+
+    if voyager_ft_balance_after.to_string() == amount.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != amount"));
+    }
+    if deposit_nonce != 1.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 1"));
+    }
+    println!("      Passed ✅ test_token_deposit");
+    Ok(())
+}
+
+async fn cannot_deposit_if_contract_is_paused(
+    worker: &Worker<Sandbox>,
+) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let root_account_id: &AccountId = root_account.id();
+
+    let voyager: Contract = deploy_voyager(worker).await?;
+    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    mint_token(
+        worker,
+        &token,
+        root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+    pause_contract(worker, &voyager).await?;
+    let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+
+    let user_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let partner_id = U128(1);
+    let amount: u64 = 10_u64.pow(8);
+    let dest_amount = U128(amount as u128 - 100);
+    let msg = get_isend_payload(
+        U128(1),
+        partner_id,
+        chain_id_bytes,
+        recipient,
+        token.id().clone(),
+        dest_amount,
+    );
+
+    root_account
+        .call(token.id(), "ft_transfer_call")
+        .args_json(json!({
+            "receiver_id": voyager.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(msg)
+        }))
+        .gas(100000000000000)
+        .deposit(1)
+        .transact()
+        .await?
+        .unwrap();
+
+    let user_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+
+    if String::from(user_ft_balance_before.as_str().unwrap())
+        != String::from(initial_balance.clone().to_string())
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_before != initial_balance"
+        ));
+    }
+    if String::from(user_ft_balance_after.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_after != initial_balance"
+        ));
+    }
+
+    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    }
+    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    }
+    if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
+    }
+
+    println!("      Passed ✅ cannot_deposit_if_contract_is_paused");
+    Ok(())
+}
+
+async fn cannot_deposit_if_amount_too_large(
+    worker: &Worker<Sandbox>,
+) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let root_account_id: &AccountId = root_account.id();
+
+    let voyager: Contract = deploy_voyager(worker).await?;
+    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(37);
+    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    mint_token(
+        worker,
+        &token,
+        root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+
+    let user_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let amount: u128 = MAX_TRANSFER_SIZE + 1;
+    let partner_id = U128(1);
+    let dest_amount = U128(amount as u128 - 100);
+    let msg = get_isend_payload(
+        U128(1),
+        partner_id,
+        Bytes32::from(CHAIN_ID_VEC),
+        recipient,
+        token.id().clone(),
+        dest_amount,
+    );
+
+    root_account
+        .call(token.id(), "ft_transfer_call")
+        .args_json(json!({
+            "receiver_id": voyager.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(msg)
+        }))
+        .gas(100000000000000)
+        .deposit(1)
+        .transact()
+        .await?
+        .unwrap();
+
+    let user_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+
+    if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_before != initial_balance"
+        ));
+    }
+    if String::from(user_ft_balance_after.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_after != initial_balance"
+        ));
+    }
+    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    }
+    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    }
+    if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
+    }
+
+    println!("      Passed ✅ cannot_deposit_if_amount_too_large");
+
+    Ok(())
+}
+
+async fn cannot_deposit_if_invalid_payload(
+    worker: &Worker<Sandbox>,
+) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let root_account_id: &AccountId = root_account.id();
+
+    let voyager: Contract = deploy_voyager(worker).await?;
+    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    mint_token(
+        worker,
+        &token,
+        root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let user_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let amount: u128 = 10_u128.pow(8);
+    let tx = root_account
+        .call(token.id(), "ft_transfer_call")
+        .args_json(json!({
+            "receiver_id": voyager.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(encode(&[Token::Uint(U256::from(1u32)), Token::Bytes(recipient)]))
+        }))
+        .gas(100000000000000)
+        .deposit(1)
+        .transact()
+        .await?;
+
+    if tx.receipt_failures().len() == 0 {
+        return anyhow::Result::Err(anyhow::format_err!("tx not failed"));
+    }
+    let user_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_before != initial_balance"
+        ));
+    }
+    if String::from(user_ft_balance_after.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_after != initial_balance"
+        ));
+    }
+    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    }
+    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    }
+    if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
+    }
+
+    println!("      Passed ✅ cannot_deposit_if_invalid_payload");
+    Ok(())
+}
+
+async fn cannot_deposit_if_invalid_tx_type(
+    worker: &Worker<Sandbox>,
+) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let root_account_id: &AccountId = root_account.id();
+
+    let voyager: Contract = deploy_voyager(worker).await?;
+    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    mint_token(
+        worker,
+        &token,
+        root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let user_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let amount: u128 = 10_u128.pow(8);
+    let partner_id = U128(10);
+    let dest_amount = U128(amount as u128 - 100);
+    let msg = get_isend_payload(
+        U128(10),
+        partner_id,
+        Bytes32::from(CHAIN_ID_VEC),
+        recipient,
+        token.id().clone(),
+        dest_amount,
+    );
+
+    let tx = root_account
+        .call(token.id(), "ft_transfer_call")
+        .args_json(json!({
+            "receiver_id": voyager.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(msg)
+        }))
+        .gas(100000000000000)
+        .deposit(1)
+        .transact()
+        .await?;
+
+    if tx.receipt_failures().len() == 0 {
+        return anyhow::Result::Err(anyhow::format_err!("tx not failed"));
+    }
+
+    let user_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, root_account_id).await?;
+    let voyager_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, voyager.id()).await?;
+
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_before != initial_balance"
+        ));
+    }
+    if String::from(user_ft_balance_after.as_str().unwrap()) != initial_balance.clone().to_string()
+    {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "user_ft_balance_after != initial_balance"
+        ));
+    }
+    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    }
+    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    }
+    if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
+    }
+
+    println!("      Passed ✅ cannot_deposit_if_invalid_tx_type");
+
+    Ok(())
+}
+
+async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
+    let root_account: Account = worker.root_account().unwrap();
+    let voyager: Contract = deploy_voyager(worker).await?;
+    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+
+    let voyager_near_balance_before: u128 = get_near_balance(voyager.as_account()).await?;
+    let account_near_balance_before: u128 = get_near_balance(&root_account).await?;
+
+    let amount: u128 = 10_u128.pow(24);
+    let partner_id = U128(10);
+    let dest_amount = U128(amount as u128 - 100);
+    let msg = get_isend_payload(
+        U128(1),
+        partner_id,
+        Bytes32::from(CHAIN_ID_VEC),
+        recipient,
+        AccountId::from_str("native").unwrap(),
+        dest_amount,
+    );
+
+    root_account
+        .call(voyager.id(), "ft_on_transfer")
+        .args_json(json!({
+            "sender_id": root_account.id(),
+            "amount": amount.to_string(),
+            "msg": hex::encode(msg)
+        }))
+        .gas(100000000000000)
+        .deposit(amount)
+        .transact()
+        .await?
+        .unwrap();
+
+    let voyager_near_balance_after: u128 = get_near_balance(voyager.as_account()).await?;
+    let account_near_balance_after: u128 = get_near_balance(&root_account).await?;
+
+    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+
+    if voyager_near_balance_after <= voyager_near_balance_before {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "voyager_near_balance_after <= voyager_near_balance_before"
+        ));
+    }
+
+    if account_near_balance_after >= account_near_balance_before {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "account_near_balance_after >= account_near_balance_before"
+        ));
+    }
+
+    if deposit_nonce != 1.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 1"));
+    }
+
+    println!("      Passed ✅ test_near_deposit");
+
+    Ok(())
+}
+
+//utils
+async fn pause_contract(worker: &Worker<Sandbox>, contract: &Contract) -> anyhow::Result<()> {
+    let root_account: Account = worker.root_account().unwrap();
+
+    root_account
+        .call(contract.id(), "pause")
+        .transact()
+        .await?
+        .unwrap();
+
+    Ok(())
+}
+
+async fn get_near_balance(account: &Account) -> anyhow::Result<u128> {
+    Ok(account.view_account().await?.balance)
+}
+
+async fn get_ft_balance(
+    worker: &Worker<Sandbox>,
+    token: &Contract,
+    account_id: &AccountId,
+) -> anyhow::Result<serde_json::Value> {
+    let result: serde_json::Value = worker
+        .view(token.id(), "ft_balance_of")
+        .args_json(json!({ "account_id": account_id }))
+        .await?
+        .json()?;
+
+    Ok(result)
+}
+
+async fn get_voyager_nonce(
+    worker: &Worker<Sandbox>,
+    voyager: &Contract,
+) -> anyhow::Result<serde_json::Value> {
+    let result: serde_json::Value = worker
+        .view(voyager.id(), "get_deposit_nonce")
+        .await?
+        .json()?;
+
+    Ok(result)
+}
+
+async fn deploy_voyager(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
+    let root_account: Account = worker.root_account().unwrap();
+    let voyager_wasm: Vec<u8> = std::fs::read(TRUSTLESS_VOYAGER_WASM_FILEPATH)?;
+
+    let voyager_account: Account = worker.dev_create_account().await?;
+    let voyager: Contract = voyager_account.deploy(&voyager_wasm).await?.result;
+
+    let voyager_initialization = root_account
+        .call(voyager.id(), "new")
+        .args_json(json!({
+                "chain_id": CHAIN_ID,
+                "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
+                "gateway": GATEWAY,
+        }))
+        .transact()
+        .await?;
+
+    if voyager_initialization.is_failure() {
+        voyager_initialization.unwrap();
+    }
+
+    Ok(voyager)
+}
+
+async fn deploy_token(
+    worker: &Worker<Sandbox>,
+    token_name: &str,
+    token_symbol: &str,
+    token_decimals: u8,
+) -> anyhow::Result<Contract> {
+    let root_account: Account = worker.root_account().unwrap();
+    let token_wasm: Vec<u8> = std::fs::read(TOKEN_WASM_FILEPATH)?;
+
+    let token_account: Account = worker.dev_create_account().await?;
+    let token: Contract = token_account.deploy(&token_wasm).await?.result;
+
+    let initialization = root_account
+        .call(token.id(), "new")
+        .args_json(json!({
+                "name": token_name,
+                "symbol": token_symbol,
+                "decimals": token_decimals,
+        }))
+        .transact()
+        .await?;
+
+    if initialization.is_failure() {
+        initialization.unwrap();
+    }
+
+    Ok(token)
+}
+
+async fn mint_token(
+    worker: &Worker<Sandbox>,
+    token: &Contract,
+    to: &AccountId,
+    amount: String,
+) -> anyhow::Result<()> {
+    let root_account: Account = worker.root_account().unwrap();
+
+    root_account
+        .call(token.id(), "owner_mint")
+        .args_json(json!({
+            "account": to,
+            "amount": amount,
+        }))
+        .transact()
+        .await?
+        .unwrap();
+
+    Ok(())
+}
+
+async fn register_all_involved_accounts_for_token(
+    worker: &Worker<Sandbox>,
+    token: &Contract,
+    involved_accounts: Vec<&AccountId>,
+) -> anyhow::Result<()> {
+    let root_account: Account = worker.root_account().unwrap();
+
+    for i in 0..involved_accounts.len() {
+        root_account
+            .call(token.id(), "register")
+            .args_json(json!({
+                "account": involved_accounts[i]
+            }))
+            .deposit(1)
+            .transact()
+            .await?
+            .unwrap();
+    }
+
+    Ok(())
+}
+
+fn get_isend_payload(
+    tx_type: U128,
+    partner_id: U128,
+    dest_chain_id_bytes: Bytes32,
+    recipient: Vec<u8>,
+    src_token: AccountId,
+    dest_amount: U128,
+) -> Vec<u8> {
+    let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
+    let partner_id_token: Token = Token::Uint(U256::from(u128::from(partner_id.clone())));
+    let dest_chain_id_bytes_token: Token = Token::FixedBytes(dest_chain_id_bytes.to_vec());
+    let recipient_token: Token = Token::Bytes(recipient);
+    let src_token_token: Token = Token::String(src_token.to_string());
+    let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
+
+    encode(&[
+        request_type_token,
+        partner_id_token,
+        dest_chain_id_bytes_token,
+        recipient_token,
+        src_token_token,
+        dest_amount_token,
+    ])
+}
