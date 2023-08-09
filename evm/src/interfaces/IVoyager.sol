@@ -32,7 +32,15 @@ interface IVoyager {
         uint256 nonce,
         string forwarderRouterAddress
     );
-     event FundsPaidWithMessage(
+
+    event FeeIncreased(
+        address srcToken,
+        uint256 feeAmount,
+        uint256 depositId,
+        uint256 depositNonce
+    );
+
+    event FundsPaidWithMessage(
         bytes32 messageHash,
         address forwarder,
         uint256 nonce,
