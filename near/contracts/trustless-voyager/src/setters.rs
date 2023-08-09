@@ -54,14 +54,6 @@ impl Voyager {
         self.paused = false;
     }
 
-    pub fn set_deposit_fee(&mut self, deposit_fee: U128) {
-        if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
-            env::panic_str("set_deposit_fee: only resource setter");
-        }
-
-        self.deposit_fee = deposit_fee;
-    }
-
     pub(crate) fn reset_all_forwarder_balance(&mut self, forwarder: AccountId) {
         let prefix: &[u8] = forwarder.as_bytes();
         let mut keys: Vec<ForwarderBalances> = vec![];
@@ -90,14 +82,6 @@ impl Voyager {
         let amt: U128 = self.forwarder_balances.get(&key).unwrap_or(U128::from(0));
         let final_amt: U128 = U128::from(amt.0 + amount.0);
         self.forwarder_balances.insert(&key, &final_amt);
-    }
-
-    pub fn set_relay_fee(&mut self, relay_fee: U128) {
-        if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
-            env::panic_str("set_relay_fee: only resource setter");
-        }
-
-        self.relay_fee = relay_fee;
     }
 
     pub(crate) fn set_deposit_lock(&mut self) {

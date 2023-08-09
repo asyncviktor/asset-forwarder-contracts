@@ -2,7 +2,9 @@
 members = [
     "contracts/trustless-voyager",
     "contracts/token",
-    "integration-test"
+    "integration-test/isend",
+    "integration-test/irelay",
+    "integration-test/ireceive",
 ]
 
 [profile.release]

@@ -1,16 +1,26 @@
 {
-  "name": "router-gateway-contract",
+  "name": "voyager-gateway-contract",
   "version": "1.0.0",
   "license": "(MIT AND Apache-2.0)",
   "scripts": {
     "build": "sh build.sh",
-    "deploy": "sh deploy.sh",
+    "deploy": "sh build.sh && ts-node ./scripts/deploy.ts",
     "test:unit-test": "sh build.sh && cd contracts/trustless-voyager && cargo test && cd ../..",
-    "test:integration-test": "sh build.sh && cargo run --example trustless_voyager",
+    "test:integration-test": "sh build.sh && cargo run --example isend",
+    "test:integration-test:irelay": "sh build.sh && cargo run --example isend && cargo run --example irelay && cargo run --example ireceive",
+    "test:integration-test:isend": "sh build.sh && cargo run --example isend",
+    "test:integration-test:ireceive": "sh build.sh && cargo run --example ireceive",
     "test": "npm run test:unit-test && npm run test:integration-test"
   },
   "devDependencies": {
-    "near-cli": "^3.3.0"
+    "@routerprotocol/router-chain-sdk-ts": "^0.8.65-beta-0.3",
+    "@types/fs-extra": "^11.0.1",
+    "dotenv": "^16.3.1",
+    "near-cli": "^3.3.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.1.6"
   },
-  "dependencies": {}
+  "dependencies": {
+    "ethers": "^6.7.0"
+  }
 }
