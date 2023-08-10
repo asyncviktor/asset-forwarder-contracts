@@ -47,7 +47,6 @@ interface IVoyager {
         address forwarder,
         uint256 nonce,
         string forwarderRouterAddress,
-        bytes message,
         bool execFlag,
         bytes execData
     );

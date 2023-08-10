@@ -289,7 +289,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             msg.sender,
             ++depositNonce,
             forwarderRouterAddress,
-            relayData.message,
             execFlag,
             execData
         );
