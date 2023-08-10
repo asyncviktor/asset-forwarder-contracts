@@ -126,11 +126,16 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         );
     }
 
-    function iFeeIncrease(
+    function iDepositInfoUpdate(
         address srcToken,
         uint256 feeAmount,
-        uint256 depositId
+        uint256 depositId,
+        bool initiatewithdrawal
     ) external payable nonReentrant whenNotPaused {
+        if (initiatewithdrawal) {
+            assert(msg.value == 0);
+            emit DepositInfoUpdate(srcToken, 0, depositId, ++depositNonce, initiatewithdrawal);
+        }
         if (srcToken == address(wrappedNativeToken)) {
             if (feeAmount > msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
@@ -141,7 +146,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 feeAmount
             );
         }
-        emit FeeIncreased(srcToken, feeAmount, depositId, ++depositNonce);
+        emit DepositInfoUpdate(srcToken, feeAmount, depositId, ++depositNonce, initiatewithdrawal);
     }
 
     function iSendMessage(

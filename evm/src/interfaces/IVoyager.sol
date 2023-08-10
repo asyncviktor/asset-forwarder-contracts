@@ -34,11 +34,12 @@ interface IVoyager {
         string forwarderRouterAddress
     );
 
-    event FeeIncreased(
+    event DepositInfoUpdate(
         address srcToken,
         uint256 feeAmount,
         uint256 depositId,
-        uint256 depositNonce
+        uint256 depositNonce,
+        bool initiatewithdrawal
     );
 
     event FundsPaidWithMessage(

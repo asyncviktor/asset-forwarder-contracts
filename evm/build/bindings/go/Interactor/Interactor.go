@@ -31,8 +31,8 @@ var (
 
 // InteractorMetaData contains all meta data concerning the Interactor contract.
 var InteractorMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[{\"internalType\":\"address\",\"name\":\"tokenSent\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"address\",\"name\":\"relayer\",\"type\":\"address\"},{\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"handleVoyagerMessage\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
-	Bin: "0x608060405234801561001057600080fd5b5061041f806100206000396000f3fe608060405234801561001057600080fd5b506004361061002b5760003560e01c8063284853fc14610030575b600080fd5b61004361003e36600461021c565b610045565b005b6000808280602001905181019061005c91906102ef565b915091506000632d1e0c0282604051602401610078919061037c565b6040516020818303038152906040529060e01b6020820180517bffffffffffffffffffffffffffffffffffffffffffffffffffffffff838183161783525050505090506000808473ffffffffffffffffffffffffffffffffffffffff16836040516100e391906103cd565b6000604051808303816000865af19150503d8060008114610120576040519150601f19603f3d011682016040523d82523d6000602084013e610125565b606091505b505050505050505050505050565b73ffffffffffffffffffffffffffffffffffffffff8116811461015557600080fd5b50565b7f4e487b7100000000000000000000000000000000000000000000000000000000600052604160045260246000fd5b604051601f82017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe016810167ffffffffffffffff811182821017156101ce576101ce610158565b604052919050565b600067ffffffffffffffff8211156101f0576101f0610158565b50601f017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe01660200190565b6000806000806080858703121561023257600080fd5b843561023d81610133565b935060208501359250604085013561025481610133565b9150606085013567ffffffffffffffff81111561027057600080fd5b8501601f8101871361028157600080fd5b803561029461028f826101d6565b610187565b8181528860208385010111156102a957600080fd5b8160208401602083013760006020838301015280935050505092959194509250565b60005b838110156102e65781810151838201526020016102ce565b50506000910152565b6000806040838503121561030257600080fd5b825161030d81610133565b602084015190925067ffffffffffffffff81111561032a57600080fd5b8301601f8101851361033b57600080fd5b805161034961028f826101d6565b81815286602083850101111561035e57600080fd5b61036f8260208301602086016102cb565b8093505050509250929050565b602081526000825180602084015261039b8160408501602087016102cb565b601f017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe0169190910160400192915050565b600082516103df8184602087016102cb565b919091019291505056fea26469706673582212206db59f5de4e4b99062308227ddc7a73a8ad630905a5844b7c072db019384226a64736f6c63430008140033",
+	ABI: "[{\"inputs\":[{\"internalType\":\"address\",\"name\":\"tokenSent\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"handleVoyagerMessage\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
+	Bin: "0x608060405234801561001057600080fd5b5061040b806100206000396000f3fe608060405234801561001057600080fd5b506004361061002b5760003560e01c8063ccdde8d014610030575b600080fd5b61004361003e36600461021b565b610045565b005b6000808280602001905181019061005c91906102db565b915091506000632d1e0c02826040516024016100789190610368565b6040516020818303038152906040529060e01b6020820180517bffffffffffffffffffffffffffffffffffffffffffffffffffffffff838183161783525050505090506000808473ffffffffffffffffffffffffffffffffffffffff16836040516100e391906103b9565b6000604051808303816000865af19150503d8060008114610120576040519150601f19603f3d011682016040523d82523d6000602084013e610125565b606091505b5050505050505050505050565b73ffffffffffffffffffffffffffffffffffffffff8116811461015457600080fd5b50565b7f4e487b7100000000000000000000000000000000000000000000000000000000600052604160045260246000fd5b604051601f82017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe016810167ffffffffffffffff811182821017156101cd576101cd610157565b604052919050565b600067ffffffffffffffff8211156101ef576101ef610157565b50601f017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe01660200190565b60008060006060848603121561023057600080fd5b833561023b81610132565b925060208401359150604084013567ffffffffffffffff81111561025e57600080fd5b8401601f8101861361026f57600080fd5b803561028261027d826101d5565b610186565b81815287602083850101111561029757600080fd5b816020840160208301376000602083830101528093505050509250925092565b60005b838110156102d25781810151838201526020016102ba565b50506000910152565b600080604083850312156102ee57600080fd5b82516102f981610132565b602084015190925067ffffffffffffffff81111561031657600080fd5b8301601f8101851361032757600080fd5b805161033561027d826101d5565b81815286602083850101111561034a57600080fd5b61035b8260208301602086016102b7565b8093505050509250929050565b60208152600082518060208401526103878160408501602087016102b7565b601f017fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe0169190910160400192915050565b600082516103cb8184602087016102b7565b919091019291505056fea2646970667358221220bc3617dd824e70fa70eff7e7a28f807e58c9d5b13145cb772fdb69529ea1058c64736f6c63430008140033",
 }
 
 // InteractorABI is the input ABI used to generate the binding from.
@@ -202,23 +202,23 @@ func (_Interactor *InteractorTransactorRaw) Transact(opts *bind.TransactOpts, me
 	return _Interactor.Contract.contract.Transact(opts, method, params...)
 }
 
-// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0x284853fc.
+// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0xccdde8d0.
 //
-// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, address relayer, bytes message) returns()
-func (_Interactor *InteractorTransactor) HandleVoyagerMessage(opts *bind.TransactOpts, tokenSent common.Address, amount *big.Int, relayer common.Address, message []byte) (*types.Transaction, error) {
-	return _Interactor.contract.Transact(opts, "handleVoyagerMessage", tokenSent, amount, relayer, message)
+// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, bytes message) returns()
+func (_Interactor *InteractorTransactor) HandleVoyagerMessage(opts *bind.TransactOpts, tokenSent common.Address, amount *big.Int, message []byte) (*types.Transaction, error) {
+	return _Interactor.contract.Transact(opts, "handleVoyagerMessage", tokenSent, amount, message)
 }
 
-// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0x284853fc.
+// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0xccdde8d0.
 //
-// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, address relayer, bytes message) returns()
-func (_Interactor *InteractorSession) HandleVoyagerMessage(tokenSent common.Address, amount *big.Int, relayer common.Address, message []byte) (*types.Transaction, error) {
-	return _Interactor.Contract.HandleVoyagerMessage(&_Interactor.TransactOpts, tokenSent, amount, relayer, message)
+// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, bytes message) returns()
+func (_Interactor *InteractorSession) HandleVoyagerMessage(tokenSent common.Address, amount *big.Int, message []byte) (*types.Transaction, error) {
+	return _Interactor.Contract.HandleVoyagerMessage(&_Interactor.TransactOpts, tokenSent, amount, message)
 }
 
-// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0x284853fc.
+// HandleVoyagerMessage is a paid mutator transaction binding the contract method 0xccdde8d0.
 //
-// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, address relayer, bytes message) returns()
-func (_Interactor *InteractorTransactorSession) HandleVoyagerMessage(tokenSent common.Address, amount *big.Int, relayer common.Address, message []byte) (*types.Transaction, error) {
-	return _Interactor.Contract.HandleVoyagerMessage(&_Interactor.TransactOpts, tokenSent, amount, relayer, message)
+// Solidity: function handleVoyagerMessage(address tokenSent, uint256 amount, bytes message) returns()
+func (_Interactor *InteractorTransactorSession) HandleVoyagerMessage(tokenSent common.Address, amount *big.Int, message []byte) (*types.Transaction, error) {
+	return _Interactor.Contract.HandleVoyagerMessage(&_Interactor.TransactOpts, tokenSent, amount, message)
 }

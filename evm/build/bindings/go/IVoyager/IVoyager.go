@@ -31,7 +31,7 @@ var (
 
 // IVoyagerMetaData contains all meta data concerning the IVoyager contract.
 var IVoyagerMetaData = &bind.MetaData{
-	ABI: "[{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"feeAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositNonce\",\"type\":\"uint256\"}],\"name\":\"FeeIncreased\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"FundsDeposited\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"FundsDepositedWithMessage\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"}],\"name\":\"FundsPaid\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"}],\"name\":\"FundsPaidMessageFailed\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"FundsPaidWithMessage\",\"type\":\"event\"}]",
+	ABI: "[{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"feeAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositNonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bool\",\"name\":\"initiatewithdrawal\",\"type\":\"bool\"}],\"name\":\"DepositInfoUpdate\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"FundsDeposited\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"FundsDepositedWithMessage\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"}],\"name\":\"FundsPaid\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"bool\",\"name\":\"execFlag\",\"type\":\"bool\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"execData\",\"type\":\"bytes\"}],\"name\":\"FundsPaidWithMessage\",\"type\":\"event\"}]",
 }
 
 // IVoyagerABI is the input ABI used to generate the binding from.
@@ -180,9 +180,9 @@ func (_IVoyager *IVoyagerTransactorRaw) Transact(opts *bind.TransactOpts, method
 	return _IVoyager.Contract.contract.Transact(opts, method, params...)
 }
 
-// IVoyagerFeeIncreasedIterator is returned from FilterFeeIncreased and is used to iterate over the raw logs and unpacked data for FeeIncreased events raised by the IVoyager contract.
-type IVoyagerFeeIncreasedIterator struct {
-	Event *IVoyagerFeeIncreased // Event containing the contract specifics and raw log
+// IVoyagerDepositInfoUpdateIterator is returned from FilterDepositInfoUpdate and is used to iterate over the raw logs and unpacked data for DepositInfoUpdate events raised by the IVoyager contract.
+type IVoyagerDepositInfoUpdateIterator struct {
+	Event *IVoyagerDepositInfoUpdate // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -196,7 +196,7 @@ type IVoyagerFeeIncreasedIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFeeIncreasedIterator) Next() bool {
+func (it *IVoyagerDepositInfoUpdateIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -205,7 +205,7 @@ func (it *IVoyagerFeeIncreasedIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerFeeIncreased)
+			it.Event = new(IVoyagerDepositInfoUpdate)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -220,7 +220,7 @@ func (it *IVoyagerFeeIncreasedIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerFeeIncreased)
+		it.Event = new(IVoyagerDepositInfoUpdate)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -236,44 +236,45 @@ func (it *IVoyagerFeeIncreasedIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFeeIncreasedIterator) Error() error {
+func (it *IVoyagerDepositInfoUpdateIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerFeeIncreasedIterator) Close() error {
+func (it *IVoyagerDepositInfoUpdateIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerFeeIncreased represents a FeeIncreased event raised by the IVoyager contract.
-type IVoyagerFeeIncreased struct {
-	SrcToken     common.Address
-	FeeAmount    *big.Int
-	DepositId    *big.Int
-	DepositNonce *big.Int
-	Raw          types.Log // Blockchain specific contextual infos
+// IVoyagerDepositInfoUpdate represents a DepositInfoUpdate event raised by the IVoyager contract.
+type IVoyagerDepositInfoUpdate struct {
+	SrcToken           common.Address
+	FeeAmount          *big.Int
+	DepositId          *big.Int
+	DepositNonce       *big.Int
+	Initiatewithdrawal bool
+	Raw                types.Log // Blockchain specific contextual infos
 }
 
-// FilterFeeIncreased is a free log retrieval operation binding the contract event 0xfd7918f14bcc36acbdc40b1e9266a358600c48db40569c7a74191700075dbffe.
+// FilterDepositInfoUpdate is a free log retrieval operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
-// Solidity: event FeeIncreased(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce)
-func (_IVoyager *IVoyagerFilterer) FilterFeeIncreased(opts *bind.FilterOpts) (*IVoyagerFeeIncreasedIterator, error) {
+// Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce, bool initiatewithdrawal)
+func (_IVoyager *IVoyagerFilterer) FilterDepositInfoUpdate(opts *bind.FilterOpts) (*IVoyagerDepositInfoUpdateIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FeeIncreased")
+	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "DepositInfoUpdate")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFeeIncreasedIterator{contract: _IVoyager.contract, event: "FeeIncreased", logs: logs, sub: sub}, nil
+	return &IVoyagerDepositInfoUpdateIterator{contract: _IVoyager.contract, event: "DepositInfoUpdate", logs: logs, sub: sub}, nil
 }
 
-// WatchFeeIncreased is a free log subscription operation binding the contract event 0xfd7918f14bcc36acbdc40b1e9266a358600c48db40569c7a74191700075dbffe.
+// WatchDepositInfoUpdate is a free log subscription operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
-// Solidity: event FeeIncreased(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce)
-func (_IVoyager *IVoyagerFilterer) WatchFeeIncreased(opts *bind.WatchOpts, sink chan<- *IVoyagerFeeIncreased) (event.Subscription, error) {
+// Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce, bool initiatewithdrawal)
+func (_IVoyager *IVoyagerFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, sink chan<- *IVoyagerDepositInfoUpdate) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FeeIncreased")
+	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "DepositInfoUpdate")
 	if err != nil {
 		return nil, err
 	}
@@ -283,8 +284,8 @@ func (_IVoyager *IVoyagerFilterer) WatchFeeIncreased(opts *bind.WatchOpts, sink 
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFeeIncreased)
-				if err := _IVoyager.contract.UnpackLog(event, "FeeIncreased", log); err != nil {
+				event := new(IVoyagerDepositInfoUpdate)
+				if err := _IVoyager.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -305,12 +306,12 @@ func (_IVoyager *IVoyagerFilterer) WatchFeeIncreased(opts *bind.WatchOpts, sink 
 	}), nil
 }
 
-// ParseFeeIncreased is a log parse operation binding the contract event 0xfd7918f14bcc36acbdc40b1e9266a358600c48db40569c7a74191700075dbffe.
+// ParseDepositInfoUpdate is a log parse operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
-// Solidity: event FeeIncreased(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce)
-func (_IVoyager *IVoyagerFilterer) ParseFeeIncreased(log types.Log) (*IVoyagerFeeIncreased, error) {
-	event := new(IVoyagerFeeIncreased)
-	if err := _IVoyager.contract.UnpackLog(event, "FeeIncreased", log); err != nil {
+// Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 depositNonce, bool initiatewithdrawal)
+func (_IVoyager *IVoyagerFilterer) ParseDepositInfoUpdate(log types.Log) (*IVoyagerDepositInfoUpdate, error) {
+	event := new(IVoyagerDepositInfoUpdate)
+	if err := _IVoyager.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
@@ -737,143 +738,6 @@ func (_IVoyager *IVoyagerFilterer) ParseFundsPaid(log types.Log) (*IVoyagerFunds
 	return event, nil
 }
 
-// IVoyagerFundsPaidMessageFailedIterator is returned from FilterFundsPaidMessageFailed and is used to iterate over the raw logs and unpacked data for FundsPaidMessageFailed events raised by the IVoyager contract.
-type IVoyagerFundsPaidMessageFailedIterator struct {
-	Event *IVoyagerFundsPaidMessageFailed // Event containing the contract specifics and raw log
-
-	contract *bind.BoundContract // Generic contract to use for unpacking event data
-	event    string              // Event name to use for unpacking event data
-
-	logs chan types.Log        // Log channel receiving the found contract events
-	sub  ethereum.Subscription // Subscription for errors, completion and termination
-	done bool                  // Whether the subscription completed delivering logs
-	fail error                 // Occurred error to stop iteration
-}
-
-// Next advances the iterator to the subsequent event, returning whether there
-// are any more events found. In case of a retrieval or parsing error, false is
-// returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFundsPaidMessageFailedIterator) Next() bool {
-	// If the iterator failed, stop iterating
-	if it.fail != nil {
-		return false
-	}
-	// If the iterator completed, deliver directly whatever's available
-	if it.done {
-		select {
-		case log := <-it.logs:
-			it.Event = new(IVoyagerFundsPaidMessageFailed)
-			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
-				it.fail = err
-				return false
-			}
-			it.Event.Raw = log
-			return true
-
-		default:
-			return false
-		}
-	}
-	// Iterator still in progress, wait for either a data or an error event
-	select {
-	case log := <-it.logs:
-		it.Event = new(IVoyagerFundsPaidMessageFailed)
-		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
-			it.fail = err
-			return false
-		}
-		it.Event.Raw = log
-		return true
-
-	case err := <-it.sub.Err():
-		it.done = true
-		it.fail = err
-		return it.Next()
-	}
-}
-
-// Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFundsPaidMessageFailedIterator) Error() error {
-	return it.fail
-}
-
-// Close terminates the iteration process, releasing any pending underlying
-// resources.
-func (it *IVoyagerFundsPaidMessageFailedIterator) Close() error {
-	it.sub.Unsubscribe()
-	return nil
-}
-
-// IVoyagerFundsPaidMessageFailed represents a FundsPaidMessageFailed event raised by the IVoyager contract.
-type IVoyagerFundsPaidMessageFailed struct {
-	MessageHash            [32]byte
-	Forwarder              common.Address
-	Nonce                  *big.Int
-	ForwarderRouterAddress string
-	Raw                    types.Log // Blockchain specific contextual infos
-}
-
-// FilterFundsPaidMessageFailed is a free log retrieval operation binding the contract event 0x3ab042c9dc787a4efdc4d4723457d83c0f385fbf2c72d208e899c10dfdefd460.
-//
-// Solidity: event FundsPaidMessageFailed(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) FilterFundsPaidMessageFailed(opts *bind.FilterOpts) (*IVoyagerFundsPaidMessageFailedIterator, error) {
-
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsPaidMessageFailed")
-	if err != nil {
-		return nil, err
-	}
-	return &IVoyagerFundsPaidMessageFailedIterator{contract: _IVoyager.contract, event: "FundsPaidMessageFailed", logs: logs, sub: sub}, nil
-}
-
-// WatchFundsPaidMessageFailed is a free log subscription operation binding the contract event 0x3ab042c9dc787a4efdc4d4723457d83c0f385fbf2c72d208e899c10dfdefd460.
-//
-// Solidity: event FundsPaidMessageFailed(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) WatchFundsPaidMessageFailed(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsPaidMessageFailed) (event.Subscription, error) {
-
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsPaidMessageFailed")
-	if err != nil {
-		return nil, err
-	}
-	return event.NewSubscription(func(quit <-chan struct{}) error {
-		defer sub.Unsubscribe()
-		for {
-			select {
-			case log := <-logs:
-				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFundsPaidMessageFailed)
-				if err := _IVoyager.contract.UnpackLog(event, "FundsPaidMessageFailed", log); err != nil {
-					return err
-				}
-				event.Raw = log
-
-				select {
-				case sink <- event:
-				case err := <-sub.Err():
-					return err
-				case <-quit:
-					return nil
-				}
-			case err := <-sub.Err():
-				return err
-			case <-quit:
-				return nil
-			}
-		}
-	}), nil
-}
-
-// ParseFundsPaidMessageFailed is a log parse operation binding the contract event 0x3ab042c9dc787a4efdc4d4723457d83c0f385fbf2c72d208e899c10dfdefd460.
-//
-// Solidity: event FundsPaidMessageFailed(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) ParseFundsPaidMessageFailed(log types.Log) (*IVoyagerFundsPaidMessageFailed, error) {
-	event := new(IVoyagerFundsPaidMessageFailed)
-	if err := _IVoyager.contract.UnpackLog(event, "FundsPaidMessageFailed", log); err != nil {
-		return nil, err
-	}
-	event.Raw = log
-	return event, nil
-}
-
 // IVoyagerFundsPaidWithMessageIterator is returned from FilterFundsPaidWithMessage and is used to iterate over the raw logs and unpacked data for FundsPaidWithMessage events raised by the IVoyager contract.
 type IVoyagerFundsPaidWithMessageIterator struct {
 	Event *IVoyagerFundsPaidWithMessage // Event containing the contract specifics and raw log
@@ -948,12 +812,14 @@ type IVoyagerFundsPaidWithMessage struct {
 	Nonce                  *big.Int
 	ForwarderRouterAddress string
 	Message                []byte
+	ExecFlag               bool
+	ExecData               []byte
 	Raw                    types.Log // Blockchain specific contextual infos
 }
 
-// FilterFundsPaidWithMessage is a free log retrieval operation binding the contract event 0x1511aa34adf987ab7770c7b3b093a37e9b4434a2d9ec5a0c6bd065b503a61e7f.
+// FilterFundsPaidWithMessage is a free log retrieval operation binding the contract event 0xb1079a7756c8b8c20bed95402d04652dbec64c2ccd783100870b5164bd602f7c.
 //
-// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message)
+// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message, bool execFlag, bytes execData)
 func (_IVoyager *IVoyagerFilterer) FilterFundsPaidWithMessage(opts *bind.FilterOpts) (*IVoyagerFundsPaidWithMessageIterator, error) {
 
 	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsPaidWithMessage")
@@ -963,9 +829,9 @@ func (_IVoyager *IVoyagerFilterer) FilterFundsPaidWithMessage(opts *bind.FilterO
 	return &IVoyagerFundsPaidWithMessageIterator{contract: _IVoyager.contract, event: "FundsPaidWithMessage", logs: logs, sub: sub}, nil
 }
 
-// WatchFundsPaidWithMessage is a free log subscription operation binding the contract event 0x1511aa34adf987ab7770c7b3b093a37e9b4434a2d9ec5a0c6bd065b503a61e7f.
+// WatchFundsPaidWithMessage is a free log subscription operation binding the contract event 0xb1079a7756c8b8c20bed95402d04652dbec64c2ccd783100870b5164bd602f7c.
 //
-// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message)
+// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message, bool execFlag, bytes execData)
 func (_IVoyager *IVoyagerFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsPaidWithMessage) (event.Subscription, error) {
 
 	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsPaidWithMessage")
@@ -1000,9 +866,9 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpt
 	}), nil
 }
 
-// ParseFundsPaidWithMessage is a log parse operation binding the contract event 0x1511aa34adf987ab7770c7b3b093a37e9b4434a2d9ec5a0c6bd065b503a61e7f.
+// ParseFundsPaidWithMessage is a log parse operation binding the contract event 0xb1079a7756c8b8c20bed95402d04652dbec64c2ccd783100870b5164bd602f7c.
 //
-// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message)
+// Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bytes message, bool execFlag, bytes execData)
 func (_IVoyager *IVoyagerFilterer) ParseFundsPaidWithMessage(log types.Log) (*IVoyagerFundsPaidWithMessage, error) {
 	event := new(IVoyagerFundsPaidWithMessage)
 	if err := _IVoyager.contract.UnpackLog(event, "FundsPaidWithMessage", log); err != nil {
