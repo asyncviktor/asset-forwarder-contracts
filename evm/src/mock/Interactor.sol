@@ -5,7 +5,6 @@ contract Interactor {
     function handleVoyagerMessage(
         address tokenSent,
         uint256 amount,
-        address relayer,
         bytes memory message
     ) public {
         (address stakingContract, bytes memory data) = abi.decode(

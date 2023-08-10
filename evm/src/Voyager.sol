@@ -33,26 +33,29 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
+    bytes4 public constant HANDLE_VOYAGER_MESSAGE_SELECTOR = 0xccdde8d0;
     mapping(bytes32 => bool) public executeRecord;
-
+    uint256 public MIN_GAS_THRESHHOLD;
     error MessageAlreadyExecuted();
     error InvalidGateway();
     error InvalidRequestSender();
     error InvalidRefundData();
     error InvalidAmount();
     error AmountTooLarge();
+    error MessageExcecutionFailedWithLowGas();
 
     constructor(
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId
+        string memory _chainId,
+        uint _minGasThreshhold
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
-
+        MIN_GAS_THRESHHOLD = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
@@ -101,6 +104,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
+            if (destAmount > msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -128,6 +132,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         uint256 depositId
     ) external payable nonReentrant whenNotPaused {
         if (srcToken == address(wrappedNativeToken)) {
+            if (feeAmount > msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -152,6 +157,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
+            if (destAmount > msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -160,7 +166,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 amount
             );
         }
-
         emit FundsDepositedWithMessage(
             partnerId,
             amount,
@@ -193,8 +198,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        address _recipient = bytesToAddress(relayData.recipient);
-
         if (relayData.destToken == address(wrappedNativeToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
@@ -203,11 +206,14 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 address(this),
                 relayData.amount
             );
-            _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
+            _unwrapwrappedNativeTokenTo(
+                payable(relayData.recipient),
+                relayData.amount
+            );
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
-                _recipient,
+                relayData.recipient,
                 relayData.amount
             );
         }
@@ -240,8 +246,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        address _recipient = bytesToAddress(relayData.recipient);
-
         if (relayData.destToken == address(wrappedNativeToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
@@ -250,47 +254,40 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 address(this),
                 relayData.amount
             );
-            _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
+            _unwrapwrappedNativeTokenTo(
+                payable(relayData.recipient),
+                relayData.amount
+            );
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
-                _recipient,
+                relayData.recipient,
                 relayData.amount
             );
         }
-
-        if (isContract(_recipient) && relayData.message.length > 0) {
-            try
-                VoyagerMessageHandler(_recipient).handleVoyagerMessage(
+        bytes memory execData;
+        bool execFlag;
+        if (isContract(relayData.recipient) && relayData.message.length > 0) {
+            (execFlag, execData) = relayData.recipient.call(
+                abi.encodeWithSelector(
+                    HANDLE_VOYAGER_MESSAGE_SELECTOR,
                     relayData.destToken,
                     relayData.amount,
-                    msg.sender,
                     relayData.message
                 )
-            {
-                emit FundsPaidWithMessage(
-                    messageHash,
-                    msg.sender,
-                    ++depositNonce,
-                    forwarderRouterAddress,
-                    relayData.message
-                );
-            } catch {
-                emit FundsPaidMessageFailed(
-                    messageHash,
-                    msg.sender,
-                    ++depositNonce,
-                    forwarderRouterAddress
-                );
-            }
-        } else {
-            emit FundsPaid(
-                messageHash,
-                msg.sender,
-                ++depositNonce,
-                forwarderRouterAddress
             );
+            if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                revert MessageExcecutionFailedWithLowGas();
         }
+        emit FundsPaidWithMessage(
+            messageHash,
+            msg.sender,
+            ++depositNonce,
+            forwarderRouterAddress,
+            relayData.message,
+            execFlag,
+            execData
+        );
     }
 
     function iReceive(
