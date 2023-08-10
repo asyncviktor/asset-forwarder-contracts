@@ -45,13 +45,9 @@ interface IVoyager {
         address forwarder,
         uint256 nonce,
         string forwarderRouterAddress,
-        bytes message
-    );
-    event FundsPaidMessageFailed(
-        bytes32 messageHash,
-        address forwarder,
-        uint256 nonce,
-        string forwarderRouterAddress
+        bytes message,
+        bool execFlag,
+        bytes execData
     );
 
     struct RelayData {
@@ -75,6 +71,7 @@ interface IVoyager {
         // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
         bytes routerAddress;
         bytes message;
+        uint gasLimit;
     }
 
     /**

@@ -34,25 +34,27 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
-
+    uint256 public MinGasThreshhold;
     error MessageAlreadyExecuted();
     error InvalidGateway();
     error InvalidRequestSender();
     error InvalidRefundData();
     error InvalidAmount();
     error AmountTooLarge();
+    error MessageExcecutionFailedWithLowGas();
 
     constructor(
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId
+        string memory _chainId,
+        uint _minGasThreshhold
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
-
+        MinGasThreshhold = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
@@ -160,7 +162,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 amount
             );
         }
-
         emit FundsDepositedWithMessage(
             partnerId,
             amount,
@@ -258,39 +259,29 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 relayData.amount
             );
         }
-
+        bytes memory execData;
+        bool execFlag;
         if (isContract(_recipient) && relayData.message.length > 0) {
-            try
-                VoyagerMessageHandler(_recipient).handleVoyagerMessage(
+            (execFlag, execData) = _recipient.call(
+                abi.encodeWithSelector(
+                    0xccdde8d0,
                     relayData.destToken,
                     relayData.amount,
-                    msg.sender,
                     relayData.message
                 )
-            {
-                emit FundsPaidWithMessage(
-                    messageHash,
-                    msg.sender,
-                    ++depositNonce,
-                    forwarderRouterAddress,
-                    relayData.message
-                );
-            } catch {
-                emit FundsPaidMessageFailed(
-                    messageHash,
-                    msg.sender,
-                    ++depositNonce,
-                    forwarderRouterAddress
-                );
-            }
-        } else {
-            emit FundsPaid(
-                messageHash,
-                msg.sender,
-                ++depositNonce,
-                forwarderRouterAddress
             );
+            if (!execFlag && gasleft() < MinGasThreshhold)
+                revert MessageExcecutionFailedWithLowGas();
         }
+        emit FundsPaidWithMessage(
+            messageHash,
+            msg.sender,
+            ++depositNonce,
+            forwarderRouterAddress,
+            relayData.message,
+            execFlag,
+            execData
+        );
     }
 
     function iReceive(
