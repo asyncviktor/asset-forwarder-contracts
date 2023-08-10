@@ -139,9 +139,8 @@ contract VoyagerTest is Test {
             srcChainId: bytes32("chainId"),
             depositId: 1,
             destToken: address(token),
-            recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
-            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
-            routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
+            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
         voyager.iRelay{value: 100000}(
             relayData,
@@ -160,9 +159,8 @@ contract VoyagerTest is Test {
             srcChainId: bytes32("chainId"),
             depositId: 1,
             destToken: address(native),
-            recipient: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
-            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
-            routerAddress: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
+            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
         voyager.iRelay{value: 100000}(
             relayData,
@@ -240,11 +238,8 @@ contract VoyagerTest is Test {
                 srcChainId: bytes32("chainId"),
                 depositId: 1,
                 destToken: address(token),
-                recipient: abi.encodePacked(recip),
+                recipient: recip,
                 depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
-                routerAddress: bytes(
-                    "0x777000622973412F5edc6F8EAd3A06CD614f66b0"
-                ),
                 message: payload
             });
         voyager.iRelayMessage{value: 100000}(

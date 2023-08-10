@@ -4,6 +4,7 @@ pragma solidity ^0.8.4;
 /// @title Interface for handler contracts that support deposits and deposit executions.
 /// @author Router Protocol.
 interface IVoyager {
+
     event FundsDeposited(
         uint256 partnerId,
         uint256 amount,
@@ -55,10 +56,8 @@ interface IVoyager {
         bytes32 srcChainId;
         uint256 depositId;
         address destToken;
-        bytes recipient;
+        address recipient;
         bytes depositor;
-        // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
-        bytes routerAddress;
     }
 
     struct RelayDataMessage {
@@ -66,10 +65,8 @@ interface IVoyager {
         bytes32 srcChainId;
         uint256 depositId;
         address destToken;
-        bytes recipient;
+        address recipient;
         bytes depositor;
-        // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
-        bytes routerAddress;
         bytes message;
     }
 }
