@@ -60,7 +60,8 @@ contract VoyagerTest is Test {
             address(native),
             gatewayContract,
             bytes("routerMiddlewareAddress"),
-            chainId
+            chainId,
+            0
         );
 
         interactor = new Interactor();

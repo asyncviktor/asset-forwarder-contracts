@@ -71,9 +71,8 @@ interface IVoyager {
         // TODO: We can remove this field or the forwarderRouterAddress field present in iRelay
         bytes routerAddress;
         bytes message;
-        uint gasLimit;
     }
-
+}
     /**
 amount :
 10000
@@ -95,4 +94,4 @@ routerMiddleware :
 0x777000622973412f5edc6f8ead3a06cd614f66b0
 
  */
-}
+
