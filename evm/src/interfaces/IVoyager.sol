@@ -38,7 +38,7 @@ interface IVoyager {
         address srcToken,
         uint256 feeAmount,
         uint256 depositId,
-        uint256 depositNonce,
+        uint256 eventNonce,
         bool initiatewithdrawal
     );
 
