@@ -92,7 +92,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
     }
 
-    function iSend(
+    function iDeposit(
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
@@ -149,7 +149,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         emit DepositInfoUpdate(srcToken, feeAmount, depositId, ++depositNonce, initiatewithdrawal);
     }
 
-    function iSendMessage(
+    function iDepositMessage(
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,

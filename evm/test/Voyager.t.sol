@@ -76,8 +76,8 @@ contract VoyagerTest is Test {
         route.transfer(address(voyager), 10000000000000000);
     }
 
-    function testISend() public {
-        voyager.iSend{value: 100000}(
+    function testIDeposit() public {
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -87,8 +87,8 @@ contract VoyagerTest is Test {
         );
     }
 
-    function testISendRoute() public {
-        voyager.iSend{value: 100000}(
+    function testIDepositRoute() public {
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -98,9 +98,9 @@ contract VoyagerTest is Test {
         );
     }
 
-    function testISendUsdc() public {
+    function testIDepositUsdc() public {
         // log("TEST");
-        voyager.iSend{value: 100000}(
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -110,9 +110,9 @@ contract VoyagerTest is Test {
         );
     }
 
-    function testISendReverts() public {
+    function testIDepositReverts() public {
         vm.expectRevert(AmountTooLarge.selector);
-        voyager.iSend{value: 100000}(
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -122,8 +122,8 @@ contract VoyagerTest is Test {
         );
     }
 
-    function testISendNative() public {
-        voyager.iSend{value: 200000}(
+    function testIDepositNative() public {
+        voyager.iDeposit{value: 200000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -214,7 +214,7 @@ contract VoyagerTest is Test {
     }
 
     function testIDepositMessage() public {
-        voyager.iSendMessage{value: 100000}(
+        voyager.iDepositMessage{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
