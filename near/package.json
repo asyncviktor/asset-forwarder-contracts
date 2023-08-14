@@ -6,8 +6,8 @@
     "build": "sh build.sh",
     "deploy": "sh build.sh && ts-node ./scripts/deploy.ts",
     "test:unit-test": "sh build.sh && cd contracts/trustless-voyager && cargo test && cd ../..",
-    "test:integration-test": "sh build.sh && cargo run --example isend",
-    "test:integration-test:irelay": "sh build.sh && cargo run --example isend && cargo run --example irelay && cargo run --example ireceive",
+    "test:integration-test": "sh build.sh && cargo run --example isend && cargo run --example irelay && cargo run --example ireceive",
+    "test:integration-test:irelay": "sh build.sh && cargo run --example irelay",
     "test:integration-test:isend": "sh build.sh && cargo run --example isend",
     "test:integration-test:ireceive": "sh build.sh && cargo run --example ireceive",
     "test": "npm run test:unit-test && npm run test:integration-test"

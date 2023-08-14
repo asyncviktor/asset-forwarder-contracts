@@ -28,7 +28,7 @@ export async function deployVoyager() {
     const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
 
     if (!contract) contract = "trustless_voyager"
-    if (contract != "trustless_voyager" && contract != "token") throw new Error("contract should be '--contract trustless_voyager' or '--contract token'")
+    if (contract != "trustless_voyager" && contract != "token" && contract != "interactor") throw new Error("contract should be '--contract trustless_voyager' or '--contract token' or '--contract interactor'")
 
     if (contract == "trustless_voyager") {
       if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
@@ -50,6 +50,7 @@ export async function deployVoyager() {
         decimals: Number(cargs[2]),
       };
     }
+
     const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
       CREDENTIALS_PATH
     );
@@ -62,6 +63,14 @@ export async function deployVoyager() {
       const keyPair = KeyPair.fromString(privateKey);
       // adds the keyPair you created to keyStore
       await myKeyStore.setKey(env, signerAddress, keyPair);
+    }
+
+
+    if (contract == "interactor") {
+      if (cargs.length) args = { owner: cargs[0] };
+      else {
+        args = { owner: signerAddress };
+      }
     }
 
     const connectionConfig = {

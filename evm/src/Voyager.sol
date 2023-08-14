@@ -104,7 +104,8 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value) revert InvalidAmount();
+            if (destAmount > msg.value || amount != msg.value)
+                revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -134,10 +135,17 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     ) external payable nonReentrant whenNotPaused {
         if (initiatewithdrawal) {
             assert(msg.value == 0);
-            emit DepositInfoUpdate(srcToken, 0, depositId, ++depositNonce, initiatewithdrawal);
+            emit DepositInfoUpdate(
+                srcToken,
+                0,
+                depositId,
+                ++depositNonce,
+                initiatewithdrawal
+            );
         }
         if (srcToken == address(wrappedNativeToken)) {
-            if (feeAmount > msg.value) revert InvalidAmount();
+            if (feeAmount > msg.value || feeAmount != msg.value)
+                revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -146,7 +154,13 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 feeAmount
             );
         }
-        emit DepositInfoUpdate(srcToken, feeAmount, depositId, ++depositNonce, initiatewithdrawal);
+        emit DepositInfoUpdate(
+            srcToken,
+            feeAmount,
+            depositId,
+            ++depositNonce,
+            initiatewithdrawal
+        );
     }
 
     function iDepositMessage(
@@ -162,7 +176,8 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value) revert InvalidAmount();
+            if (destAmount > msg.value || amount != msg.value)
+                revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(

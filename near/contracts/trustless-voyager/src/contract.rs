@@ -33,6 +33,12 @@ pub struct Voyager {
     pub deposit_lock: bool,
     // relay lock for reentrancy check
     pub relay_lock: bool,
+    // deposit info lock for reentrancy check
+    pub deposit_info_lock: bool,
+    // deposit with message lock for reentrancy check
+    pub deposit_with_message_lock: bool,
+    // relay_with_message_lock for reentrancy check
+    pub relay_with_message_lock: bool,
     // forwarder + token => balance
     pub forwarder_balances: UnorderedMap<ForwarderBalances, U128>,
     // forwarder withdraw refund lock
@@ -57,6 +63,9 @@ impl Voyager {
             relay_lock: false,
             forwarder_balances: UnorderedMap::new(b'b'),
             forwarder_withdraw_refund_lock: false,
+            deposit_with_message_lock: false,
+            deposit_info_lock: false,
+            relay_with_message_lock: false,
         };
 
         let members: Vec<AccountId> = vec![env::predecessor_account_id()];
