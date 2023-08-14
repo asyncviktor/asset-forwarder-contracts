@@ -104,8 +104,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value || amount != msg.value)
-                revert InvalidAmount();
+            if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -144,8 +143,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             );
         }
         if (srcToken == address(wrappedNativeToken)) {
-            if (feeAmount > msg.value || feeAmount != msg.value)
-                revert InvalidAmount();
+            if (feeAmount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -176,8 +174,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value || amount != msg.value)
-                revert InvalidAmount();
+            if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
