@@ -8,13 +8,17 @@ import "openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol";
 // import "openzeppelin-contracts/contracts/utils/math/SignedMath.sol";
 import "./ReentrancyGuard.sol";
 import "./interfaces/IVoyager.sol";
+import "./interfaces/IVoyagerHooks.sol";
 import "./interfaces/IWETH.sol";
+import "./lib/operations.sol";
 
 /// @title Handles ERC20 deposits and deposit executions.
 /// @author Router Protocol.
 /// @notice This contract is intended to be used with the Bridge contract.
 contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     using SafeERC20 for IERC20;
+    using voyagerRelayOps for relayOps;
+    using voyagerSendOps for sendOps;
 
     string public chainId;
     IWETH public immutable wrappedNativeToken;
@@ -26,12 +30,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
 
-    error MessageAlreadyExecuted();
-    error InvalidGateway();
-    error InvalidRequestSender();
-    error InvalidRefundData();
-    error InvalidAmount();
-    error AmountTooLarge();
 
     constructor(
         address _wrappedNativeTokenAddress,
@@ -81,72 +79,56 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     }
 
     function iSend(
-        uint256 widgetId,
-        bytes32 destChainIdBytes,
-        bytes calldata recipient,
-        address srcToken,
-        uint256 amount,
-        uint256 destAmount
+        sendOps calldata ops
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE || destAmount > amount)
+        if (ops.amount > MAX_TRANSFER_SIZE || ops.destAmount > ops.amount)
             revert AmountTooLarge();
 
-        if (srcToken == address(wrappedNativeToken)) {
+        if (ops.srcToken == address(wrappedNativeToken)) {
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
-            IERC20(srcToken).safeTransferFrom(
+            IERC20(ops.srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                amount
+                    ops.amount
             );
         }
 
+        if ((ops.hooks.length == 3) ){
+            // Add registry for Hooks maintained by admin or a role and add validation role over here
+            IVoyagerHooks(bytesToAddress(ops.hooks[0])).handleSendOp(ops);
+
+        }
+
         emit FundsDeposited(
-            widgetId,
-            amount,
-            destChainIdBytes,
-            destAmount,
-            ++depositNonce,
-            srcToken,
-            recipient,
-            msg.sender
+            ops
         );
     }
 
     function iRelay(
-        RelayData memory relayData,
-        string memory forwarderRouterAddress
+        relayOps calldata ops
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
-        bytes32 messageHash = keccak256(
-            abi.encode(
-                relayData.amount,
-                relayData.srcChainId,
-                relayData.depositId,
-                relayData.destToken,
-                relayData.recipient,
-                relayData.depositor
-            )
-        );
+        bytes32 messageHash = ops.genRelayHash();
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        address _recipient = bytesToAddress(relayData.recipient);
+        address _recipient = bytesToAddress(ops.recipient);
 
-        if (relayData.destToken == address(wrappedNativeToken)) {
-            if (relayData.amount != msg.value) revert InvalidAmount();
+        if (ops.destToken == address(wrappedNativeToken)) {
+            if (ops.amount != msg.value) revert InvalidAmount();
 
-            IERC20(relayData.destToken).safeTransferFrom(
+            IERC20(ops.destToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                relayData.amount
+                    ops.amount
             );
-            _unwrapwrappedNativeTokenTo(payable(_recipient), relayData.amount);
+            _unwrapwrappedNativeTokenTo(payable(_recipient), ops.amount);
         } else {
-            IERC20(relayData.destToken).safeTransferFrom(
+            IERC20(ops.destToken).safeTransferFrom(
                 msg.sender,
                 _recipient,
-                relayData.amount
+                ops.amount
             );
         }
 
@@ -154,8 +136,15 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             messageHash,
             msg.sender,
             ++depositNonce,
-            forwarderRouterAddress
+            ops.forwarderRouterAddress
         );
+
+        if ((ops.hooks.length != 0)  ){
+            // Add registry for Hooks maintained by admin or a role and add validation role over here
+            IVoyagerHooks(bytesToAddress(ops.hooks)).handleRelayOp(ops);
+
+        }
+
     }
 
     function iReceive(

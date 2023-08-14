@@ -1,30 +1,24 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.4;
 
+import "../lib/operations.sol";
+
 /// @title Interface for handler contracts that support deposits and deposit executions.
 /// @author Router Protocol.
 interface IVoyager {
+
     event FundsDeposited(
-        uint256 widgetId,
-        uint256 amount,
-        bytes32 destChainIdBytes,
-        uint256 destAmount,
-        uint256 depositId,
-        address srcToken,
-        bytes recipient,
-        address depositor
+        sendOps ops
     );
     event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress);
 
-    struct RelayData {
-        uint256 amount;
-        bytes32 srcChainId;
-        uint256 depositId;
-        address destToken;
-        bytes recipient;
-        bytes depositor;
-        bytes routerAddress;
-    }
+    error MessageAlreadyExecuted();
+    error InvalidGateway();
+    error InvalidRequestSender();
+    error InvalidRefundData();
+    error InvalidAmount();
+    error AmountTooLarge();
+
 
     /**
 amount :
