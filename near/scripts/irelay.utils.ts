@@ -1,6 +1,7 @@
 
 import { sleep } from "@routerprotocol/router-chain-sdk-ts";
 import * as nearAPI from "near-api-js";
+import { register_if_not_registered } from "./deposit.relay";
 const ethers = require("ethers");
 
 
@@ -33,8 +34,8 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
         account,
         token,
         {
-            changeMethods: ["ft_transfer_call", "owner_mint", "register"],
-            viewMethods: ["ft_balance_of", "ft_total_supply", "is_registered"],
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
         }
     );
 
@@ -71,25 +72,7 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
     }
     const msg = get_irelay_payload(relayData, forwarderAddress);
 
-
-    //@ts-ignore
-    const is_registered = await tokenInstance.is_registered({
-        account: contract
-    })
-    if (!is_registered) {
-        console.log("Registering Contract To Token Contract !!");
-        // @ts-ignore if not registered then register it
-        let tx = await tokenInstance.register(
-            {
-                account: contract,
-            },
-            300000000000000,
-            1,
-        );
-        console.log(tx);
-        await sleep(4000);
-    }
-
+    await register_if_not_registered(tokenInstance, [recipient, contract]);
 
     // const msg_hash = get_msg_hash(relayData, ethers.toUtf8Bytes(contract));
     // console.log(msg_hash);
@@ -119,14 +102,14 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
 }
 
 export async function irelay_with_message(account: nearAPI.Account, contract: string, token: string) { //request type 5
-    const recipient = "powxconsensus.testnet"; //contract interactor address
+    const recipient = "interactor1692088571874.powxconsensus.testnet"; //contract interactor address
     let amount = 1000000000;
     const tokenInstance = new nearAPI.Contract(
         account,
         token,
         {
-            changeMethods: ["ft_transfer_call", "owner_mint", "register"],
-            viewMethods: ["ft_balance_of", "ft_total_supply", "is_registered"],
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
         }
     );
 
@@ -143,11 +126,11 @@ export async function irelay_with_message(account: nearAPI.Account, contract: st
             amount: amount.toString()
         })
         await sleep(4000);
+        //@ts-ignore
+        balance = await tokenInstance.ft_balance_of({
+            account_id: account.accountId
+        });
     }
-    //@ts-ignore
-    balance = await tokenInstance.ft_balance_of({
-        account_id: account.accountId
-    });
 
     console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 
@@ -164,23 +147,9 @@ export async function irelay_with_message(account: nearAPI.Account, contract: st
     }
     const msg = get_irelay_with_message_payload(relayData, forwarderAddress);
 
-    //@ts-ignore
-    const is_registered = await tokenInstance.is_registered({
-        account: contract
-    })
-    if (!is_registered) {
-        console.log("Registering Contract To Token Contract !!");
-        // @ts-ignore if not registered then register it
-        let tx = await tokenInstance.register(
-            {
-                account: contract,
-            },
-            300000000000000,
-            1,
-        );
-        console.log(tx);
-        await sleep(4000);
-    }
+    //@ts-ignore, check if 
+
+    await register_if_not_registered(tokenInstance, [recipient, contract]);
 
     console.log("IRelayWithMessage: Sending tx");
     //@ts-ignore
@@ -283,4 +252,7 @@ function get_msg_hash_with_message(
     ])
     return ethers.keccak256(msg);
 }
+
+
+
 

@@ -9,8 +9,8 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
         account,
         token,
         {
-            changeMethods: ["ft_transfer_call", "owner_mint", "register"],
-            viewMethods: ["ft_balance_of", "ft_total_supply", "is_registered"],
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
         }
     );
 
@@ -27,11 +27,12 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
             amount: amount.toString()
         })
         await sleep(4000);
-    } else
         //@ts-ignore
         balance = await tokenInstance.ft_balance_of({
             account_id: account.accountId
         });
+    }
+
 
     console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 
@@ -69,7 +70,8 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
         );
         console.log(tx);
         await sleep(4000);
-    }
+    } else
+        console.log("Contract already registered with token !!");
 
 
     console.log("ISend: Sending tx");
@@ -93,8 +95,8 @@ export async function isend_with_message(account: nearAPI.Account, contract: str
         account,
         token,
         {
-            changeMethods: ["ft_transfer_call", "owner_mint", "register"],
-            viewMethods: ["ft_balance_of", "ft_total_supply", "is_registered"],
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
         }
     );
 
@@ -111,11 +113,12 @@ export async function isend_with_message(account: nearAPI.Account, contract: str
             amount: amount.toString()
         })
         await sleep(4000);
-    } else
         //@ts-ignore
         balance = await tokenInstance.ft_balance_of({
             account_id: account.accountId
         });
+    }
+
 
     console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 
@@ -179,8 +182,8 @@ export async function isend_info_update(account: nearAPI.Account, contract: stri
         account,
         token,
         {
-            changeMethods: ["ft_transfer_call", "owner_mint", "register"],
-            viewMethods: ["ft_balance_of", "ft_total_supply", "is_registered"],
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
         }
     );
 
@@ -197,11 +200,12 @@ export async function isend_info_update(account: nearAPI.Account, contract: stri
             amount: amount.toString()
         })
         await sleep(4000);
-    } else
         //@ts-ignore
         balance = await tokenInstance.ft_balance_of({
             account_id: account.accountId
         });
+
+    }
 
     console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 

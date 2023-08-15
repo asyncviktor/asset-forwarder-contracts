@@ -67,6 +67,7 @@ export async function deployVoyager() {
 
 
     if (contract == "interactor") {
+      // ts-node ./scripts/deploy.ts --contract "interactor" 
       if (cargs.length) args = { owner: cargs[0] };
       else {
         args = { owner: signerAddress };

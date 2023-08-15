@@ -3,7 +3,7 @@ const ethers = require("ethers");
 import * as nearAPI from "near-api-js";
 const { keyStores, KeyPair, connect } = nearAPI;
 import { parseCommandLineArgs } from "./utils";
-import { isend, isend_with_message } from "./deposit.utils";
+import { isend, isend_info_update, isend_with_message } from "./deposit.utils";
 import { irelay, irelay_with_message } from "./irelay.utils";
 dotenv.config();
 
@@ -14,7 +14,6 @@ const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 //near contract call-function as-transaction trustless_voyager1691495884396.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
 export async function ifn() {
     try {
-        //ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1691495884396.powxconsensus.testnet" --token "token1691496540746.powxconsensus.testnet" --type "isend"
         let { net, env, contract, type, token } = parseCommandLineArgs(process.argv);
         if (!env) {
             if (!process.env.ROUTER_NETWORK)
@@ -59,18 +58,23 @@ export async function ifn() {
 
 
         switch (type) {
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1692088378502.powxconsensus.testnet" --token "token1692088482282.powxconsensus.testnet" --type "isend"
             case "isend":
                 await isend(account, contract, token);
                 break;
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1692088378502.powxconsensus.testnet" --token "token1692088482282.powxconsensus.testnet" --type "isend_with_message"
             case "isend_with_message":
                 await isend_with_message(account, contract, token);
                 break;
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1692088378502.powxconsensus.testnet" --token "token1692088482282.powxconsensus.testnet" --type "isend_info_update"
             case "isend_info_update":
-                await isend_with_message(account, contract, token);
+                await isend_info_update(account, contract, token);
                 break;
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1692088378502.powxconsensus.testnet" --token "token1692088482282.powxconsensus.testnet" --type "irelay"
             case "irelay":
                 await irelay(account, contract, token);
                 break;
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1692088378502.powxconsensus.testnet" --token "token1692088482282.powxconsensus.testnet" --type "irelay_with_messsage"
             case "irelay_with_messsage":
                 await irelay_with_message(account, contract, token);
                 break;
@@ -105,3 +109,26 @@ async function sleep(ms = 5000): Promise<any> {
 
 
 async function get_isend_payload() { }
+
+
+export async function register_if_not_registered(tokenInstance: nearAPI.Contract, accounts: string[]) {
+    await Promise.all(accounts.map(async account => {
+        //@ts-ignore
+        const is_registered = await tokenInstance.is_registered({
+            account
+        })
+        if (!is_registered) {
+            console.log("Registering Contract To Token Contract !!");
+            // @ts-ignore if not registered then register it
+            let tx = await tokenInstance.register(
+                {
+                    account,
+                },
+                300000000000000,
+                1,
+            );
+            console.log(tx);
+            await sleep(4000);
+        }
+    }))
+}
