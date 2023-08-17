@@ -59,6 +59,8 @@ contract VoyagerTest is Test {
         voyager = new Voyager(
             address(native),
             gatewayContract,
+            address(native), // usdc
+            address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             chainId,
             0
