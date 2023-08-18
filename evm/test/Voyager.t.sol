@@ -196,8 +196,7 @@ contract VoyagerTest is Test {
         tokens[1] = address(usdc);
 
         bytes memory packet = abi.encode(
-            1,
-            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            address(0x777000622973412F5edc6F8EAd3A06CD614f66b0),
             tokens,
             amounts
         );
