@@ -125,7 +125,7 @@ contract VoyagerTest is Test {
     }
 
     function testIDepositNative() public {
-        voyager.iDeposit{value: 200000}(
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -198,8 +198,7 @@ contract VoyagerTest is Test {
         tokens[1] = address(usdc);
 
         bytes memory packet = abi.encode(
-            1,
-            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            address(0x777000622973412F5edc6F8EAd3A06CD614f66b0),
             tokens,
             amounts
         );

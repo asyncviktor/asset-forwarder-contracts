@@ -209,6 +209,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 ++depositNonce,
                 initiatewithdrawal
             );
+            return;
         }
         if (srcToken == address(wrappedNativeToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
@@ -383,34 +384,19 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (routerMiddlewareBase != keccak256(bytes(requestSender)))
             revert InvalidRequestSender();
 
-        uint256 txType = abi.decode(packet, (uint256));
+        (
+            address recipient,
+            address[] memory tokens,
+            uint256[] memory amounts
+        ) = abi.decode(packet, (address, address[], uint256[]));
+        uint256 count = tokens.length;
 
-        if (txType == 1) {
-            (
-                ,
-                bytes memory _recipient,
-                address[] memory tokens,
-                uint256[] memory amounts
-            ) = abi.decode(packet, (uint256, bytes, address[], uint256[]));
+        if (count != amounts.length) revert InvalidRefundData();
 
-            address recipient = bytesToAddress(_recipient);
-            uint256 count = tokens.length;
-
-            if (count != amounts.length) revert InvalidRefundData();
-
-            for (uint256 i = 0; i < tokens.length; i++) {
-                IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
-            }
-            return "";
-        } else if (txType == 2) {
-            (, bytes memory _recipient, address token, uint256 amount) = abi
-                .decode(packet, (uint256, bytes, address, uint256));
-
-            address recipient = bytesToAddress(_recipient);
-            IERC20(token).safeTransfer(recipient, amount);
-
-            return "";
+        for (uint256 i = 0; i < tokens.length; i++) {
+            IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
         }
+        return "";
     }
 
     function bytesToAddress(
