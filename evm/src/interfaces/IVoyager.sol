@@ -49,7 +49,8 @@ interface IVoyager {
         uint256 feeAmount,
         uint256 depositId,
         uint256 eventNonce,
-        bool initiatewithdrawal
+        bool initiatewithdrawal,
+        address depositor
     );
 
     event FundsPaidWithMessage(
