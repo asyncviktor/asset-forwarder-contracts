@@ -31,7 +31,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
     // address of USDC
-    address private usdc;
+    address public usdc;
     // USDC token messenger
     ITokenMessenger public tokenMessenger;
 
@@ -50,6 +50,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     error InvalidAmount();
     error AmountTooLarge();
     error MessageExcecutionFailedWithLowGas();
+    error InvalidFee();
 
     constructor(
         address _wrappedNativeTokenAddress,
@@ -132,9 +133,10 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         uint256 amount
     ) external payable nonReentrant whenNotPaused {
         require(
-            destDetails[destChainIdBytes].domainId != 0 && usdc != address(0),
+            destDetails[destChainIdBytes].isSet && usdc != address(0),
             "usdc not supported either on src on dst chain"
         );
+        if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
 
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
