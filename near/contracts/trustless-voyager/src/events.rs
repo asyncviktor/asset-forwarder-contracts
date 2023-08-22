@@ -15,7 +15,10 @@ use crate::types::Bytes32;
 #[non_exhaustive]
 pub enum EventLogVariant {
     FundsDeposited(Vec<FundsDepositedEvent>),
+    FundsDepositedWithMessage(Vec<FundsDepositedWithMessageEvent>),
     FundsPaid(Vec<FundsPaidEvent>),
+    FundsPaidWithMessage(Vec<FundsPaidWithMessageEvent>),
+    DepositInfoUpdate(Vec<DepositInfoUpdateEvent>),
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -68,4 +71,39 @@ pub struct FundsPaidEvent {
     pub forwarder: AccountId,
     pub nonce: U128,
     pub forwarder_router_address: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(crate = "near_sdk::serde")]
+pub struct FundsDepositedWithMessageEvent {
+    pub partner_id: U128,
+    pub amount: U128,
+    pub dest_chain_id_bytes: Bytes32,
+    pub dest_amount: U128,
+    pub deposit_id: U128,
+    pub src_token: AccountId,
+    pub recipient: Vec<u8>,
+    pub depositor: AccountId,
+    pub message: Vec<u8>,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(crate = "near_sdk::serde")]
+pub struct DepositInfoUpdateEvent {
+    pub src_token: AccountId,
+    pub fee_amount: U128,
+    pub deposit_id: U128,
+    pub event_nonce: U128,
+    pub initiate_withdrawal: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(crate = "near_sdk::serde")]
+pub struct FundsPaidWithMessageEvent {
+    pub message_hash: Bytes32,
+    pub forwarder: AccountId,
+    pub nonce: U128,
+    pub forwarder_router_address: String,
+    pub exec_flag: bool,
+    pub exec_data: Vec<u8>,
 }

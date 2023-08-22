@@ -88,8 +88,20 @@ impl Voyager {
         self.deposit_lock = !self.deposit_lock;
     }
 
+    pub(crate) fn set_deposit_info_lock(&mut self) {
+        self.deposit_info_lock = !self.deposit_info_lock;
+    }
+
+    pub(crate) fn set_deposit_with_message_lock(&mut self) {
+        self.deposit_with_message_lock = !self.deposit_with_message_lock;
+    }
+
     pub(crate) fn set_relay_lock(&mut self) {
         self.relay_lock = !self.relay_lock;
+    }
+
+    pub(crate) fn set_relay_with_message_lock(&mut self) {
+        self.relay_with_message_lock = !self.relay_with_message_lock
     }
 
     pub(crate) fn set_forwarder_withdraw_refund_lock(&mut self) {

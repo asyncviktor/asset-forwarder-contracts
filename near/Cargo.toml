@@ -2,6 +2,7 @@
 members = [
     "contracts/trustless-voyager",
     "contracts/token",
+    "contracts/interactor",
     "integration-test/isend",
     "integration-test/irelay",
     "integration-test/ireceive",
@@ -15,4 +16,3 @@ lto = true
 debug = false
 panic = "abort"
 overflow-checks = true
-

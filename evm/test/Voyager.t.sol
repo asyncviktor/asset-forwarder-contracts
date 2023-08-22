@@ -59,6 +59,8 @@ contract VoyagerTest is Test {
         voyager = new Voyager(
             address(native),
             gatewayContract,
+            address(native), // usdc
+            address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             chainId,
             0
@@ -123,7 +125,7 @@ contract VoyagerTest is Test {
     }
 
     function testIDepositNative() public {
-        voyager.iDeposit{value: 200000}(
+        voyager.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),

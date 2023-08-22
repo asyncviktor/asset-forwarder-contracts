@@ -112,6 +112,11 @@ impl Token {
         true
     }
 
+    pub fn is_registered(&mut self, account: AccountId) -> bool {
+        self.token.accounts.contains_key(&account)
+    }
+
+    //TODO: this function should be needed or not?
     pub fn withdraw_native(&self, recipient: AccountId) -> Promise {
         if env::predecessor_account_id() != self.owner {
             env::panic_str("Only owner");
