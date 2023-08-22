@@ -26,6 +26,7 @@
     "@ethersproject/abi": "^5.7.0",
     "@openzeppelin/contracts": "^4.9.3",
     "@openzeppelin/contracts-upgradeable": "^4.9.3",
+    "axios": "^1.4.0",
     "dotenv": "^16.3.1",
     "fs-extra": "^11.1.1",
     "rimraf": "^5.0.1",

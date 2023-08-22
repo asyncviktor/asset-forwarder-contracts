@@ -1,6 +1,6 @@
 import { DeploymentStore, ExtraTronWeb, parseCommandLineArgs } from "./utils/utils";
-import fs from "fs-extra";
-import path from "path";
+import * as fs from "fs-extra";
+import * as path from "path";
 
 
 // ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args 123,133q,12e

@@ -64,6 +64,7 @@ interface IVoyager {
     struct DestDetails {
         uint32 domainId;
         uint256 fee;
+        bool isSet;
     }
 
     struct RelayData {
