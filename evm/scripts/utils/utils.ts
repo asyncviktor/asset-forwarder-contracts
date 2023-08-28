@@ -1,8 +1,8 @@
 require("dotenv").config();
 const config = require("./tron.config.json");
 const TronWeb = require("tronweb");
-import fs from "fs";
-import fse from "fs-extra";
+import * as fs from "fs";
+import * as fse from "fs-extra";
 import { Interface } from "@ethersproject/abi";
 
 

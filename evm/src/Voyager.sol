@@ -9,6 +9,7 @@ import "openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./ReentrancyGuard.sol";
 import "./interfaces/IVoyager.sol";
 import "./interfaces/IWETH.sol";
+import "./interfaces/ITokenMessenger.sol";
 
 /// @title Handles ERC20 deposits and deposit executions.
 /// @author Router Protocol.
@@ -29,7 +30,13 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     IWETH public immutable wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
+    // address of USDC
+    address public usdc;
+    // USDC token messenger
+    ITokenMessenger public tokenMessenger;
+
     uint256 public depositNonce;
+    mapping(bytes32 => DestDetails) destDetails;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
@@ -43,17 +50,22 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     error InvalidAmount();
     error AmountTooLarge();
     error MessageExcecutionFailedWithLowGas();
+    error InvalidFee();
 
     constructor(
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
+        address _usdcAddress,
+        address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
         string memory _chainId,
         uint _minGasThreshhold
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
+        tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
+        usdc = _usdcAddress;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -76,6 +88,15 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         chainId = _newChainId;
     }
 
+    /// @notice Function used to set usdc token messenger address
+    /// @notice Only RESOURCE_SETTER can call this function
+    /// @param  _tokenMessenger address of token messenger
+    function updateTokenMessenger(
+        address _tokenMessenger
+    ) external onlyRole(RESOURCE_SETTER) {
+        tokenMessenger = ITokenMessenger(_tokenMessenger);
+    }
+
     function pause() external onlyRole(PAUSER) whenNotPaused {
         _pause();
     }
@@ -92,6 +113,55 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         }
     }
 
+    function setDestDetails(
+        bytes32[] memory _destChainIdBytes,
+        DestDetails[] memory _destDetails
+    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(
+            _destChainIdBytes.length == _destDetails.length,
+            "invalid length"
+        );
+        for (uint256 idx = 0; idx < _destDetails.length; idx++) {
+            destDetails[_destChainIdBytes[idx]] = _destDetails[idx];
+        }
+    }
+
+    function iDepositUSDC(
+        uint256 partnerId,
+        bytes32 destChainIdBytes,
+        bytes memory recipient,
+        uint256 amount
+    ) external payable nonReentrant whenNotPaused {
+        require(
+            destDetails[destChainIdBytes].isSet && usdc != address(0),
+            "usdc not supported either on src on dst chain"
+        );
+        if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
+
+        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+
+        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
+        IERC20(usdc).safeApprove(address(tokenMessenger), amount);
+
+        uint64 nonce = tokenMessenger.depositForBurn(
+            amount,
+            destDetails[destChainIdBytes].domainId,
+            bytes32(recipient),
+            usdc
+        ); // it will emit event DepositForBurn, returns nonce
+
+        emit USDCDeposited(
+            partnerId,
+            amount,
+            destChainIdBytes,
+            ++depositNonce,
+            nonce,
+            usdc,
+            recipient,
+            msg.sender
+        );
+    }
+
     function iDeposit(
         uint256 partnerId,
         bytes32 destChainIdBytes,
@@ -104,7 +174,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value) revert InvalidAmount();
+            if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -134,10 +204,18 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     ) external payable nonReentrant whenNotPaused {
         if (initiatewithdrawal) {
             assert(msg.value == 0);
-            emit DepositInfoUpdate(srcToken, 0, depositId, ++depositNonce, initiatewithdrawal);
+            emit DepositInfoUpdate(
+                srcToken,
+                0,
+                depositId,
+                ++depositNonce,
+                initiatewithdrawal,
+                msg.sender
+            );
+            return;
         }
         if (srcToken == address(wrappedNativeToken)) {
-            if (feeAmount > msg.value) revert InvalidAmount();
+            if (feeAmount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -146,7 +224,14 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
                 feeAmount
             );
         }
-        emit DepositInfoUpdate(srcToken, feeAmount, depositId, ++depositNonce, initiatewithdrawal);
+        emit DepositInfoUpdate(
+            srcToken,
+            feeAmount,
+            depositId,
+            ++depositNonce,
+            initiatewithdrawal,
+            msg.sender
+        );
     }
 
     function iDepositMessage(
@@ -162,7 +247,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
             revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
-            if (destAmount > msg.value) revert InvalidAmount();
+            if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
         } else {
             IERC20(srcToken).safeTransferFrom(
@@ -303,34 +388,19 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (routerMiddlewareBase != keccak256(bytes(requestSender)))
             revert InvalidRequestSender();
 
-        uint256 txType = abi.decode(packet, (uint256));
+        (
+            address recipient,
+            address[] memory tokens,
+            uint256[] memory amounts
+        ) = abi.decode(packet, (address, address[], uint256[]));
+        uint256 count = tokens.length;
 
-        if (txType == 1) {
-            (
-                ,
-                bytes memory _recipient,
-                address[] memory tokens,
-                uint256[] memory amounts
-            ) = abi.decode(packet, (uint256, bytes, address[], uint256[]));
+        if (count != amounts.length) revert InvalidRefundData();
 
-            address recipient = bytesToAddress(_recipient);
-            uint256 count = tokens.length;
-
-            if (count != amounts.length) revert InvalidRefundData();
-
-            for (uint256 i = 0; i < tokens.length; i++) {
-                IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
-            }
-            return "";
-        } else if (txType == 2) {
-            (, bytes memory _recipient, address token, uint256 amount) = abi
-                .decode(packet, (uint256, bytes, address, uint256));
-
-            address recipient = bytesToAddress(_recipient);
-            IERC20(token).safeTransfer(recipient, amount);
-
-            return "";
+        for (uint256 i = 0; i < tokens.length; i++) {
+            IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
         }
+        return "";
     }
 
     function bytesToAddress(

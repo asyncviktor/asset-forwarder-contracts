@@ -1,0 +1,259 @@
+import { sleep } from "@routerprotocol/router-chain-sdk-ts";
+import * as nearAPI from "near-api-js";
+const ethers = require("ethers");
+
+export async function isend(account: nearAPI.Account, contract: string, token: string) {
+    let amount = 1000000000;
+    let dest_amount = 100000000;
+    const tokenInstance = new nearAPI.Contract(
+        account,
+        token,
+        {
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
+        }
+    );
+
+    //@ts-ignore
+    let balance = await tokenInstance.ft_balance_of({
+        account_id: account.accountId
+    });
+
+    if (balance < amount) {
+        console.log(`Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`);
+        //@ts-ignore
+        const tx = await tokenInstance.owner_mint({
+            account: account.accountId,
+            amount: amount.toString()
+        })
+        await sleep(4000);
+        //@ts-ignore
+        balance = await tokenInstance.ft_balance_of({
+            account_id: account.accountId
+        });
+    }
+
+
+    console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
+
+    const abiCoder = new ethers.AbiCoder();
+    const msg = abiCoder.encode([
+        "uint256",
+        "uint256",
+        "bytes32",
+        "bytes",
+        "string",
+        "uint256"
+    ], [
+        1, // request-type
+        1, // partner_id
+        "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
+        "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
+        token, //token
+        dest_amount,
+    ])
+
+    //@ts-ignore
+    const is_registered = await tokenInstance.is_registered({
+        account: contract
+    })
+    if (!is_registered) {
+        console.log("Registering Contract To Token Contract !!");
+
+        // @ts-ignore if not registered then register it
+        let tx = await tokenInstance.register(
+            {
+                account: contract,
+            },
+            300000000000000,
+            1,
+        );
+        console.log(tx);
+        await sleep(4000);
+    } else
+        console.log("Contract already registered with token !!");
+
+
+    console.log("ISend: Sending tx");
+    //@ts-ignore
+    const tx = await tokenInstance.ft_transfer_call(
+        {
+            receiver_id: contract,
+            msg,
+            amount: amount.toString()
+        },
+        300000000000000,
+        1,
+    );
+    console.log(tx);
+}
+
+export async function isend_with_message(account: nearAPI.Account, contract: string, token: string) {
+    let amount = 1000000000;
+    let dest_amount = 100000000;
+    const tokenInstance = new nearAPI.Contract(
+        account,
+        token,
+        {
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
+        }
+    );
+
+    //@ts-ignore
+    let balance = await tokenInstance.ft_balance_of({
+        account_id: account.accountId
+    });
+
+    if (balance < amount) {
+        console.log(`Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`);
+        //@ts-ignore
+        const tx = await tokenInstance.owner_mint({
+            account: account.accountId,
+            amount: amount.toString()
+        })
+        await sleep(4000);
+        //@ts-ignore
+        balance = await tokenInstance.ft_balance_of({
+            account_id: account.accountId
+        });
+    }
+
+
+    console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
+
+    const abiCoder = new ethers.AbiCoder();
+    const msg = abiCoder.encode([
+        "uint256",
+        "uint256",
+        "bytes32",
+        "bytes",
+        "string",
+        "uint256",
+        "bytes"
+    ], [
+        2, // request-type
+        1, // partner_id
+        "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
+        "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
+        token, //token
+        dest_amount,
+        "0x" //meassge
+    ])
+
+    //@ts-ignore
+    const is_registered = await tokenInstance.is_registered({
+        account: contract
+    })
+    if (!is_registered) {
+        console.log("Registering Contract To Token Contract !!");
+
+        // @ts-ignore if not registered then register it
+        let tx = await tokenInstance.register(
+            {
+                account: contract,
+            },
+            300000000000000,
+            1,
+        );
+        console.log(tx);
+        await sleep(4000);
+    }
+
+
+    console.log("ISend: Sending tx");
+    //@ts-ignore
+    const tx = await tokenInstance.ft_transfer_call(
+        {
+            receiver_id: contract,
+            msg,
+            amount: amount.toString()
+        },
+        300000000000000,
+        1,
+    );
+    console.log(tx);
+}
+
+export async function isend_info_update(account: nearAPI.Account, contract: string, token: string) {
+    let amount = 1000000000;
+    let dest_amount = 100000000;
+    const tokenInstance = new nearAPI.Contract(
+        account,
+        token,
+        {
+            changeMethods: ["ft_transfer_call", "owner_mint", "register", "is_registered"],
+            viewMethods: ["ft_balance_of", "ft_total_supply"],
+        }
+    );
+
+    //@ts-ignore
+    let balance = await tokenInstance.ft_balance_of({
+        account_id: account.accountId
+    });
+
+    if (balance < amount) {
+        console.log(`Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`);
+        //@ts-ignore
+        const tx = await tokenInstance.owner_mint({
+            account: account.accountId,
+            amount: amount.toString()
+        })
+        await sleep(4000);
+        //@ts-ignore
+        balance = await tokenInstance.ft_balance_of({
+            account_id: account.accountId
+        });
+
+    }
+
+    console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
+
+    const abiCoder = new ethers.AbiCoder();
+    const msg = abiCoder.encode([
+        "uint256",
+        "string", //src_token
+        "uint256", //deposit id
+        "bool" //initiate withdrawal
+    ], [
+        3, // request-type
+        token, // token
+        1,
+        false,
+    ])
+
+    //@ts-ignore
+    const is_registered = await tokenInstance.is_registered({
+        account: contract
+    })
+    if (!is_registered) {
+        console.log("Registering Contract To Token Contract !!");
+
+        // @ts-ignore if not registered then register it
+        let tx = await tokenInstance.register(
+            {
+                account: contract,
+            },
+            300000000000000,
+            1,
+        );
+        console.log(tx);
+        await sleep(4000);
+    }
+
+
+    console.log("ISendInfoUpdate: Sending tx");
+    //@ts-ignore
+    const tx = await tokenInstance.ft_transfer_call(
+        {
+            receiver_id: contract,
+            msg,
+            amount: amount.toString()
+        },
+        300000000000000,
+        1,
+    );
+    console.log(tx);
+}
+
+
