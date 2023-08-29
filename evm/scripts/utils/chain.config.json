@@ -1,0 +1,19 @@
+{
+    "534353": {
+        "gateway": "0xfbE6D1e711CC2BC241dfa682CBbFF6D68bf62e67",
+        "weth": "0xa1ea0b2354f5a344110af2b6ad68e75545009a03",
+        "tokenMessenger": ""
+    },
+    "5001": {
+        "gateway": "0xfbE6D1e711CC2BC241dfa682CBbFF6D68bf62e67",
+        "weth": "0x2C6db4f138A1336dB50Ab698cA70Cf99a37e1198",
+        "tokenMessenger": ""
+    },
+    "421613": {
+        "gateway": "0xfbE6D1e711CC2BC241dfa682CBbFF6D68bf62e67",
+        "weth": "0xEe01c0CD76354C383B8c7B4e65EA88D00B06f36f",
+        "usdc": "0xfd064A18f3BF249cf1f87FC203E90D8f650f2d63",
+        "tokenMessenger": "0x12Dcfd3Fe2E9EAc2859fd1Ed86d2ab8C5a2f9352"
+    },
+    "middleware": "0x726f757465723134686a32746176713866706573647778786375343472747933686839307668756a7276636d73746c347a723374786d667677397330307a74766b"
+}
