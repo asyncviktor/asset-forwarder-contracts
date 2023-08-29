@@ -819,7 +819,10 @@ async fn deploy_token(
     Ok(token)
 }
 
-async fn deploy_interactor(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
+async fn deploy_interactor(
+    worker: &Worker<Sandbox>,
+    gateway: &AccountId,
+) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
     let interactor_wasm: Vec<u8> = std::fs::read(INTERACTOR_WASM_FILEPATH)?;
 
@@ -828,7 +831,7 @@ async fn deploy_interactor(worker: &Worker<Sandbox>) -> anyhow::Result<Contract>
 
     let initialization = root_account
         .call(interactor.id(), "new")
-        .args_json(json!({}))
+        .args_json(json!({ "voyager_gateway": gateway }))
         .transact()
         .await?;
 
@@ -1007,9 +1010,10 @@ fn bytes32(vec_u8: Vec<u8>) -> Result<[u8; 32], String> {
 async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
-    let interactor = deploy_interactor(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let voyager: Contract = deploy_voyager(worker).await?;
+    let interactor = deploy_interactor(worker, voyager.id()).await?;
+
     let initial_balance: u128 = 10_u128.pow(24);
     register_all_involved_accounts_for_token(worker, &token, vec![voyager.id(), interactor.id()])
         .await?;
@@ -1017,6 +1021,29 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         worker,
         &token,
         root_account_id,
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+
+    mint_token(
+        worker,
+        &token,
+        voyager.id(),
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+
+    mint_token(
+        worker,
+        &token,
+        voyager.id(),
+        initial_balance.clone().to_string(),
+    )
+    .await?;
+    mint_token(
+        worker,
+        &token,
+        voyager.id(),
         initial_balance.clone().to_string(),
     )
     .await?;
@@ -1072,8 +1099,8 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
 async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let interactor = deploy_interactor(worker).await?;
     let voyager: Contract = deploy_voyager(worker).await?;
+    let interactor = deploy_interactor(worker, voyager.id()).await?;
 
     let user_native_balance_before: u128 = get_near_balance(&root_account).await?;
     let voyager_native_balance_before: u128 = get_near_balance(&voyager.as_account()).await?;

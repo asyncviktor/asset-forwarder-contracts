@@ -1,8 +1,13 @@
 import { sleep } from "@routerprotocol/router-chain-sdk-ts";
 import * as nearAPI from "near-api-js";
 const ethers = require("ethers");
+import assert from 'assert';
+
+
 
 export async function isend(account: nearAPI.Account, contract: string, token: string) {
+
+
     let amount = 1000000000;
     let dest_amount = 100000000;
     const tokenInstance = new nearAPI.Contract(
@@ -20,7 +25,7 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
     });
 
     if (balance < amount) {
-        console.log(`Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`);
+        console.log(`Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please wait minting for you`);
         //@ts-ignore
         const tx = await tokenInstance.owner_mint({
             account: account.accountId,
@@ -74,6 +79,11 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
         console.log("Contract already registered with token !!");
 
 
+    //@ts-ignore
+    let contract_before_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
+
     console.log("ISend: Sending tx");
     //@ts-ignore
     const tx = await tokenInstance.ft_transfer_call(
@@ -85,7 +95,43 @@ export async function isend(account: nearAPI.Account, contract: string, token: s
         300000000000000,
         1,
     );
-    console.log(tx);
+
+    // const eventJsonRegex = /EVENT_JSON:({[^}]*}]})/g;
+    // let match: RegExpExecArray | null;
+    // while ((match = eventJsonRegex.exec(tx)) !== null) {
+    //     const eventJsonString = match[1];
+    //     const eventJson = JSON.parse(eventJsonString);
+    //     const eventData = eventJson.data[0];
+
+    //     switch (eventJson.event) {
+    //         case "ft_transfer":
+    //             assert(eventData.old_owner_id == account.accountId);
+    //             assert(eventData.new_owner_id == contract);
+    //             assert(eventData.amount == amount.toString());
+    //             console.log("Validated ft_transfer event");
+
+    //             break;
+    //         case "funds_deposited":
+    //             assert(eventData.partner_id == account.accountId);
+    //             assert(eventData.dest_chain_id_bytes == ethers.getBytes("0x3433313133000000000000000000000000000000000000000000000000000000"));
+    //             assert(eventData.amount == amount.toString());
+    //             // assert(eventData.deposit_id == amount.toString());
+    //             assert(eventData.src_token == token);
+    //             // assert(eventData.recipient == amount.toString());
+    //             assert(eventData.depositor == account.accountId);
+    //             console.log("Validated funds_deposited event");
+    //             break;
+    //         default:
+    //             throw "Unknown event";
+    //     }
+    // }
+
+    await sleep(5000);
+    //@ts-ignore
+    let contract_after_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
+    assert(BigInt(contract_before_balance) + BigInt(amount) == BigInt(contract_after_balance), "contract_before_balance+amount != contract_after_balance");
 }
 
 export async function isend_with_message(account: nearAPI.Account, contract: string, token: string) {
@@ -160,6 +206,10 @@ export async function isend_with_message(account: nearAPI.Account, contract: str
         await sleep(4000);
     }
 
+    //@ts-ignore
+    let contract_before_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
 
     console.log("ISend: Sending tx");
     //@ts-ignore
@@ -172,7 +222,14 @@ export async function isend_with_message(account: nearAPI.Account, contract: str
         300000000000000,
         1,
     );
-    console.log(tx);
+
+    await sleep(5000);
+    //@ts-ignore
+    let contract_after_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
+    assert(BigInt(contract_before_balance) + BigInt(amount) == BigInt(contract_after_balance), "contract_before_balance+amount != contract_after_balance");
+
 }
 
 export async function isend_info_update(account: nearAPI.Account, contract: string, token: string) {

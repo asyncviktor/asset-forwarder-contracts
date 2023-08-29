@@ -104,8 +104,8 @@ impl Voyager {
         self.relay_with_message_lock = !self.relay_with_message_lock
     }
 
-    pub(crate) fn set_forwarder_withdraw_refund_lock(&mut self) {
-        self.forwarder_withdraw_refund_lock = !self.forwarder_withdraw_refund_lock;
+    pub(crate) fn set_withdraw_refund_lock(&mut self) {
+        self.withdraw_refund_lock = !self.withdraw_refund_lock;
     }
 
     // Grant role to an address: Can only be done by the role admin

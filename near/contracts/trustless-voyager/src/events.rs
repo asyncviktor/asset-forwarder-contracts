@@ -95,6 +95,7 @@ pub struct DepositInfoUpdateEvent {
     pub deposit_id: U128,
     pub event_nonce: U128,
     pub initiate_withdrawal: bool,
+    pub depositor: AccountId,
 }
 
 #[derive(Serialize, Deserialize, Debug)]

@@ -44,17 +44,6 @@ pub async fn main() -> anyhow::Result<()> {
     }
 
     num_tests += 1;
-    let t3 = cannot_i_receive_invalid_tx_type(&worker).await;
-    match t3 {
-        Err(e) => {
-            let name: String = String::from("cannot_i_receive_invalid_tx_type");
-            failed_tests.push((name.clone(), e));
-            println!("      Failed ❌ {name} : {:?}", failed_tests.last());
-        }
-        _ => {}
-    }
-
-    num_tests += 1;
     let t4 = test_refund_forwarder(&worker).await;
     match t4 {
         Err(e) => {
@@ -99,43 +88,10 @@ pub async fn main() -> anyhow::Result<()> {
     }
 
     num_tests += 1;
-    let t8 = test_handle_expired_tx(&worker).await;
-    match t8 {
-        Err(e) => {
-            let name: String = String::from("test_handle_expired_tx");
-            failed_tests.push((name.clone(), e));
-            println!("      Failed ❌ {name} : {:?}", failed_tests.last());
-        }
-        _ => {}
-    }
-
-    num_tests += 1;
-    let t9 = cannot_handle_expired_tx_invalid_payload(&worker).await;
-    match t9 {
-        Err(e) => {
-            let name: String = String::from("cannot_handle_expired_tx_invalid_payload");
-            failed_tests.push((name.clone(), e));
-            println!("      Failed ❌ {name} : {:?}", failed_tests.last());
-        }
-        _ => {}
-    }
-
-    num_tests += 1;
-    let t10 = cannot_handle_expired_tx_if_low_balance(&worker).await;
-    match t10 {
-        Err(e) => {
-            let name: String = String::from("cannot_handle_expired_tx_if_low_balance");
-            failed_tests.push((name.clone(), e));
-            println!("      Failed ❌ {name} : {:?}", failed_tests.last());
-        }
-        _ => {}
-    }
-
-    num_tests += 1;
-    let t11 = test_forwarder_withdraw_refund(&worker).await;
+    let t11 = test_withdraw_refund(&worker).await;
     match t11 {
         Err(e) => {
-            let name: String = String::from("test_forwarder_withdraw_refund");
+            let name: String = String::from("test_withdraw_refund");
             failed_tests.push((name.clone(), e));
             println!("      Failed ❌ {name} : {:?}", failed_tests.last());
         }
@@ -143,10 +99,10 @@ pub async fn main() -> anyhow::Result<()> {
     }
 
     num_tests += 1;
-    let t12 = cannot_forwarder_withdraw_refund_if_no_balances_left(&worker).await;
+    let t12 = cannot_withdraw_refund_if_no_balances_left(&worker).await;
     match t12 {
         Err(e) => {
-            let name: String = String::from("cannot_forwarder_withdraw_refund_if_no_balances_left");
+            let name: String = String::from("cannot_withdraw_refund_if_no_balances_left");
             failed_tests.push((name.clone(), e));
             println!("      Failed ❌ {name} : {:?}", failed_tests.last());
         }
@@ -176,12 +132,10 @@ async fn cannot_i_receive_only_gateway(
     let another_account: Account = worker.dev_create_account().await?;
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -196,12 +150,7 @@ async fn cannot_i_receive_only_gateway(
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let res = another_account
         .call(voyager.id(), "i_receive")
@@ -229,12 +178,10 @@ async fn cannot_i_receive_when_paused(
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
     pause_contract(worker, &voyager).await?;
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -249,12 +196,7 @@ async fn cannot_i_receive_when_paused(
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let res = another_account
         .call(voyager.id(), "i_receive")
@@ -281,12 +223,10 @@ async fn cannot_i_receive_invalid_request_sender(
 
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -302,12 +242,7 @@ async fn cannot_i_receive_invalid_request_sender(
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let res = root_account
         .call(voyager.id(), "i_receive")
@@ -323,58 +258,6 @@ async fn cannot_i_receive_invalid_request_sender(
     }
 
     println!("      Passed ✅ cannot_i_receive_invalid_request_sender");
-
-    Ok(())
-}
-
-async fn cannot_i_receive_invalid_tx_type(
-    worker: &Worker<Sandbox>,
-) -> anyhow::Result<(), anyhow::Error> {
-    let root_account: Account = worker.root_account().unwrap();
-
-    let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
-
-    let tx_type: u64 = 5;
-    let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
-    let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
-    let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-
-    let mut token_addrs_token_vec: Vec<Token> = vec![];
-    for i in 0..token_addrs.len() {
-        token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
-    }
-    let token_addrs_token: Token = Token::Array(token_addrs_token_vec);
-
-    let mut amount_token_vec: Vec<Token> = vec![];
-    for i in 0..amounts.len() {
-        amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
-    }
-    let amounts_token: Token = Token::Array(amount_token_vec);
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
-
-    let res = root_account
-        .call(voyager.id(), "i_receive")
-        .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
-        .transact()
-        .await?;
-
-    if res.is_success() {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "i_receive successful but tx type was invalid"
-        ));
-    }
-
-    println!("      Passed ✅ cannot_i_receive_invalid_tx_type");
 
     Ok(())
 }
@@ -421,12 +304,10 @@ async fn test_refund_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<(), a
     let amount_token: u128 = 10_u128.pow(18);
     let amount_another_token: u128 = 10_u128.pow(19);
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![token.id().to_string(), another_token.id().to_string()];
     let amounts: Vec<u128> = vec![amount_token, amount_another_token];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -441,12 +322,7 @@ async fn test_refund_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<(), a
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let voyager_token_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, voyager.id()).await?;
@@ -570,12 +446,10 @@ async fn test_refund_forwarder_when_balance_is_low(
     let amount_token: u128 = 10_u128.pow(18);
     let amount_another_token: u128 = 10_u128.pow(19);
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![token.id().to_string(), another_token.id().to_string()];
     let amounts: Vec<u128> = vec![amount_token, amount_another_token];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -589,13 +463,7 @@ async fn test_refund_forwarder_when_balance_is_low(
         amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let voyager_token_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, voyager.id()).await?;
@@ -699,10 +567,8 @@ async fn cannot_refund_forwarder_if_no_balance_to_withdraw(
     let recipient_account: Account = worker.dev_create_account().await?;
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let token_addrs_token_vec: Vec<Token> = vec![];
@@ -711,12 +577,7 @@ async fn cannot_refund_forwarder_if_no_balance_to_withdraw(
     let amount_token_vec: Vec<Token> = vec![];
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let forwarder_balances_before: serde_json::Value =
         get_all_forwarder_balances(worker, &voyager, &recipient_account.id().to_string()).await?;
@@ -785,10 +646,8 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     )
     .await?;
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let token_addrs: Vec<String> = vec![token.id().to_string(), another_token.id().to_string()];
@@ -807,12 +666,7 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let forwarder_balances_before: serde_json::Value =
         get_all_forwarder_balances(worker, &voyager, &recipient_account.id().to_string()).await?;
@@ -849,238 +703,7 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     Ok(())
 }
 
-async fn test_handle_expired_tx(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
-    let root_account: Account = worker.root_account().unwrap();
-    let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let initial_balance: u128 = 10_u128.pow(24);
-
-    register_all_involved_accounts_for_token(
-        worker,
-        &token,
-        vec![voyager.id(), recipient_account.id()],
-    )
-    .await?;
-
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-
-    let tx_type: u64 = 2;
-    let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let token_addr: String = token.id().to_string();
-    let amount: u128 = 100_u128;
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-    let token_addr_token: Token = Token::String(token_addr);
-    let amount_token: Token = Token::Uint(U256::from(amount));
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addr_token,
-        amount_token,
-    ]);
-
-    let user_token_balance_before = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_before = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    root_account
-        .call(voyager.id(), "i_receive")
-        .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
-        .deposit(2)
-        .transact()
-        .await?.unwrap();
-
-    let user_token_balance_after = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_after = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    if user_token_balance_before != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("user_token_balance_before != 0"));
-    }
-
-    if voyager_token_balance_before != initial_balance.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_token_balance_before != initial_balance"
-        ));
-    }
-
-    if user_token_balance_after != amount.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("user_token_balance_after != amount"));
-    }
-
-    if voyager_token_balance_after != (initial_balance - amount).to_string() {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_token_balance_after != (initial_balance - amount)"
-        ));
-    }
-
-    println!("      Passed ✅ test_handle_expired_tx");
-
-    Ok(())
-}
-
-async fn cannot_handle_expired_tx_invalid_payload(
-    worker: &Worker<Sandbox>,
-) -> anyhow::Result<(), anyhow::Error> {
-    let root_account: Account = worker.root_account().unwrap();
-    let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let initial_balance: u128 = 10_u128.pow(24);
-
-    register_all_involved_accounts_for_token(
-        worker,
-        &token,
-        vec![voyager.id(), recipient_account.id()],
-    )
-    .await?;
-
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-
-    let tx_type: u64 = 2;
-    let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let token_addr: String = token.id().to_string();
-    let amount: u128 = 100_u128;
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-    let _token_addr_token: Token = Token::String(token_addr);
-    let _amount_token: Token = Token::Uint(U256::from(amount));
-
-    let encoded_data: Vec<u8> = encode(&[tx_type_token, recipient_token]);
-
-    let user_token_balance_before = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_before = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    let res = root_account
-        .call(voyager.id(), "i_receive")
-        .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
-        .deposit(2)
-        .transact()
-        .await?;
-
-    if res.is_success() {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "handle_expired_tx successful but payload was invalid"
-        ));
-    }
-
-    let user_token_balance_after = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_after = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    if user_token_balance_before != user_token_balance_after {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "user_token_balance_before != user_token_balance_after"
-        ));
-    }
-
-    if voyager_token_balance_before != voyager_token_balance_after {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_token_balance_before != voyager_token_balance_after"
-        ));
-    }
-
-    println!("      Passed ✅ cannot_handle_expired_tx_invalid_payload");
-
-    Ok(())
-}
-
-async fn cannot_handle_expired_tx_if_low_balance(
-    worker: &Worker<Sandbox>,
-) -> anyhow::Result<(), anyhow::Error> {
-    let root_account: Account = worker.root_account().unwrap();
-    let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let initial_balance: u128 = 10_u128.pow(24);
-
-    register_all_involved_accounts_for_token(
-        worker,
-        &token,
-        vec![voyager.id(), recipient_account.id()],
-    )
-    .await?;
-
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-
-    let tx_type: u64 = 2;
-    let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let token_addr: String = token.id().to_string();
-    let amount: u128 = initial_balance + 1;
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-    let token_addr_token: Token = Token::String(token_addr);
-    let amount_token: Token = Token::Uint(U256::from(amount));
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addr_token,
-        amount_token,
-    ]);
-
-    let user_token_balance_before = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_before = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    let res = root_account
-        .call(voyager.id(), "i_receive")
-        .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
-        .deposit(2)
-        .transact()
-        .await?;
-
-    if res.is_success() {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "handle_expired_tx successful but token balance was insufficient"
-        ));
-    }
-
-    let user_token_balance_after = get_ft_balance(worker, &token, recipient_account.id()).await?;
-    let voyager_token_balance_after = get_ft_balance(worker, &token, voyager.id()).await?;
-
-    if user_token_balance_before != user_token_balance_after {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "user_token_balance_before != user_token_balance_after"
-        ));
-    }
-
-    if voyager_token_balance_before != voyager_token_balance_after {
-        return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_token_balance_before != voyager_token_balance_after"
-        ));
-    }
-
-    println!("      Passed ✅ cannot_handle_expired_tx_if_low_balance");
-
-    Ok(())
-}
-
-async fn test_forwarder_withdraw_refund(
-    worker: &Worker<Sandbox>,
-) -> anyhow::Result<(), anyhow::Error> {
+async fn test_withdraw_refund(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
 
@@ -1106,12 +729,10 @@ async fn test_forwarder_withdraw_refund(
     let amount_token: u128 = 10_u128.pow(18);
     let amount_another_token: u128 = 10_u128.pow(19);
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![token.id().to_string(), another_token.id().to_string()];
     let amounts: Vec<u128> = vec![amount_token, amount_another_token];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -1126,12 +747,7 @@ async fn test_forwarder_withdraw_refund(
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     root_account
         .call(voyager.id(), "i_receive")
@@ -1175,7 +791,7 @@ async fn test_forwarder_withdraw_refund(
         get_ft_balance(worker, &another_token, voyager.id()).await?;
 
     recipient_account
-        .call(voyager.id(), "forwarder_withdraw_refund")
+        .call(voyager.id(), "withdraw_refund")
         .gas(100000000000000)
         .deposit(2)
         .transact()
@@ -1231,12 +847,12 @@ async fn test_forwarder_withdraw_refund(
         ));
     }
 
-    println!("      Passed ✅ test_forwarder_withdraw_refund");
+    println!("      Passed ✅ test_withdraw_refund");
 
     Ok(())
 }
 
-async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
+async fn cannot_withdraw_refund_if_no_balances_left(
     worker: &Worker<Sandbox>,
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
@@ -1244,7 +860,7 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
     let res = recipient_account
-        .call(voyager.id(), "forwarder_withdraw_refund")
+        .call(voyager.id(), "withdraw_refund")
         .gas(100000000000000)
         .deposit(2)
         .transact()
@@ -1252,11 +868,11 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
 
     if res.is_success() {
         return anyhow::Result::Err(anyhow::format_err!(
-            "forwarder_withdraw_refund successful but there were no funds to withdraw"
+            "withdraw_refund successful but there were no funds to withdraw"
         ));
     }
 
-    println!("      Passed ✅ cannot_forwarder_withdraw_refund_if_no_balances_left");
+    println!("      Passed ✅ cannot_withdraw_refund_if_no_balances_left");
 
     Ok(())
 }

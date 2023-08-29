@@ -632,61 +632,16 @@ fn cannot_i_receive_invalid_request_sender() {
 }
 
 #[test]
-#[should_panic(expected = "i_receive: invalid tx type")]
-fn cannot_i_receive_invalid_tx_type() {
-    let mut voyager: Voyager = init_voyager();
-
-    let tx_type: u64 = 3;
-    let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
-    let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
-    let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-
-    let mut token_addrs_token_vec: Vec<Token> = vec![];
-    for i in 0..token_addrs.len() {
-        token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
-    }
-
-    let mut token_addrs_token_vec: Vec<Token> = vec![];
-    for i in 0..token_addrs.len() {
-        token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
-    }
-    let token_addrs_token: Token = Token::Array(token_addrs_token_vec);
-
-    let mut amount_token_vec: Vec<Token> = vec![];
-    for i in 0..amounts.len() {
-        amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
-    }
-    let amounts_token: Token = Token::Array(amount_token_vec);
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
-
-    set_context(GATEWAY, 0);
-    voyager.i_receive(
-        ROUTER_MIDDLEWARE_BASE.to_string(),
-        encoded_data,
-        "router_9605-1".to_string(),
-    );
-}
-
-#[test]
 fn test_refund_forwarder() {
     let mut voyager: Voyager = init_voyager();
-
-    let tx_type: u64 = 1;
-    let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("usdt"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
+    let recipient_token: Token = Token::Bytes(
+        AccountId::from_str("recipient.test")
+            .unwrap()
+            .as_bytes()
+            .to_vec(),
+    );
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
@@ -705,12 +660,7 @@ fn test_refund_forwarder() {
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     set_context(GATEWAY, 2);
     voyager.i_receive(
@@ -731,39 +681,25 @@ fn test_refund_forwarder() {
 #[should_panic(expected = "refund_forwarder: no balances to withdraw")]
 fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
     let mut voyager: Voyager = init_voyager();
-
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![];
     let amounts: Vec<u128> = vec![];
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
-
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
         token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
     }
-
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
         token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
     }
     let token_addrs_token: Token = Token::Array(token_addrs_token_vec);
-
     let mut amount_token_vec: Vec<Token> = vec![];
     for i in 0..amounts.len() {
         amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
-
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
     set_context(GATEWAY, 0);
     voyager.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
@@ -773,16 +709,14 @@ fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
 }
 
 #[test]
-#[should_panic(expected = "refund_forwarder: could not decode the payload")]
+#[should_panic(expected = "withdraw_refund: could not decode the payload")]
 fn cannot_refund_forwarder_invalid_payload() {
     let mut voyager: Voyager = init_voyager();
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -802,7 +736,7 @@ fn cannot_refund_forwarder_invalid_payload() {
     }
     let _amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[tx_type_token, recipient_token, token_addrs_token]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token]);
 
     set_context(GATEWAY, 0);
     voyager.i_receive(
@@ -817,12 +751,10 @@ fn cannot_refund_forwarder_invalid_payload() {
 fn cannot_refund_forwarder_array_length_mismatch() {
     let mut voyager: Voyager = init_voyager();
 
-    let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128];
 
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let recipient_token: Token = Token::Bytes(recipient);
 
     let mut token_addrs_token_vec: Vec<Token> = vec![];
@@ -842,66 +774,7 @@ fn cannot_refund_forwarder_array_length_mismatch() {
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
 
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addrs_token,
-        amounts_token,
-    ]);
-
-    set_context(GATEWAY, 0);
-    voyager.i_receive(
-        ROUTER_MIDDLEWARE_BASE.to_string(),
-        encoded_data,
-        "router_9605-1".to_string(),
-    );
-}
-
-#[test]
-fn test_handle_expired_tx() {
-    let mut voyager: Voyager = init_voyager();
-
-    let tx_type: u64 = 2;
-    let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
-    let token_addr: String = String::from("usdc");
-    let amount: u128 = 100_u128;
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-    let token_addr_token: Token = Token::String(token_addr);
-    let amount_token: Token = Token::Uint(U256::from(amount));
-
-    let encoded_data: Vec<u8> = encode(&[
-        tx_type_token,
-        recipient_token,
-        token_addr_token,
-        amount_token,
-    ]);
-
-    set_context(GATEWAY, 0);
-    voyager.i_receive(
-        ROUTER_MIDDLEWARE_BASE.to_string(),
-        encoded_data,
-        "router_9605-1".to_string(),
-    );
-}
-
-#[test]
-#[should_panic(expected = "handle_expired_tx: could not decode payload")]
-fn cannot_handle_expired_tx_invalid_payload() {
-    let mut voyager: Voyager = init_voyager();
-
-    let tx_type: u64 = 2;
-    let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
-    let token_addr: String = String::from("usdc");
-    let amount: u128 = 100_u128;
-
-    let tx_type_token: Token = Token::Uint(U256::from(tx_type));
-    let recipient_token: Token = Token::Bytes(recipient);
-    let _token_addr_token: Token = Token::String(token_addr);
-    let amount_token: Token = Token::Uint(U256::from(amount));
-
-    let encoded_data: Vec<u8> = encode(&[tx_type_token, recipient_token, amount_token]);
+    let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     set_context(GATEWAY, 0);
     voyager.i_receive(
@@ -947,55 +820,55 @@ fn cannot_rescue_funds_invalid_sender() {
     voyager.rescue_funds(token_addr, amount, recipient);
 }
 
-#[test]
-fn test_forwarder_withdraw_refund() {
-    let mut voyager: Voyager = init_voyager();
+// #[test]
+// fn test_forwarder_withdraw_refund() {
+//     let mut voyager: Voyager = init_voyager();
 
-    let recipient: AccountId = env::predecessor_account_id();
-    let token1: AccountId = AccountId::from_str("usdc").unwrap();
-    let amount1: U128 = U128::from(100_u128);
-    let token2: AccountId = AccountId::from_str("usdt").unwrap();
-    let amount2: U128 = U128::from(1000_u128);
+//     let recipient: AccountId = env::predecessor_account_id();
+//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
+//     let amount1: U128 = U128::from(100_u128);
+//     let token2: AccountId = AccountId::from_str("usdt").unwrap();
+//     let amount2: U128 = U128::from(1000_u128);
 
-    voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
-    voyager.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
 
-    let forwarder_balances: Vec<(AccountId, U128)> = vec![
-        (token1.clone(), amount1.clone()),
-        (token2.clone(), amount2.clone()),
-    ];
+//     let forwarder_balances: Vec<(AccountId, U128)> = vec![
+//         (token1.clone(), amount1.clone()),
+//         (token2.clone(), amount2.clone()),
+//     ];
 
-    assert_eq!(
-        voyager.get_all_forwarder_balance(recipient.clone()),
-        forwarder_balances
-    );
+//     assert_eq!(
+//         voyager.get_all_forwarder_balance(recipient.clone()),
+//         forwarder_balances
+//     );
 
-    voyager.forwarder_withdraw_refund();
+//     voyager.forwarder_withdraw_refund();
 
-    assert_eq!(
-        voyager.get_all_forwarder_balance(recipient.clone()).len(),
-        0
-    );
-}
+//     assert_eq!(
+//         voyager.get_all_forwarder_balance(recipient.clone()).len(),
+//         0
+//     );
+// }
 
-#[test]
-#[should_panic(expected = "voyager: contract is paused")]
-fn cannot_forwarder_withdraw_refund_if_paused() {
-    let mut voyager: Voyager = init_voyager();
-    voyager.pause();
+// #[test]
+// #[should_panic(expected = "voyager: contract is paused")]
+// fn cannot_forwarder_withdraw_refund_if_paused() {
+//     let mut voyager: Voyager = init_voyager();
+//     voyager.pause();
 
-    let recipient: AccountId = env::predecessor_account_id();
-    let token1: AccountId = AccountId::from_str("usdc").unwrap();
-    let amount1: U128 = U128::from(100_u128);
+//     let recipient: AccountId = env::predecessor_account_id();
+//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
+//     let amount1: U128 = U128::from(100_u128);
 
-    voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
 
-    voyager.forwarder_withdraw_refund();
-}
+//     voyager.forwarder_withdraw_refund();
+// }
 
-#[test]
-#[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
-fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
-    let mut voyager: Voyager = init_voyager();
-    voyager.forwarder_withdraw_refund();
-}
+// #[test]
+// #[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
+// fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
+//     let mut voyager: Voyager = init_voyager();
+//     voyager.forwarder_withdraw_refund();
+// }

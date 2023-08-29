@@ -374,7 +374,6 @@ pub(crate) fn decode_ideposit_info_update(
 pub(crate) fn decode_refund_forwarder(payload: &Vec<u8>) -> (AccountId, Vec<AccountId>, Vec<U128>) {
     let decoded_data = decode(
         &[
-            ParamType::Uint(64), // request_type
             ParamType::Bytes,
             ParamType::Array(Box::new(ParamType::String)),
             ParamType::Array(Box::new(ParamType::Uint(128))),
@@ -383,19 +382,18 @@ pub(crate) fn decode_refund_forwarder(payload: &Vec<u8>) -> (AccountId, Vec<Acco
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient, and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
-        env::panic_str(&format_str);
+        env::panic_str(&"withdraw_refund: could not decode the payload");
     }
     let decoded = decoded_data.unwrap();
 
     let recipient: AccountId = get_account_id(
-        decoded[1]
+        decoded[0]
             .clone()
             .into_bytes()
             .expect("refund_forwarder: could not decode recipient address into bytes"),
     );
 
-    let tokens_array_token: Vec<Token> = decoded[2]
+    let tokens_array_token: Vec<Token> = decoded[1]
         .clone()
         .into_array()
         .expect("refund_forwarder: could not decode token addresses array from payload");
@@ -411,7 +409,7 @@ pub(crate) fn decode_refund_forwarder(payload: &Vec<u8>) -> (AccountId, Vec<Acco
         );
     }
 
-    let amounts_token: Vec<Token> = decoded[3]
+    let amounts_token: Vec<Token> = decoded[2]
         .clone()
         .into_array()
         .expect("refund_forwarder: could not decode amounts array from payload");
