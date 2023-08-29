@@ -29,8 +29,8 @@ contract Vault is AccessControl {
         stakingContract = IStake(_stakingContract);
     }
 
-    function setContractsOnChain(bytes32 chainIdBytes, bytes calldata contractAddr) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        ourContractsOnChain[chainIdBytes] = contractAddr;
+    function setContractsOnChain(bytes32 chainIdBytes, address contractAddr) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        ourContractsOnChain[chainIdBytes] = toBytes(contractAddr);
     }
 
     function stake(uint256 _amount, address _token) external {
@@ -51,7 +51,6 @@ contract Vault is AccessControl {
     ) public payable {
         bytes memory recipientVaultContract = ourContractsOnChain[destChainIdBytes];
         bytes memory message = abi.encode(userAddress);
-
         bool success;
 
         (success, ) = voyager.call{ value: msg.value }(
@@ -64,7 +63,6 @@ contract Vault is AccessControl {
     function handleVoyagerMessage(
         address tokenSent,
         uint256 amount,
-        address ,//relayer,
         bytes memory message
     ) external {
         // Checking if the sender is the voyager contract
@@ -87,15 +85,15 @@ contract Vault is AccessControl {
         IERC20(token).approve(spender, amount);
     }
 
-//     function toBytes(address addr) public pure returns (bytes memory b) {
-//         assembly {
-//             let m := mload(0x40)
-//             addr := and(addr, 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF)
-//             mstore(add(m, 20), xor(0x140000000000000000000000000000000000000000, addr))
-//             mstore(0x40, add(m, 52))
-//             b := m
-//         }
-//     }
+    function toBytes(address addr) public pure returns (bytes memory b) {
+        assembly {
+            let m := mload(0x40)
+            addr := and(addr, 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF)
+            mstore(add(m, 20), xor(0x140000000000000000000000000000000000000000, addr))
+            mstore(0x40, add(m, 52))
+            b := m
+        }
+    }
 
 //     function toAddress(bytes memory _bytes) public pure returns (address addr) {
 //     bytes20 srcTokenAddress;
