@@ -24,7 +24,6 @@ struct RelayData {
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: Vec<u8>,
-    pub router_address: Vec<u8>,
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -37,7 +36,6 @@ pub struct RelayDataMessage {
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: Vec<u8>,
-    pub router_address: Vec<u8>,
     pub message: Vec<u8>,
 }
 
@@ -209,7 +207,6 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
         dest_token: token.id().to_owned(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
     let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
@@ -346,7 +343,6 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         dest_token: token.id().to_owned(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
     let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
@@ -458,7 +454,6 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
         dest_token: token.id().to_owned(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
 
@@ -512,7 +507,6 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         dest_token: AccountId::from_str("native").unwrap(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
     let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
@@ -633,7 +627,6 @@ async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(
         dest_token: AccountId::from_str("native").unwrap(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
 
@@ -697,7 +690,6 @@ async fn cannot_relay_near_with_ft_address(
         dest_token: AccountId::from_str("non-native").unwrap(),
         recipient,
         depositor,
-        router_address,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
     let res = root_account
@@ -942,14 +934,12 @@ fn get_irelay_payload(
     let dest_token: Token = Token::String(relay_data.dest_token.clone().to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
     let depositor_token: Token = Token::Bytes(relay_data.depositor);
-    let router_address_token: Token = Token::Bytes(relay_data.router_address);
     let relay_data_token: Token = Token::Tuple(vec![
         src_chain_id_token,
         deposit_id_token,
         dest_token,
         recipient_token,
         depositor_token,
-        router_address_token,
     ]);
 
     let forwarder_router_address_token: Token = Token::String(forwarder_router_address);
@@ -972,7 +962,6 @@ fn get_irelay_message_payload(
     let dest_token: Token = Token::String(relay_data.dest_token.clone().to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
     let depositor_token: Token = Token::Bytes(relay_data.depositor);
-    let router_address_token: Token = Token::Bytes(relay_data.router_address);
     let msg_token: Token = Token::Bytes(relay_data.message);
 
     let relay_data_token: Token = Token::Tuple(vec![
@@ -981,7 +970,6 @@ fn get_irelay_message_payload(
         dest_token,
         recipient_token,
         depositor_token,
-        router_address_token,
         msg_token,
     ]);
 
@@ -1033,7 +1021,6 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         dest_token: token.id().to_owned(),
         recipient,
         depositor,
-        router_address,
         message: vec![1, 2, 3, 4, 5, 6, 7, 8, 9],
     };
     let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);
@@ -1092,7 +1079,6 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
         dest_token: AccountId::from_str("native").unwrap(),
         recipient,
         depositor,
-        router_address,
         message,
     };
     let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);

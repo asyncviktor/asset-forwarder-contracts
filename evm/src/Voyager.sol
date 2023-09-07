@@ -18,7 +18,6 @@ interface VoyagerMessageHandler {
     function handleVoyagerMessage(
         address tokenSent,
         uint256 amount,
-        address relayer,
         bytes memory message
     ) external;
 }

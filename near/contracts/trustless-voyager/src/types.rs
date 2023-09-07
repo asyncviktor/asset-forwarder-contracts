@@ -17,7 +17,6 @@ pub struct RelayData {
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: Vec<u8>,
-    pub router_address: Vec<u8>,
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -30,7 +29,6 @@ pub struct RelayDataMessage {
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: Vec<u8>,
-    pub router_address: Vec<u8>,
     pub message: Vec<u8>,
 }
 

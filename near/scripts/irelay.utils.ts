@@ -12,7 +12,6 @@ type RelayData = {
     dest_token: string,
     recipient: string,
     depositor: string,
-    router_address: string,
 }
 
 type RelayDataWithMessage = {
@@ -22,7 +21,6 @@ type RelayDataWithMessage = {
     dest_token: string,
     recipient: string,
     depositor: string,
-    router_address: string,
     message: string,
 }
 
@@ -68,7 +66,6 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
         dest_token: token,
         recipient: ethers.toUtf8Bytes("powxconsensus.testnet"),
         depositor: "0x1C609537a32630c054202e2B089B9Da268667C5D",
-        router_address: ethers.toUtf8Bytes("router_address"),
     }
     const msg = get_irelay_payload(relayData, forwarderAddress);
 
@@ -142,7 +139,6 @@ export async function irelay_with_message(account: nearAPI.Account, contract: st
         dest_token: token,
         recipient: ethers.toUtf8Bytes(recipient),
         depositor: "0x1C609537a32630c054202e2B089B9Da268667C5D",
-        router_address: ethers.toUtf8Bytes("router_address"),
         message: "0x"
     }
     const msg = get_irelay_with_message_payload(relayData, forwarderAddress);
@@ -175,11 +171,11 @@ function get_irelay_payload(
     const abiCoder = new ethers.AbiCoder();
     return abiCoder.encode([
         "uint256",
-        "tuple(bytes32,uint256,string,bytes,bytes,bytes)",
+        "tuple(bytes32,uint256,string,bytes,bytes)",
         "string"
     ], [
         4,
-        [relayData.src_chain_id, relayData.deposit_id, relayData.dest_token, relayData.recipient, relayData.depositor, relayData.router_address],
+        [relayData.src_chain_id, relayData.deposit_id, relayData.dest_token, relayData.recipient, relayData.depositor],
         forwarderAddress
     ])
 }
@@ -191,11 +187,11 @@ function get_irelay_with_message_payload(
     const abiCoder = new ethers.AbiCoder();
     return abiCoder.encode([
         "uint256",
-        "tuple(bytes32,uint256,string,bytes,bytes,bytes,bytes)",
+        "tuple(bytes32,uint256,string,bytes,bytes,bytes)",
         "string"
     ], [
         5,
-        [relayData.src_chain_id, relayData.deposit_id, relayData.dest_token, relayData.recipient, relayData.depositor, relayData.router_address, relayData.message],
+        [relayData.src_chain_id, relayData.deposit_id, relayData.dest_token, relayData.recipient, relayData.depositor, relayData.message],
         forwarderAddress
     ])
 }

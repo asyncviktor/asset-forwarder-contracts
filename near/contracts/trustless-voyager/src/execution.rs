@@ -639,24 +639,14 @@ impl Voyager {
             request_sender == self.get_router_middleware_base(),
             "i_receive: invalid request sender"
         );
-        let decoded: Vec<Token> = decode(&[ParamType::Uint(64)], &packet)
-            .expect("i_receive: could not get tx type while decoding packet");
-        let tx_type: u64 = decoded[0]
-            .clone()
-            .into_uint()
-            .expect("i_receive: could not get u64 tx type from packet")
-            .as_u64();
 
-        match tx_type {
-            1 => Self::refund_forwarder(self, packet),
-            2 => Self::handle_expired_tx(self, packet),
-            _ => env::panic_str("i_receive: invalid tx type"),
-        }
-    }
-
-    fn refund_forwarder(&mut self, packet: Vec<u8>) -> PromiseOrValue<Vec<u8>> {
         let native_token: AccountId = AccountId::from_str("native").unwrap();
         let (recipient, tokens_array, amounts_array) = decode_refund_forwarder(&packet);
+        require!(
+            tokens_array.len() == amounts_array.len(),
+            "i_receive: array length mismatch"
+        );
+
         for i in 0..amounts_array.len() {
             Self::add_forwarder_balance(
                 self,
@@ -705,13 +695,13 @@ impl Voyager {
         promise
             .then(
                 Self::ext(env::current_account_id())
-                    .refund_forwarder_callback(recipient, token_and_amounts),
+                    .i_receive_callback(recipient, token_and_amounts),
             )
             .into()
     }
 
     #[private]
-    pub fn refund_forwarder_callback(
+    pub fn i_receive_callback(
         &mut self,
         forwarder: AccountId,
         token_and_amounts: Vec<(AccountId, U128)>,
@@ -817,59 +807,9 @@ impl Voyager {
         promise
             .then(
                 Self::ext(env::current_account_id())
-                    .refund_forwarder_callback(recipient, token_and_amounts),
+                    .i_receive_callback(recipient, token_and_amounts),
             )
             .into()
-    }
-
-    fn handle_expired_tx(&mut self, payload: Vec<u8>) -> PromiseOrValue<Vec<u8>> {
-        let native_token: AccountId = AccountId::from_str("native").unwrap();
-
-        let decoded: Vec<Token> = decode(
-            &[
-                ParamType::Uint(64),
-                ParamType::Bytes,
-                ParamType::String,
-                ParamType::Uint(128),
-            ],
-            &payload,
-        )
-        .expect("handle_expired_tx: could not decode payload");
-
-        let recipient: AccountId = String::from_utf8(
-            decoded[1]
-                .clone()
-                .into_bytes()
-                .expect("handle_expired_tx: could not decode recipient into bytes"),
-        )
-        .expect("handle_expired_tx: could not decode recipient bytes into string")
-        .parse()
-        .expect("handle_expired_tx: could not decode recipient string into account Id");
-
-        let token_addr: AccountId = decoded[2]
-            .clone()
-            .into_string()
-            .expect("handle_expired_tx: could not decode token address into string")
-            .parse()
-            .expect("handle_expired_tx: could not decode token address string into account Id");
-
-        let amount: U128 = U128::from(
-            decoded[3]
-                .clone()
-                .into_uint()
-                .expect("handle_expired_tx: could not decode amount into uint")
-                .as_u128(),
-        );
-
-        if token_addr != native_token {
-            token::ext(token_addr)
-                .with_attached_deposit(1)
-                .with_static_gas(Gas(10 * TGAS))
-                .ft_transfer(recipient, amount, None)
-                .into()
-        } else {
-            Promise::new(recipient).transfer(u128::from(amount)).into()
-        }
     }
 
     // TODO: do we need this? We should not have it like this as this will
