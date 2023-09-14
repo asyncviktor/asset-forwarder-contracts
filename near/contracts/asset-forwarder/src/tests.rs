@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER, RESOURCE_SETTER},
-    contract::Voyager,
+    contract::AssetForwarder,
     types::{Bytes32, RelayData, RelayDataMessage},
 };
 use near_sdk::{
@@ -18,14 +18,14 @@ pub const CHAIN_ID_VEC: [u8; 32] = [
     2,
 ];
 
-fn init_voyager() -> Voyager {
-    let voyager: Voyager = Voyager::new(
+fn init_asset_forwarder() -> AssetForwarder {
+    let asset_forwarder: AssetForwarder = AssetForwarder::new(
         CHAIN_ID.to_string(),
         ROUTER_MIDDLEWARE_BASE.to_string(),
         AccountId::from_str(GATEWAY).unwrap(),
     );
 
-    voyager
+    asset_forwarder
 }
 
 // Auxiliar fn: create a mock context
@@ -194,16 +194,18 @@ fn get_irelay_message_payload(
 
 #[test]
 fn test_basic_getters() {
-    let voyager: Voyager = init_voyager();
-    let chain_id: String = voyager.get_chain_id();
-    let middleware: Bytes32 = voyager.get_router_middleware_base();
-    let gateway: AccountId = voyager.get_gateway();
-    let deposit_nonce: U128 = voyager.get_deposit_nonce();
-    let paused: bool = voyager.is_paused();
-    let has_admin_role: bool = voyager.has_role(ADMIN_ROLE.to_vec(), env::predecessor_account_id());
+    let asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let chain_id: String = asset_forwarder.get_chain_id();
+    let middleware: Bytes32 = asset_forwarder.get_router_middleware_base();
+    let gateway: AccountId = asset_forwarder.get_gateway();
+    let deposit_nonce: U128 = asset_forwarder.get_deposit_nonce();
+    let paused: bool = asset_forwarder.is_paused();
+    let has_admin_role: bool =
+        asset_forwarder.has_role(ADMIN_ROLE.to_vec(), env::predecessor_account_id());
     let has_resource_setter_role: bool =
-        voyager.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id());
-    let has_pauser_role: bool = voyager.has_role(PAUSER.to_vec(), env::predecessor_account_id());
+        asset_forwarder.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id());
+    let has_pauser_role: bool =
+        asset_forwarder.has_role(PAUSER.to_vec(), env::predecessor_account_id());
 
     let router_middleware: Bytes32 = env::keccak256(ROUTER_MIDDLEWARE_BASE.as_bytes())
         .try_into()
@@ -221,25 +223,25 @@ fn test_basic_getters() {
 
 #[test]
 fn test_basic_setters() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let chain_id_new: &str = "chain_id";
     let router_middleware_new: &str = "router_middleware";
     let gateway_new: &str = "gateway_new";
 
-    voyager.set_chain_id(chain_id_new.to_string());
-    voyager.set_router_middleware_base(router_middleware_new.to_string());
-    voyager.set_gateway(AccountId::from_str(gateway_new).unwrap());
-    voyager.pause();
-    voyager.grant_role(
+    asset_forwarder.set_chain_id(chain_id_new.to_string());
+    asset_forwarder.set_router_middleware_base(router_middleware_new.to_string());
+    asset_forwarder.set_gateway(AccountId::from_str(gateway_new).unwrap());
+    asset_forwarder.pause();
+    asset_forwarder.grant_role(
         ADMIN_ROLE.to_vec(),
         AccountId::from_str(gateway_new).unwrap(),
     );
 
-    let chain_id: String = voyager.get_chain_id();
-    let middleware: Bytes32 = voyager.get_router_middleware_base();
-    let gateway: AccountId = voyager.get_gateway();
-    let paused: bool = voyager.is_paused();
-    let has_admin_role: bool = voyager.has_role(
+    let chain_id: String = asset_forwarder.get_chain_id();
+    let middleware: Bytes32 = asset_forwarder.get_router_middleware_base();
+    let gateway: AccountId = asset_forwarder.get_gateway();
+    let paused: bool = asset_forwarder.is_paused();
+    let has_admin_role: bool = asset_forwarder.has_role(
         ADMIN_ROLE.to_vec(),
         AccountId::from_str(gateway_new).unwrap(),
     );
@@ -257,7 +259,7 @@ fn test_basic_setters() {
 
 #[test]
 fn test_near_deposit() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let partner_id: U128 = U128::from(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let native_token: AccountId = AccountId::from_str("native").unwrap();
@@ -275,17 +277,17 @@ fn test_near_deposit() {
         dest_amount,
     );
 
-    voyager.ft_on_transfer(native_token, amount, hex::encode(msg));
+    asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 
-    // let deposit_nonce: U128 = voyager.get_deposit_nonce();
+    // let deposit_nonce: U128 = asset_forwarder.get_deposit_nonce();
     // assert_eq!(deposit_nonce.0, 1);
 }
 
 #[test]
-#[should_panic(expected = "voyager: contract is paused")]
+#[should_panic(expected = "asset-forwarder: contract is paused")]
 fn cannot_deposit_native_on_paused_contract() {
-    let mut voyager: Voyager = init_voyager();
-    voyager.pause();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    asset_forwarder.pause();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let partner_id: U128 = U128::from(1u128);
@@ -304,13 +306,13 @@ fn cannot_deposit_native_on_paused_contract() {
         dest_amount,
     );
 
-    voyager.ft_on_transfer(native_token, amount, hex::encode(msg));
+    asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 }
 
 #[test]
 #[should_panic(expected = "i_send: invalid amount")]
 fn cannot_deposit_native_with_invalid_amount() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
@@ -331,12 +333,12 @@ fn cannot_deposit_native_with_invalid_amount() {
         dest_amount,
     );
 
-    voyager.ft_on_transfer(native_token, amount, hex::encode(msg));
+    asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 }
 
 #[test]
 fn test_token_deposit() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let partner_id: U128 = U128::from(1u128);
@@ -354,15 +356,15 @@ fn test_token_deposit() {
         dest_amount,
     );
 
-    voyager.ft_on_transfer(native_token, amount, hex::encode(msg));
+    asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 
-    // let deposit_nonce: U128 = voyager.get_deposit_nonce();
+    // let deposit_nonce: U128 = asset_forwarder.get_deposit_nonce();
     // assert_eq!(deposit_nonce.0, 1);
 }
 
 #[test]
 fn test_token_deposit_with_message() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let partner_id: U128 = U128::from(1u128);
@@ -382,12 +384,12 @@ fn test_token_deposit_with_message() {
         message,
     );
 
-    voyager.ft_on_transfer(native_token, amount, hex::encode(msg));
+    asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 }
 
 #[test]
 fn test_i_relay() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let amount: U128 = U128::from(1000000_u128);
 
     let deposit_id: U128 = U128(1u128);
@@ -407,21 +409,21 @@ fn test_i_relay() {
     };
 
     let msg_hash = get_msg_hash(relay_data.clone(), env::current_account_id());
-    let exec_status: bool = voyager.get_execute_record(msg_hash.clone());
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
     assert_eq!(exec_status, false);
 
     set_context(&env::predecessor_account_id().to_string(), 0);
 
     let msg = get_irelay_payload(relay_data, forwarder_router_address);
-    voyager.ft_on_transfer(alt_token, amount, hex::encode(msg));
-    // let exec_status: bool = voyager.get_execute_record(msg_hash);
+    asset_forwarder.ft_on_transfer(alt_token, amount, hex::encode(msg));
+    // let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
     // assert_eq!(exec_status, true);
 }
 
 #[test]
 #[should_panic(expected = "i_relay: msg already executed")]
 fn cannot_relay_again() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
@@ -442,22 +444,22 @@ fn cannot_relay_again() {
     let msg = get_irelay_payload(relay_data.clone(), forwarder_router_address);
 
     let msg_hash: Bytes32 = get_msg_hash(relay_data.clone(), env::current_account_id());
-    let exec_status: bool = voyager.get_execute_record(msg_hash.clone());
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
     assert_eq!(exec_status, false);
 
     set_context(&env::predecessor_account_id().to_string(), 0);
-    voyager.ft_on_transfer(alt_token.clone(), amount.clone(), hex::encode(msg.clone()));
+    asset_forwarder.ft_on_transfer(alt_token.clone(), amount.clone(), hex::encode(msg.clone()));
 
-    let exec_status: bool = voyager.get_execute_record(msg_hash);
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
     assert_eq!(exec_status, true);
 
-    voyager.set_relay_lock();
-    voyager.ft_on_transfer(alt_token, amount.clone(), hex::encode(msg.clone()));
+    asset_forwarder.set_relay_lock();
+    asset_forwarder.ft_on_transfer(alt_token, amount.clone(), hex::encode(msg.clone()));
 }
 
 #[test]
 fn test_i_relay_native() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
@@ -476,7 +478,7 @@ fn test_i_relay_native() {
         depositor,
     };
     let msg_hash: Bytes32 = get_msg_hash(relay_data.clone(), env::current_account_id());
-    let exec_status: bool = voyager.get_execute_record(msg_hash.clone());
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
     assert_eq!(exec_status, false);
 
     set_context(
@@ -484,15 +486,15 @@ fn test_i_relay_native() {
         relay_data.amount.into(),
     );
     let msg = get_irelay_payload(relay_data, forwarder_router_address);
-    voyager.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
+    asset_forwarder.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
 
-    let exec_status: bool = voyager.get_execute_record(msg_hash);
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
     assert_eq!(exec_status, true);
 }
 
 #[test]
 fn test_i_relay_native_with_message() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
@@ -514,7 +516,7 @@ fn test_i_relay_native_with_message() {
     };
     let msg_hash: Bytes32 =
         get_msg_hash_irelay_message(relay_data.clone(), env::current_account_id());
-    let exec_status: bool = voyager.get_execute_record(msg_hash.clone());
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
     assert_eq!(exec_status, false);
 
     set_context(
@@ -522,16 +524,16 @@ fn test_i_relay_native_with_message() {
         relay_data.amount.into(),
     );
     let msg = get_irelay_message_payload(relay_data, forwarder_router_address);
-    voyager.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
+    asset_forwarder.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
 
-    let exec_status: bool = voyager.get_execute_record(msg_hash);
+    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
     assert_eq!(exec_status, true);
 }
 
 #[test]
 #[should_panic(expected = "i_receive: only gateway")]
 fn cannot_i_receive_only_gateway() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
@@ -565,7 +567,7 @@ fn cannot_i_receive_only_gateway() {
         amounts_token,
     ]);
 
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -575,7 +577,7 @@ fn cannot_i_receive_only_gateway() {
 #[test]
 #[should_panic(expected = "i_receive: invalid request sender")]
 fn cannot_i_receive_invalid_request_sender() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
@@ -610,7 +612,7 @@ fn cannot_i_receive_invalid_request_sender() {
     ]);
 
     set_context(GATEWAY, 0);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         "request_sender".to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -619,7 +621,7 @@ fn cannot_i_receive_invalid_request_sender() {
 
 #[test]
 fn test_refund_forwarder() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("usdt"), String::from("usdc")];
@@ -644,14 +646,14 @@ fn test_refund_forwarder() {
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     set_context(GATEWAY, 2);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
     );
 
     assert_eq!(
-        voyager
+        asset_forwarder
             .get_all_forwarder_balance(AccountId::from_str("recipient").unwrap())
             .len(),
         0
@@ -661,7 +663,7 @@ fn test_refund_forwarder() {
 #[test]
 #[should_panic(expected = "refund_forwarder: no balances to withdraw")]
 fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![];
@@ -683,8 +685,9 @@ fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
+
     set_context(GATEWAY, 0);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -694,7 +697,7 @@ fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
 #[test]
 #[should_panic(expected = "")]
 fn cannot_refund_forwarder_array_length_mismatch() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128];
@@ -717,7 +720,7 @@ fn cannot_refund_forwarder_array_length_mismatch() {
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     set_context(GATEWAY, 0);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -726,7 +729,7 @@ fn cannot_refund_forwarder_array_length_mismatch() {
 
 #[test]
 fn test_handle_expired_tx() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addr: String = String::from("usdc");
@@ -737,7 +740,7 @@ fn test_handle_expired_tx() {
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addr_token, amount_token]);
 
     set_context(GATEWAY, 0);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -747,7 +750,7 @@ fn test_handle_expired_tx() {
 #[test]
 #[should_panic(expected = "")]
 fn cannot_handle_expired_tx_invalid_payload() {
-    let mut voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addr: String = String::from("usdc");
@@ -759,7 +762,7 @@ fn cannot_handle_expired_tx_invalid_payload() {
     let encoded_data: Vec<u8> = encode(&[recipient_token, amount_token]);
 
     set_context(GATEWAY, 0);
-    voyager.i_receive(
+    asset_forwarder.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
         encoded_data,
         "router_9605-1".to_string(),
@@ -768,30 +771,30 @@ fn cannot_handle_expired_tx_invalid_payload() {
 
 #[test]
 fn test_rescue_funds() {
-    let voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
 
-    voyager.rescue_funds(token_addr, amount, recipient);
+    asset_forwarder.rescue_funds(token_addr, amount, recipient);
 
     // rescue native token
     let token_addr: AccountId = AccountId::from_str("native").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
 
-    voyager.rescue_funds(token_addr, amount, recipient);
+    asset_forwarder.rescue_funds(token_addr, amount, recipient);
 }
 
 #[test]
 #[should_panic(expected = "rescue_token: sender must be an admin")]
 fn cannot_rescue_funds_invalid_sender() {
-    let voyager: Voyager = init_voyager();
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
 
-    voyager.rescue_funds(token_addr, amount, recipient);
+    asset_forwarder.rescue_funds(token_addr, amount, recipient);
 
     // rescue native token
     let token_addr: AccountId = AccountId::from_str("native").unwrap();
@@ -799,58 +802,60 @@ fn cannot_rescue_funds_invalid_sender() {
     let recipient: AccountId = env::predecessor_account_id();
 
     set_context(GATEWAY, 0);
-    voyager.rescue_funds(token_addr, amount, recipient);
+    asset_forwarder.rescue_funds(token_addr, amount, recipient);
 }
 
-// #[test]
-// fn test_forwarder_withdraw_refund() {
-//     let mut voyager: Voyager = init_voyager();
+#[test]
+fn test_forwarder_withdraw_refund() {
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
-//     let recipient: AccountId = env::predecessor_account_id();
-//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
-//     let amount1: U128 = U128::from(100_u128);
-//     let token2: AccountId = AccountId::from_str("usdt").unwrap();
-//     let amount2: U128 = U128::from(1000_u128);
+    let recipient: AccountId = env::predecessor_account_id();
+    let token1: AccountId = AccountId::from_str("usdc").unwrap();
+    let amount1: U128 = U128::from(100_u128);
+    let token2: AccountId = AccountId::from_str("usdt").unwrap();
+    let amount2: U128 = U128::from(1000_u128);
 
-//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
-//     voyager.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
+    asset_forwarder.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+    asset_forwarder.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
 
-//     let forwarder_balances: Vec<(AccountId, U128)> = vec![
-//         (token1.clone(), amount1.clone()),
-//         (token2.clone(), amount2.clone()),
-//     ];
+    let forwarder_balances: Vec<(AccountId, U128)> = vec![
+        (token1.clone(), amount1.clone()),
+        (token2.clone(), amount2.clone()),
+    ];
 
-//     assert_eq!(
-//         voyager.get_all_forwarder_balance(recipient.clone()),
-//         forwarder_balances
-//     );
+    assert_eq!(
+        asset_forwarder.get_all_forwarder_balance(recipient.clone()),
+        forwarder_balances
+    );
 
-//     voyager.forwarder_withdraw_refund();
+    asset_forwarder.forwarder_withdraw_refund();
 
-//     assert_eq!(
-//         voyager.get_all_forwarder_balance(recipient.clone()).len(),
-//         0
-//     );
-// }
+    assert_eq!(
+        asset_forwarder
+            .get_all_forwarder_balance(recipient.clone())
+            .len(),
+        0
+    );
+}
 
-// #[test]
-// #[should_panic(expected = "voyager: contract is paused")]
-// fn cannot_forwarder_withdraw_refund_if_paused() {
-//     let mut voyager: Voyager = init_voyager();
-//     voyager.pause();
+#[test]
+#[should_panic(expected = "asset-forwarder: contract is paused")]
+fn cannot_forwarder_withdraw_refund_if_paused() {
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    asset_forwarder.pause();
 
-//     let recipient: AccountId = env::predecessor_account_id();
-//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
-//     let amount1: U128 = U128::from(100_u128);
+    let recipient: AccountId = env::predecessor_account_id();
+    let token1: AccountId = AccountId::from_str("usdc").unwrap();
+    let amount1: U128 = U128::from(100_u128);
 
-//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+    asset_forwarder.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
 
-//     voyager.forwarder_withdraw_refund();
-// }
+    asset_forwarder.forwarder_withdraw_refund();
+}
 
-// #[test]
-// #[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
-// fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
-//     let mut voyager: Voyager = init_voyager();
-//     voyager.forwarder_withdraw_refund();
-// }
+#[test]
+#[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
+fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
+    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    asset_forwarder.forwarder_withdraw_refund();
+}

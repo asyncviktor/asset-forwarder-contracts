@@ -1,8 +1,8 @@
 [workspace]
 members = [
-    "contracts/trustless-voyager",
+    "contracts/asset-forwarder",
     "contracts/token",
-    "contracts/interactor",
+    "contracts/message-handler",
     "integration-test/isend",
     "integration-test/irelay",
     "integration-test/ireceive",

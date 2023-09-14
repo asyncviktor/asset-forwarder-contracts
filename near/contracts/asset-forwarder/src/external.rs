@@ -7,5 +7,5 @@ trait Token {
 
 #[ext_contract(interactor)]
 trait Interactor {
-    fn handle_voyager_message(&self, token_sent: AccountId, amount: U128, message: Vec<u8>);
+    fn handle_message(&self, token_sent: AccountId, amount: U128, message: Vec<u8>);
 }

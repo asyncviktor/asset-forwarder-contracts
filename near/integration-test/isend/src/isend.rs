@@ -5,7 +5,7 @@ use near_workspaces::{network::Sandbox, sandbox, Account, AccountId, Contract, W
 use router_wasm_bindings::ethabi::{encode, ethereum_types::U256, Token};
 use serde_json::json;
 
-const TRUSTLESS_VOYAGER_WASM_FILEPATH: &str = "artifacts/trustless_voyager.wasm";
+const ASSET_FORWARDER_WASM_FILEPATH: &str = "artifacts/asset_forwarder.wasm";
 const TOKEN_WASM_FILEPATH: &str = "artifacts/token.wasm";
 const MAX_TRANSFER_SIZE: u128 = 10_u128.pow(36);
 const CHAIN_ID: &str = "near-testnet";
@@ -176,10 +176,10 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -192,8 +192,8 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let partner_id = U128(1);
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u64 = 10_u64.pow(8);
     let dest_amount = U128(amount as u128 - 100);
@@ -209,7 +209,7 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -222,10 +222,11 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
 
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
     if user_ft_balance_before != initial_balance.clone().to_string() {
         return anyhow::Result::Err(anyhow::format_err!(
             "user_ft_balance_before != initial_balance"
@@ -237,12 +238,16 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         ));
     }
 
-    if voyager_ft_balance_before != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 1"));
+    if asset_forwarder_ft_balance_before != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 1"
+        ));
     }
 
-    if voyager_ft_balance_after.to_string() == amount.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != amount"));
+    if asset_forwarder_ft_balance_after.to_string() == amount.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_after != amount"
+        ));
     }
     if deposit_nonce != 1.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 1"));
@@ -257,10 +262,10 @@ async fn cannot_deposit_if_contract_is_paused(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
 
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -268,14 +273,14 @@ async fn cannot_deposit_if_contract_is_paused(
         initial_balance.clone().to_string(),
     )
     .await?;
-    pause_contract(worker, &voyager).await?;
+    pause_contract(worker, &asset_forwarder).await?;
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
 
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let partner_id = U128(1);
     let amount: u64 = 10_u64.pow(8);
@@ -292,7 +297,7 @@ async fn cannot_deposit_if_contract_is_paused(
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -304,9 +309,10 @@ async fn cannot_deposit_if_contract_is_paused(
 
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
 
     if String::from(user_ft_balance_before.as_str().unwrap())
         != String::from(initial_balance.clone().to_string())
@@ -322,11 +328,13 @@ async fn cannot_deposit_if_contract_is_paused(
         ));
     }
 
-    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    if String::from(asset_forwarder_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 0"
+        ));
     }
-    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    if String::from(asset_forwarder_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("asset_forwarder_ft_balance_after != 0"));
     }
     if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
@@ -342,10 +350,10 @@ async fn cannot_deposit_if_amount_too_large(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
 
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(37);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -358,8 +366,8 @@ async fn cannot_deposit_if_amount_too_large(
 
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u128 = MAX_TRANSFER_SIZE + 1;
     let partner_id = U128(1);
@@ -376,7 +384,7 @@ async fn cannot_deposit_if_amount_too_large(
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -388,9 +396,10 @@ async fn cannot_deposit_if_amount_too_large(
 
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
 
     if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
     {
@@ -404,11 +413,13 @@ async fn cannot_deposit_if_amount_too_large(
             "user_ft_balance_after != initial_balance"
         ));
     }
-    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    if String::from(asset_forwarder_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 0"
+        ));
     }
-    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    if String::from(asset_forwarder_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("asset_forwarder_ft_balance_after != 0"));
     }
     if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
@@ -425,10 +436,10 @@ async fn cannot_deposit_if_invalid_payload(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
 
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -440,14 +451,14 @@ async fn cannot_deposit_if_invalid_payload(
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u128 = 10_u128.pow(8);
     let tx = root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(encode(&[Token::Uint(U256::from(1u32)), Token::Bytes(recipient)]))
         }))
@@ -461,10 +472,11 @@ async fn cannot_deposit_if_invalid_payload(
     }
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
     if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
     {
         return anyhow::Result::Err(anyhow::format_err!(
@@ -477,11 +489,13 @@ async fn cannot_deposit_if_invalid_payload(
             "user_ft_balance_after != initial_balance"
         ));
     }
-    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    if String::from(asset_forwarder_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 0"
+        ));
     }
-    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    if String::from(asset_forwarder_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("asset_forwarder_ft_balance_after != 0"));
     }
     if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
@@ -497,10 +511,10 @@ async fn cannot_deposit_if_invalid_tx_type(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
 
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -512,8 +526,8 @@ async fn cannot_deposit_if_invalid_tx_type(
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u128 = 10_u128.pow(8);
     let partner_id = U128(10);
@@ -530,7 +544,7 @@ async fn cannot_deposit_if_invalid_tx_type(
     let tx = root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -545,10 +559,11 @@ async fn cannot_deposit_if_invalid_tx_type(
 
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
     if String::from(user_ft_balance_before.as_str().unwrap()) != initial_balance.clone().to_string()
     {
         return anyhow::Result::Err(anyhow::format_err!(
@@ -561,11 +576,13 @@ async fn cannot_deposit_if_invalid_tx_type(
             "user_ft_balance_after != initial_balance"
         ));
     }
-    if String::from(voyager_ft_balance_before.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 0"));
+    if String::from(asset_forwarder_ft_balance_before.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 0"
+        ));
     }
-    if String::from(voyager_ft_balance_after.as_str().unwrap()) != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != 0"));
+    if String::from(asset_forwarder_ft_balance_after.as_str().unwrap()) != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!("asset_forwarder_ft_balance_after != 0"));
     }
     if String::from(deposit_nonce.as_str().unwrap()) != 0.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 0"));
@@ -578,10 +595,11 @@ async fn cannot_deposit_if_invalid_tx_type(
 
 async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
 
-    let voyager_near_balance_before: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_before: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_before: u128 = get_near_balance(&root_account).await?;
 
     let amount: u128 = 10_u128.pow(24);
@@ -597,7 +615,7 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
     );
 
     root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -609,14 +627,16 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         .await?
         .unwrap();
 
-    let voyager_near_balance_after: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_after: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_after: u128 = get_near_balance(&root_account).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
 
-    if voyager_near_balance_after <= voyager_near_balance_before {
+    if asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before {
         return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_near_balance_after <= voyager_near_balance_before"
+            "asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before"
         ));
     }
 
@@ -637,10 +657,11 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
 async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
 
-    let voyager_near_balance_before: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_before: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_before: u128 = get_near_balance(&root_account).await?;
 
     let amount: u128 = 10_u128.pow(24);
@@ -658,7 +679,7 @@ async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(
     );
 
     root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -670,14 +691,16 @@ async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(
         .await?
         .unwrap();
 
-    let voyager_near_balance_after: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_after: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_after: u128 = get_near_balance(&root_account).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
 
-    if voyager_near_balance_after <= voyager_near_balance_before {
+    if asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before {
         return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_near_balance_after <= voyager_near_balance_before"
+            "asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before"
         ));
     }
 
@@ -702,10 +725,10 @@ async fn test_deposit_token_with_message(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -718,8 +741,8 @@ async fn test_deposit_token_with_message(
     let partner_id = U128(1);
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u64 = 10_u64.pow(8);
     let dest_amount = U128(amount as u128 - 100);
@@ -736,7 +759,7 @@ async fn test_deposit_token_with_message(
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -749,10 +772,11 @@ async fn test_deposit_token_with_message(
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
 
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
     if user_ft_balance_before != initial_balance.clone().to_string() {
         return anyhow::Result::Err(anyhow::format_err!(
             "user_ft_balance_before != initial_balance"
@@ -764,12 +788,16 @@ async fn test_deposit_token_with_message(
         ));
     }
 
-    if voyager_ft_balance_before != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 1"));
+    if asset_forwarder_ft_balance_before != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 1"
+        ));
     }
 
-    if voyager_ft_balance_after.to_string() == amount.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != amount"));
+    if asset_forwarder_ft_balance_after.to_string() == amount.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_after != amount"
+        ));
     }
     if deposit_nonce != 1.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 1"));
@@ -784,10 +812,10 @@ async fn test_deposit_info_with_token(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id()]).await?;
+    register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
         &token,
@@ -797,8 +825,8 @@ async fn test_deposit_info_with_token(
     .await?;
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
-    let voyager_ft_balance_before: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_before: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
     let amount: u64 = 10_u64.pow(8);
     let deposit_id = U128(1);
@@ -807,7 +835,7 @@ async fn test_deposit_info_with_token(
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -820,10 +848,11 @@ async fn test_deposit_info_with_token(
     let user_ft_balance_after: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
 
-    let voyager_ft_balance_after: serde_json::Value =
-        get_ft_balance(worker, &token, voyager.id()).await?;
+    let asset_forwarder_ft_balance_after: serde_json::Value =
+        get_ft_balance(worker, &token, asset_forwarder.id()).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
     if user_ft_balance_before != initial_balance.clone().to_string() {
         return anyhow::Result::Err(anyhow::format_err!(
             "user_ft_balance_before != initial_balance"
@@ -835,12 +864,16 @@ async fn test_deposit_info_with_token(
         ));
     }
 
-    if voyager_ft_balance_before != 0.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_before != 1"));
+    if asset_forwarder_ft_balance_before != 0.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_before != 1"
+        ));
     }
 
-    if voyager_ft_balance_after.to_string() == amount.to_string() {
-        return anyhow::Result::Err(anyhow::format_err!("voyager_ft_balance_after != amount"));
+    if asset_forwarder_ft_balance_after.to_string() == amount.to_string() {
+        return anyhow::Result::Err(anyhow::format_err!(
+            "asset_forwarder_ft_balance_after != amount"
+        ));
     }
     if deposit_nonce != 1.to_string() {
         return anyhow::Result::Err(anyhow::format_err!("deposit_nonce != 1"));
@@ -853,9 +886,10 @@ async fn test_deposit_info_with_native_token(
     worker: &Worker<Sandbox>,
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
-    let voyager_near_balance_before: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_before: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_before: u128 = get_near_balance(&root_account).await?;
 
     let fee_amount: u128 = 10_u128.pow(24);
@@ -867,7 +901,7 @@ async fn test_deposit_info_with_native_token(
     );
 
     root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": fee_amount.to_string(),
@@ -879,14 +913,16 @@ async fn test_deposit_info_with_native_token(
         .await?
         .unwrap();
 
-    let voyager_near_balance_after: u128 = get_near_balance(voyager.as_account()).await?;
+    let asset_forwarder_near_balance_after: u128 =
+        get_near_balance(asset_forwarder.as_account()).await?;
     let account_near_balance_after: u128 = get_near_balance(&root_account).await?;
 
-    let deposit_nonce: serde_json::Value = get_voyager_nonce(worker, &voyager).await?;
+    let deposit_nonce: serde_json::Value =
+        get_asset_forwarder_nonce(worker, &asset_forwarder).await?;
 
-    if voyager_near_balance_after <= voyager_near_balance_before {
+    if asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before {
         return anyhow::Result::Err(anyhow::format_err!(
-            "voyager_near_balance_after <= voyager_near_balance_before"
+            "asset_forwarder_near_balance_after <= asset_forwarder_near_balance_before"
         ));
     }
 
@@ -936,27 +972,30 @@ async fn get_ft_balance(
     Ok(result)
 }
 
-async fn get_voyager_nonce(
+async fn get_asset_forwarder_nonce(
     worker: &Worker<Sandbox>,
-    voyager: &Contract,
+    asset_forwarder: &Contract,
 ) -> anyhow::Result<serde_json::Value> {
     let result: serde_json::Value = worker
-        .view(voyager.id(), "get_deposit_nonce")
+        .view(asset_forwarder.id(), "get_deposit_nonce")
         .await?
         .json()?;
 
     Ok(result)
 }
 
-async fn deploy_voyager(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
+async fn deploy_asset_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager_wasm: Vec<u8> = std::fs::read(TRUSTLESS_VOYAGER_WASM_FILEPATH)?;
+    let asset_forwarder_wasm: Vec<u8> = std::fs::read(ASSET_FORWARDER_WASM_FILEPATH)?;
 
-    let voyager_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = voyager_account.deploy(&voyager_wasm).await?.result;
+    let asset_forwarder_account: Account = worker.dev_create_account().await?;
+    let asset_forwarder: Contract = asset_forwarder_account
+        .deploy(&asset_forwarder_wasm)
+        .await?
+        .result;
 
-    let voyager_initialization = root_account
-        .call(voyager.id(), "new")
+    let asset_forwarder_initialization = root_account
+        .call(asset_forwarder.id(), "new")
         .args_json(json!({
                 "chain_id": CHAIN_ID,
                 "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
@@ -965,11 +1004,11 @@ async fn deploy_voyager(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
         .transact()
         .await?;
 
-    if voyager_initialization.is_failure() {
-        voyager_initialization.unwrap();
+    if asset_forwarder_initialization.is_failure() {
+        asset_forwarder_initialization.unwrap();
     }
 
-    Ok(voyager)
+    Ok(asset_forwarder)
 }
 
 async fn deploy_token(

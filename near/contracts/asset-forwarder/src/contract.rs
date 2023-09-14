@@ -14,7 +14,7 @@ use near_sdk::{
 
 #[near_bindgen]
 #[derive(BorshSerialize, BorshDeserialize, PanicOnDefault)]
-pub struct Voyager {
+pub struct AssetForwarder {
     // chain_id of this chain
     pub chain_id: String,
     // keccak256(bytes(router_middleware_address))
@@ -41,15 +41,15 @@ pub struct Voyager {
     pub relay_with_message_lock: bool,
     // forwarder + token => balance
     pub forwarder_balances: UnorderedMap<ForwarderBalances, U128>,
-    // withdraw_refund_lock
-    pub withdraw_refund_lock: bool,
+    // forwarder withdraw refund lock
+    pub forwarder_withdraw_refund_lock: bool,
 }
 
 #[near_bindgen]
-impl Voyager {
+impl AssetForwarder {
     #[init]
     pub fn new(chain_id: String, router_middleware_base: String, gateway: AccountId) -> Self {
-        let mut contract: Voyager = Self {
+        let mut contract: AssetForwarder = Self {
             chain_id,
             router_middleware_base: env::keccak256(router_middleware_base.as_bytes())
                 .try_into()
@@ -62,7 +62,7 @@ impl Voyager {
             deposit_lock: false,
             relay_lock: false,
             forwarder_balances: UnorderedMap::new(b'b'),
-            withdraw_refund_lock: false,
+            forwarder_withdraw_refund_lock: false,
             deposit_with_message_lock: false,
             deposit_info_lock: false,
             relay_with_message_lock: false,
