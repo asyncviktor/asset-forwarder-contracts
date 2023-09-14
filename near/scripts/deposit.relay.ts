@@ -58,23 +58,23 @@ export async function ifn() {
 
 
         switch (type) {
-            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1693261788125.powxconsensus.testnet" --token "token1693252012676.powxconsensus.testnet" --type "isend"
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend"
             case "isend":
                 await isend(account, contract, token);
                 break;
-            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1693261788125.powxconsensus.testnet" --token "token1693252012676.powxconsensus.testnet" --type "isend_with_message"
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_with_message"
             case "isend_with_message":
                 await isend_with_message(account, contract, token);
                 break;
-            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1693261788125.powxconsensus.testnet" --token "token1693252012676.powxconsensus.testnet" --type "isend_info_update"
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_info_update"
             case "isend_info_update":
                 await isend_info_update(account, contract, token);
                 break;
-            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1693261788125.powxconsensus.testnet" --token "token1693252012676.powxconsensus.testnet" --type "irelay"
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay"
             case "irelay":
                 await irelay(account, contract, token);
                 break;
-            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1693261788125.powxconsensus.testnet" --token "token1693252012676.powxconsensus.testnet" --interactor "interactor1693261945850.powxconsensus.testnet" --type "irelay_with_messsage"
+            //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay_with_messsage"
             case "irelay_with_messsage":
                 await irelay_with_message(account, contract, token, interactor);
                 break;

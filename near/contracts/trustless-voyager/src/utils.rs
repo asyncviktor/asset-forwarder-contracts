@@ -20,7 +20,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
                 ParamType::Bytes,          //depositor
-                ParamType::Bytes,          //router_address
             ]),
             ParamType::String,
         ],
@@ -89,13 +88,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
     }
     let depositor: Vec<u8> = depositor.unwrap();
 
-    let router_address: Option<Vec<u8>> = data[5].clone().into_bytes();
-    if router_address.is_none() {
-        let format_str: String = format!("i_relay: could not decode router_address in relay data");
-        env::panic_str(&format_str);
-    }
-    let router_address: Vec<u8> = router_address.unwrap();
-
     let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
     let relay_data: RelayData = RelayData {
         amount,
@@ -104,7 +96,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
         dest_token,
         recipient,
         depositor,
-        router_address,
     };
 
     return (relay_data, forwarder_router_address);
@@ -123,7 +114,6 @@ pub(crate) fn decode_irelay_with_message(
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
                 ParamType::Bytes,          //depositor
-                ParamType::Bytes,          //router_address
                 ParamType::Bytes,          //message
             ]),
             ParamType::String,
@@ -192,21 +182,12 @@ pub(crate) fn decode_irelay_with_message(
         env::panic_str(&format_str);
     }
     let depositor: Vec<u8> = depositor.unwrap();
-
-    let router_address: Option<Vec<u8>> = data[5].clone().into_bytes();
-    if router_address.is_none() {
-        let format_str: String = format!("i_relay: could not decode router_address in relay data");
-        env::panic_str(&format_str);
-    }
-    let router_address: Vec<u8> = router_address.unwrap();
-
-    let message: Option<Vec<u8>> = data[6].clone().into_bytes();
+    let message: Option<Vec<u8>> = data[5].clone().into_bytes();
     if message.is_none() {
         let format_str: String = format!("i_relay: could not decode message in relay data");
         env::panic_str(&format_str);
     }
     let message: Vec<u8> = message.unwrap();
-
     let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
     let relay_data: RelayDataMessage = RelayDataMessage {
         amount,
@@ -215,7 +196,6 @@ pub(crate) fn decode_irelay_with_message(
         dest_token,
         recipient,
         depositor,
-        router_address,
         message,
     };
 
@@ -382,7 +362,8 @@ pub(crate) fn decode_refund_forwarder(payload: &Vec<u8>) -> (AccountId, Vec<Acco
     );
 
     if decoded_data.is_err() {
-        env::panic_str(&"withdraw_refund: could not decode the payload");
+        let format_str: String = format!("deposit: could not decode payload into recipient,tokens and amounts. Error in decoding: {:?}", decoded_data.unwrap_err());
+        env::panic_str(&format_str);
     }
     let decoded = decoded_data.unwrap();
 
@@ -392,7 +373,6 @@ pub(crate) fn decode_refund_forwarder(payload: &Vec<u8>) -> (AccountId, Vec<Acco
             .into_bytes()
             .expect("refund_forwarder: could not decode recipient address into bytes"),
     );
-
     let tokens_array_token: Vec<Token> = decoded[1]
         .clone()
         .into_array()

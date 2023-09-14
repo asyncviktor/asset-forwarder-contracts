@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity ^0.8.19;
 
 // import "openzeppelin-contracts/contracts/utils/math/SafeMath.sol";
 import "openzeppelin-contracts/contracts/security/Pausable.sol";
@@ -7,23 +7,12 @@ import "openzeppelin-contracts/contracts/access/AccessControl.sol";
 import "openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol";
 // import "openzeppelin-contracts/contracts/utils/math/SignedMath.sol";
 import "./ReentrancyGuard.sol";
-import "./interfaces/IVoyager.sol";
+import "./interfaces/IAssetForwarder.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
+import "./interfaces/IMessageHandler.sol";
 
-/// @title Handles ERC20 deposits and deposit executions.
-/// @author Router Protocol.
-/// @notice This contract is intended to be used with the Bridge contract.
-interface VoyagerMessageHandler {
-    function handleVoyagerMessage(
-        address tokenSent,
-        uint256 amount,
-        address relayer,
-        bytes memory message
-    ) external;
-}
-
-contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
+contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwarder {
     using SafeERC20 for IERC20;
 
     string public chainId;
@@ -40,7 +29,6 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
-    bytes4 public constant HANDLE_VOYAGER_MESSAGE_SELECTOR = 0xccdde8d0;
     mapping(bytes32 => bool) public executeRecord;
     uint256 public MIN_GAS_THRESHHOLD;
     error MessageAlreadyExecuted();
@@ -360,7 +348,7 @@ contract Voyager is AccessControl, ReentrancyGuard, Pausable, IVoyager {
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
             (execFlag, execData) = relayData.recipient.call(
                 abi.encodeWithSelector(
-                    HANDLE_VOYAGER_MESSAGE_SELECTOR,
+                    IMessageHandler.handleMessage.selector,
                     relayData.destToken,
                     relayData.amount,
                     relayData.message

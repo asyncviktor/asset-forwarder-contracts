@@ -648,6 +648,11 @@ impl Voyager {
 
         let native_token: AccountId = AccountId::from_str("native").unwrap();
         let (recipient, tokens_array, amounts_array) = decode_refund_forwarder(&packet);
+        require!(
+            tokens_array.len() == amounts_array.len(),
+            "i_receive: array length mismatch"
+        );
+
         for i in 0..amounts_array.len() {
             Self::add_forwarder_balance(
                 self,
@@ -746,13 +751,13 @@ impl Voyager {
         promise
             .then(
                 Self::ext(env::current_account_id())
-                    .withdraw_callback(recipient, token_and_amounts),
+                    .i_receive_callback(recipient, token_and_amounts),
             )
             .into()
     }
 
     #[private]
-    pub fn withdraw_callback(
+    pub fn i_receive_callback(
         &mut self,
         forwarder: AccountId,
         token_and_amounts: Vec<(AccountId, U128)>,
@@ -799,7 +804,67 @@ impl Voyager {
                 }
             }
         }
-        Self::set_withdraw_refund_lock(self);
+    }
+
+    #[payable]
+    pub fn forwarder_withdraw_refund(&mut self) -> Promise {
+        self.when_not_paused();
+
+        require!(
+            !self.forwarder_withdraw_refund_lock,
+            "forwarder_withdraw_refund: function locked, pls don't try to reenter"
+        );
+
+        Self::set_forwarder_withdraw_refund_lock(self);
+
+        let native_token: AccountId = AccountId::from_str("native").unwrap();
+        let recipient: AccountId = env::predecessor_account_id();
+
+        let token_and_amounts: Vec<(AccountId, U128)> =
+            self.get_all_forwarder_balance(recipient.clone());
+
+        if token_and_amounts.len() == 0 {
+            Self::set_forwarder_withdraw_refund_lock(self);
+            env::panic_str("forwarder_withdraw_refund: no balances left to withdraw");
+        }
+
+        Self::reset_all_forwarder_balance(self, recipient.clone());
+
+        let mut promise: Promise;
+        if token_and_amounts[0].0 != native_token {
+            promise = token::ext(token_and_amounts[0].0.clone())
+                .with_attached_deposit(1)
+                .with_static_gas(Gas(10 * TGAS))
+                .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
+        } else {
+            promise = Promise::new(recipient.clone())
+                .transfer(u128::from(token_and_amounts[0].1.clone()));
+        }
+
+        for i in 1..token_and_amounts.len() {
+            if token_and_amounts[i].0 != native_token {
+                promise = promise.and(
+                    token::ext(token_and_amounts[i].0.clone())
+                        .with_attached_deposit(1)
+                        .with_static_gas(Gas(10 * TGAS))
+                        .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
+                )
+            } else {
+                promise = promise.and(
+                    Promise::new(recipient.clone())
+                        .transfer(u128::from(token_and_amounts[i].1.clone())),
+                )
+            }
+        }
+
+        Self::set_forwarder_withdraw_refund_lock(self);
+
+        promise
+            .then(
+                Self::ext(env::current_account_id())
+                    .i_receive_callback(recipient, token_and_amounts),
+            )
+            .into()
     }
 
     // TODO: do we need this? We should not have it like this as this will

@@ -1,6 +1,6 @@
-# Trustless Voyager
+# Asset Forwarder
 
-Trustless Voyager is a Solidity smart contract that enables trustless cross-chain token transfers. Users can deposit ERC20 tokens on the source chain, which are then forwarded to the destination chain by voyager-forwarder.
+Asset Forwarder is a Solidity smart contract that enables trustless cross-chain token transfers. Users can deposit ERC20 tokens on the source chain, which are then forwarded to the destination chain by the forwarder.
 
 # Installation and Setup
 
@@ -37,7 +37,7 @@ forge test
 
 forge create --rpc-url <your_rpc_url> 
     --constructor-args "_wrappedNativeTokenAddress" "_gatewayContract" "_routerMiddlewareBase" "_chainId" \\
-    --private-key <your_private_key> src/Voyager.sol:Voyager \\
+    --private-key <your_private_key> src/AssetForwarder.sol:AssetForwarder \\
     --etherscan-api-key <your_etherscan_api_key> \\
     --verify
 
@@ -62,7 +62,7 @@ sh scripts/createBinding.sh
 * ```RESOURCE_SETTER```: Addresses with this role can update certain contract parameters, such as gatewayContract and routerMiddlewareBase.
 * ```PAUSER```: Addresses with this role can pause and unpause the contract.
 
-### Voyager Entry Points
+### Asset Forwarder Entry Points
 
 **```iSend```**  : Initiates token deposits on the source chain, forwarder will take care afterwards
 

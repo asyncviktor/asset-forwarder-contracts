@@ -6,6 +6,22 @@ import assert from 'assert';
 
 
 export async function isend(account: nearAPI.Account, contract: string, token: string) {
+    //gateway-1687862701420.routerprotocol.testnet ->  gateway-1692892905501.router_protocol.testnet 
+    //@ts-ignore
+
+    // return;
+    //@ts-ignore
+    // await pp.set_gateway({
+    //     gateway: "gateway-1692892905501.router_protocol.testnet"
+    // });
+
+
+    // //@ts-ignore
+    // await pp.set_dapp_metadata({
+    //     fee_payer_address: "router1lfaus4ln0dr6qaahdych5rextthm02hw44a3nm"
+    // });
+
+    // return;
 
 
     let amount = 1000000000;
@@ -184,7 +200,7 @@ export async function isend_with_message(account: nearAPI.Account, contract: str
         "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
         token, //token
         dest_amount,
-        "0x" //meassge
+        "0x3433313133000000000000000000000000000000000000000000000000000000" //meassge
     ])
 
     //@ts-ignore

@@ -88,7 +88,7 @@ pub async fn main() -> anyhow::Result<()> {
     }
 
     num_tests += 1;
-    let t11 = test_withdraw_refund(&worker).await;
+    let t11 = test_forwarder_withdraw_refund(&worker).await;
     match t11 {
         Err(e) => {
             let name: String = String::from("test_withdraw_refund");
@@ -131,25 +131,20 @@ async fn cannot_i_receive_only_gateway(
     let root_account: Account = worker.root_account().unwrap();
     let another_account: Account = worker.dev_create_account().await?;
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
-
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
     let recipient_token: Token = Token::Bytes(recipient);
-
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
         token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
     }
     let token_addrs_token: Token = Token::Array(token_addrs_token_vec);
-
     let mut amount_token_vec: Vec<Token> = vec![];
     for i in 0..amounts.len() {
         amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
-
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let res = another_account
@@ -166,7 +161,6 @@ async fn cannot_i_receive_only_gateway(
     }
 
     println!("      Passed ✅ cannot_i_receive_only_gateway");
-
     Ok(())
 }
 
@@ -181,9 +175,7 @@ async fn cannot_i_receive_when_paused(
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
     let recipient_token: Token = Token::Bytes(recipient);
-
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
         token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
@@ -226,9 +218,7 @@ async fn cannot_i_receive_invalid_request_sender(
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128, 1000_u128];
-
     let recipient_token: Token = Token::Bytes(recipient);
-
     let mut token_addrs_token_vec: Vec<Token> = vec![];
     for i in 0..token_addrs.len() {
         token_addrs_token_vec.push(Token::String(token_addrs[i].clone()));
@@ -568,7 +558,6 @@ async fn cannot_refund_forwarder_if_no_balance_to_withdraw(
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-
     let recipient_token: Token = Token::Bytes(recipient);
 
     let token_addrs_token_vec: Vec<Token> = vec![];
@@ -703,7 +692,9 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     Ok(())
 }
 
-async fn test_withdraw_refund(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
+async fn test_forwarder_withdraw_refund(
+    worker: &Worker<Sandbox>,
+) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
 
@@ -847,7 +838,7 @@ async fn test_withdraw_refund(worker: &Worker<Sandbox>) -> anyhow::Result<(), an
         ));
     }
 
-    println!("      Passed ✅ test_withdraw_refund");
+    println!("     Passed ✅ test_forwarder_withdraw_refund");
 
     Ok(())
 }
@@ -872,8 +863,7 @@ async fn cannot_withdraw_refund_if_no_balances_left(
         ));
     }
 
-    println!("      Passed ✅ cannot_withdraw_refund_if_no_balances_left");
-
+    println!("      Passed ✅ cannot_forwarder_withdraw_refund_if_no_balances_left");
     Ok(())
 }
 
