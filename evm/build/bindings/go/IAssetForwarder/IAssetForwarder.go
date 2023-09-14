@@ -1,7 +1,7 @@
 // Code generated - DO NOT EDIT.
 // This file is a generated binding and any manual changes will be lost.
 
-package IVoyager
+package IAssetForwarder
 
 import (
 	"errors"
@@ -29,113 +29,113 @@ var (
 	_ = abi.ConvertType
 )
 
-// IVoyagerMetaData contains all meta data concerning the IVoyager contract.
-var IVoyagerMetaData = &bind.MetaData{
+// IAssetForwarderMetaData contains all meta data concerning the IAssetForwarder contract.
+var IAssetForwarderMetaData = &bind.MetaData{
 	ABI: "[{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"feeAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"eventNonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bool\",\"name\":\"initiatewithdrawal\",\"type\":\"bool\"}],\"name\":\"DepositInfoUpdate\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"FundsDeposited\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"destAmount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"FundsDepositedWithMessage\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"}],\"name\":\"FundsPaid\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"messageHash\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"forwarder\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"nonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"string\",\"name\":\"forwarderRouterAddress\",\"type\":\"string\"},{\"indexed\":false,\"internalType\":\"bool\",\"name\":\"execFlag\",\"type\":\"bool\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"execData\",\"type\":\"bytes\"}],\"name\":\"FundsPaidWithMessage\",\"type\":\"event\"},{\"anonymous\":false,\"inputs\":[{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"partnerId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"bytes32\",\"name\":\"destChainIdBytes\",\"type\":\"bytes32\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"depositId\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"uint256\",\"name\":\"usdcNonce\",\"type\":\"uint256\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"srcToken\",\"type\":\"address\"},{\"indexed\":false,\"internalType\":\"bytes\",\"name\":\"recipient\",\"type\":\"bytes\"},{\"indexed\":false,\"internalType\":\"address\",\"name\":\"depositor\",\"type\":\"address\"}],\"name\":\"USDCDeposited\",\"type\":\"event\"}]",
 }
 
-// IVoyagerABI is the input ABI used to generate the binding from.
-// Deprecated: Use IVoyagerMetaData.ABI instead.
-var IVoyagerABI = IVoyagerMetaData.ABI
+// IAssetForwarderABI is the input ABI used to generate the binding from.
+// Deprecated: Use IAssetForwarderMetaData.ABI instead.
+var IAssetForwarderABI = IAssetForwarderMetaData.ABI
 
-// IVoyager is an auto generated Go binding around an Ethereum contract.
-type IVoyager struct {
-	IVoyagerCaller     // Read-only binding to the contract
-	IVoyagerTransactor // Write-only binding to the contract
-	IVoyagerFilterer   // Log filterer for contract events
+// IAssetForwarder is an auto generated Go binding around an Ethereum contract.
+type IAssetForwarder struct {
+	IAssetForwarderCaller     // Read-only binding to the contract
+	IAssetForwarderTransactor // Write-only binding to the contract
+	IAssetForwarderFilterer   // Log filterer for contract events
 }
 
-// IVoyagerCaller is an auto generated read-only Go binding around an Ethereum contract.
-type IVoyagerCaller struct {
+// IAssetForwarderCaller is an auto generated read-only Go binding around an Ethereum contract.
+type IAssetForwarderCaller struct {
 	contract *bind.BoundContract // Generic contract wrapper for the low level calls
 }
 
-// IVoyagerTransactor is an auto generated write-only Go binding around an Ethereum contract.
-type IVoyagerTransactor struct {
+// IAssetForwarderTransactor is an auto generated write-only Go binding around an Ethereum contract.
+type IAssetForwarderTransactor struct {
 	contract *bind.BoundContract // Generic contract wrapper for the low level calls
 }
 
-// IVoyagerFilterer is an auto generated log filtering Go binding around an Ethereum contract events.
-type IVoyagerFilterer struct {
+// IAssetForwarderFilterer is an auto generated log filtering Go binding around an Ethereum contract events.
+type IAssetForwarderFilterer struct {
 	contract *bind.BoundContract // Generic contract wrapper for the low level calls
 }
 
-// IVoyagerSession is an auto generated Go binding around an Ethereum contract,
+// IAssetForwarderSession is an auto generated Go binding around an Ethereum contract,
 // with pre-set call and transact options.
-type IVoyagerSession struct {
-	Contract     *IVoyager         // Generic contract binding to set the session for
+type IAssetForwarderSession struct {
+	Contract     *IAssetForwarder  // Generic contract binding to set the session for
 	CallOpts     bind.CallOpts     // Call options to use throughout this session
 	TransactOpts bind.TransactOpts // Transaction auth options to use throughout this session
 }
 
-// IVoyagerCallerSession is an auto generated read-only Go binding around an Ethereum contract,
+// IAssetForwarderCallerSession is an auto generated read-only Go binding around an Ethereum contract,
 // with pre-set call options.
-type IVoyagerCallerSession struct {
-	Contract *IVoyagerCaller // Generic contract caller binding to set the session for
-	CallOpts bind.CallOpts   // Call options to use throughout this session
+type IAssetForwarderCallerSession struct {
+	Contract *IAssetForwarderCaller // Generic contract caller binding to set the session for
+	CallOpts bind.CallOpts          // Call options to use throughout this session
 }
 
-// IVoyagerTransactorSession is an auto generated write-only Go binding around an Ethereum contract,
+// IAssetForwarderTransactorSession is an auto generated write-only Go binding around an Ethereum contract,
 // with pre-set transact options.
-type IVoyagerTransactorSession struct {
-	Contract     *IVoyagerTransactor // Generic contract transactor binding to set the session for
-	TransactOpts bind.TransactOpts   // Transaction auth options to use throughout this session
+type IAssetForwarderTransactorSession struct {
+	Contract     *IAssetForwarderTransactor // Generic contract transactor binding to set the session for
+	TransactOpts bind.TransactOpts          // Transaction auth options to use throughout this session
 }
 
-// IVoyagerRaw is an auto generated low-level Go binding around an Ethereum contract.
-type IVoyagerRaw struct {
-	Contract *IVoyager // Generic contract binding to access the raw methods on
+// IAssetForwarderRaw is an auto generated low-level Go binding around an Ethereum contract.
+type IAssetForwarderRaw struct {
+	Contract *IAssetForwarder // Generic contract binding to access the raw methods on
 }
 
-// IVoyagerCallerRaw is an auto generated low-level read-only Go binding around an Ethereum contract.
-type IVoyagerCallerRaw struct {
-	Contract *IVoyagerCaller // Generic read-only contract binding to access the raw methods on
+// IAssetForwarderCallerRaw is an auto generated low-level read-only Go binding around an Ethereum contract.
+type IAssetForwarderCallerRaw struct {
+	Contract *IAssetForwarderCaller // Generic read-only contract binding to access the raw methods on
 }
 
-// IVoyagerTransactorRaw is an auto generated low-level write-only Go binding around an Ethereum contract.
-type IVoyagerTransactorRaw struct {
-	Contract *IVoyagerTransactor // Generic write-only contract binding to access the raw methods on
+// IAssetForwarderTransactorRaw is an auto generated low-level write-only Go binding around an Ethereum contract.
+type IAssetForwarderTransactorRaw struct {
+	Contract *IAssetForwarderTransactor // Generic write-only contract binding to access the raw methods on
 }
 
-// NewIVoyager creates a new instance of IVoyager, bound to a specific deployed contract.
-func NewIVoyager(address common.Address, backend bind.ContractBackend) (*IVoyager, error) {
-	contract, err := bindIVoyager(address, backend, backend, backend)
+// NewIAssetForwarder creates a new instance of IAssetForwarder, bound to a specific deployed contract.
+func NewIAssetForwarder(address common.Address, backend bind.ContractBackend) (*IAssetForwarder, error) {
+	contract, err := bindIAssetForwarder(address, backend, backend, backend)
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyager{IVoyagerCaller: IVoyagerCaller{contract: contract}, IVoyagerTransactor: IVoyagerTransactor{contract: contract}, IVoyagerFilterer: IVoyagerFilterer{contract: contract}}, nil
+	return &IAssetForwarder{IAssetForwarderCaller: IAssetForwarderCaller{contract: contract}, IAssetForwarderTransactor: IAssetForwarderTransactor{contract: contract}, IAssetForwarderFilterer: IAssetForwarderFilterer{contract: contract}}, nil
 }
 
-// NewIVoyagerCaller creates a new read-only instance of IVoyager, bound to a specific deployed contract.
-func NewIVoyagerCaller(address common.Address, caller bind.ContractCaller) (*IVoyagerCaller, error) {
-	contract, err := bindIVoyager(address, caller, nil, nil)
+// NewIAssetForwarderCaller creates a new read-only instance of IAssetForwarder, bound to a specific deployed contract.
+func NewIAssetForwarderCaller(address common.Address, caller bind.ContractCaller) (*IAssetForwarderCaller, error) {
+	contract, err := bindIAssetForwarder(address, caller, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerCaller{contract: contract}, nil
+	return &IAssetForwarderCaller{contract: contract}, nil
 }
 
-// NewIVoyagerTransactor creates a new write-only instance of IVoyager, bound to a specific deployed contract.
-func NewIVoyagerTransactor(address common.Address, transactor bind.ContractTransactor) (*IVoyagerTransactor, error) {
-	contract, err := bindIVoyager(address, nil, transactor, nil)
+// NewIAssetForwarderTransactor creates a new write-only instance of IAssetForwarder, bound to a specific deployed contract.
+func NewIAssetForwarderTransactor(address common.Address, transactor bind.ContractTransactor) (*IAssetForwarderTransactor, error) {
+	contract, err := bindIAssetForwarder(address, nil, transactor, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerTransactor{contract: contract}, nil
+	return &IAssetForwarderTransactor{contract: contract}, nil
 }
 
-// NewIVoyagerFilterer creates a new log filterer instance of IVoyager, bound to a specific deployed contract.
-func NewIVoyagerFilterer(address common.Address, filterer bind.ContractFilterer) (*IVoyagerFilterer, error) {
-	contract, err := bindIVoyager(address, nil, nil, filterer)
+// NewIAssetForwarderFilterer creates a new log filterer instance of IAssetForwarder, bound to a specific deployed contract.
+func NewIAssetForwarderFilterer(address common.Address, filterer bind.ContractFilterer) (*IAssetForwarderFilterer, error) {
+	contract, err := bindIAssetForwarder(address, nil, nil, filterer)
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFilterer{contract: contract}, nil
+	return &IAssetForwarderFilterer{contract: contract}, nil
 }
 
-// bindIVoyager binds a generic wrapper to an already deployed contract.
-func bindIVoyager(address common.Address, caller bind.ContractCaller, transactor bind.ContractTransactor, filterer bind.ContractFilterer) (*bind.BoundContract, error) {
-	parsed, err := IVoyagerMetaData.GetAbi()
+// bindIAssetForwarder binds a generic wrapper to an already deployed contract.
+func bindIAssetForwarder(address common.Address, caller bind.ContractCaller, transactor bind.ContractTransactor, filterer bind.ContractFilterer) (*bind.BoundContract, error) {
+	parsed, err := IAssetForwarderMetaData.GetAbi()
 	if err != nil {
 		return nil, err
 	}
@@ -146,43 +146,43 @@ func bindIVoyager(address common.Address, caller bind.ContractCaller, transactor
 // sets the output to result. The result type might be a single field for simple
 // returns, a slice of interfaces for anonymous returns and a struct for named
 // returns.
-func (_IVoyager *IVoyagerRaw) Call(opts *bind.CallOpts, result *[]interface{}, method string, params ...interface{}) error {
-	return _IVoyager.Contract.IVoyagerCaller.contract.Call(opts, result, method, params...)
+func (_IAssetForwarder *IAssetForwarderRaw) Call(opts *bind.CallOpts, result *[]interface{}, method string, params ...interface{}) error {
+	return _IAssetForwarder.Contract.IAssetForwarderCaller.contract.Call(opts, result, method, params...)
 }
 
 // Transfer initiates a plain transaction to move funds to the contract, calling
 // its default method if one is available.
-func (_IVoyager *IVoyagerRaw) Transfer(opts *bind.TransactOpts) (*types.Transaction, error) {
-	return _IVoyager.Contract.IVoyagerTransactor.contract.Transfer(opts)
+func (_IAssetForwarder *IAssetForwarderRaw) Transfer(opts *bind.TransactOpts) (*types.Transaction, error) {
+	return _IAssetForwarder.Contract.IAssetForwarderTransactor.contract.Transfer(opts)
 }
 
 // Transact invokes the (paid) contract method with params as input values.
-func (_IVoyager *IVoyagerRaw) Transact(opts *bind.TransactOpts, method string, params ...interface{}) (*types.Transaction, error) {
-	return _IVoyager.Contract.IVoyagerTransactor.contract.Transact(opts, method, params...)
+func (_IAssetForwarder *IAssetForwarderRaw) Transact(opts *bind.TransactOpts, method string, params ...interface{}) (*types.Transaction, error) {
+	return _IAssetForwarder.Contract.IAssetForwarderTransactor.contract.Transact(opts, method, params...)
 }
 
 // Call invokes the (constant) contract method with params as input values and
 // sets the output to result. The result type might be a single field for simple
 // returns, a slice of interfaces for anonymous returns and a struct for named
 // returns.
-func (_IVoyager *IVoyagerCallerRaw) Call(opts *bind.CallOpts, result *[]interface{}, method string, params ...interface{}) error {
-	return _IVoyager.Contract.contract.Call(opts, result, method, params...)
+func (_IAssetForwarder *IAssetForwarderCallerRaw) Call(opts *bind.CallOpts, result *[]interface{}, method string, params ...interface{}) error {
+	return _IAssetForwarder.Contract.contract.Call(opts, result, method, params...)
 }
 
 // Transfer initiates a plain transaction to move funds to the contract, calling
 // its default method if one is available.
-func (_IVoyager *IVoyagerTransactorRaw) Transfer(opts *bind.TransactOpts) (*types.Transaction, error) {
-	return _IVoyager.Contract.contract.Transfer(opts)
+func (_IAssetForwarder *IAssetForwarderTransactorRaw) Transfer(opts *bind.TransactOpts) (*types.Transaction, error) {
+	return _IAssetForwarder.Contract.contract.Transfer(opts)
 }
 
 // Transact invokes the (paid) contract method with params as input values.
-func (_IVoyager *IVoyagerTransactorRaw) Transact(opts *bind.TransactOpts, method string, params ...interface{}) (*types.Transaction, error) {
-	return _IVoyager.Contract.contract.Transact(opts, method, params...)
+func (_IAssetForwarder *IAssetForwarderTransactorRaw) Transact(opts *bind.TransactOpts, method string, params ...interface{}) (*types.Transaction, error) {
+	return _IAssetForwarder.Contract.contract.Transact(opts, method, params...)
 }
 
-// IVoyagerDepositInfoUpdateIterator is returned from FilterDepositInfoUpdate and is used to iterate over the raw logs and unpacked data for DepositInfoUpdate events raised by the IVoyager contract.
-type IVoyagerDepositInfoUpdateIterator struct {
-	Event *IVoyagerDepositInfoUpdate // Event containing the contract specifics and raw log
+// IAssetForwarderDepositInfoUpdateIterator is returned from FilterDepositInfoUpdate and is used to iterate over the raw logs and unpacked data for DepositInfoUpdate events raised by the IAssetForwarder contract.
+type IAssetForwarderDepositInfoUpdateIterator struct {
+	Event *IAssetForwarderDepositInfoUpdate // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -196,7 +196,7 @@ type IVoyagerDepositInfoUpdateIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerDepositInfoUpdateIterator) Next() bool {
+func (it *IAssetForwarderDepositInfoUpdateIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -205,7 +205,7 @@ func (it *IVoyagerDepositInfoUpdateIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerDepositInfoUpdate)
+			it.Event = new(IAssetForwarderDepositInfoUpdate)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -220,7 +220,7 @@ func (it *IVoyagerDepositInfoUpdateIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerDepositInfoUpdate)
+		it.Event = new(IAssetForwarderDepositInfoUpdate)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -236,19 +236,19 @@ func (it *IVoyagerDepositInfoUpdateIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerDepositInfoUpdateIterator) Error() error {
+func (it *IAssetForwarderDepositInfoUpdateIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerDepositInfoUpdateIterator) Close() error {
+func (it *IAssetForwarderDepositInfoUpdateIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerDepositInfoUpdate represents a DepositInfoUpdate event raised by the IVoyager contract.
-type IVoyagerDepositInfoUpdate struct {
+// IAssetForwarderDepositInfoUpdate represents a DepositInfoUpdate event raised by the IAssetForwarder contract.
+type IAssetForwarderDepositInfoUpdate struct {
 	SrcToken           common.Address
 	FeeAmount          *big.Int
 	DepositId          *big.Int
@@ -260,21 +260,21 @@ type IVoyagerDepositInfoUpdate struct {
 // FilterDepositInfoUpdate is a free log retrieval operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
-func (_IVoyager *IVoyagerFilterer) FilterDepositInfoUpdate(opts *bind.FilterOpts) (*IVoyagerDepositInfoUpdateIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterDepositInfoUpdate(opts *bind.FilterOpts) (*IAssetForwarderDepositInfoUpdateIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "DepositInfoUpdate")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "DepositInfoUpdate")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerDepositInfoUpdateIterator{contract: _IVoyager.contract, event: "DepositInfoUpdate", logs: logs, sub: sub}, nil
+	return &IAssetForwarderDepositInfoUpdateIterator{contract: _IAssetForwarder.contract, event: "DepositInfoUpdate", logs: logs, sub: sub}, nil
 }
 
 // WatchDepositInfoUpdate is a free log subscription operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
-func (_IVoyager *IVoyagerFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, sink chan<- *IVoyagerDepositInfoUpdate) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, sink chan<- *IAssetForwarderDepositInfoUpdate) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "DepositInfoUpdate")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "DepositInfoUpdate")
 	if err != nil {
 		return nil, err
 	}
@@ -284,8 +284,8 @@ func (_IVoyager *IVoyagerFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, 
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerDepositInfoUpdate)
-				if err := _IVoyager.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
+				event := new(IAssetForwarderDepositInfoUpdate)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -309,18 +309,18 @@ func (_IVoyager *IVoyagerFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, 
 // ParseDepositInfoUpdate is a log parse operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
-func (_IVoyager *IVoyagerFilterer) ParseDepositInfoUpdate(log types.Log) (*IVoyagerDepositInfoUpdate, error) {
-	event := new(IVoyagerDepositInfoUpdate)
-	if err := _IVoyager.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseDepositInfoUpdate(log types.Log) (*IAssetForwarderDepositInfoUpdate, error) {
+	event := new(IAssetForwarderDepositInfoUpdate)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "DepositInfoUpdate", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
 	return event, nil
 }
 
-// IVoyagerFundsDepositedIterator is returned from FilterFundsDeposited and is used to iterate over the raw logs and unpacked data for FundsDeposited events raised by the IVoyager contract.
-type IVoyagerFundsDepositedIterator struct {
-	Event *IVoyagerFundsDeposited // Event containing the contract specifics and raw log
+// IAssetForwarderFundsDepositedIterator is returned from FilterFundsDeposited and is used to iterate over the raw logs and unpacked data for FundsDeposited events raised by the IAssetForwarder contract.
+type IAssetForwarderFundsDepositedIterator struct {
+	Event *IAssetForwarderFundsDeposited // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -334,7 +334,7 @@ type IVoyagerFundsDepositedIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFundsDepositedIterator) Next() bool {
+func (it *IAssetForwarderFundsDepositedIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -343,7 +343,7 @@ func (it *IVoyagerFundsDepositedIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerFundsDeposited)
+			it.Event = new(IAssetForwarderFundsDeposited)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -358,7 +358,7 @@ func (it *IVoyagerFundsDepositedIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerFundsDeposited)
+		it.Event = new(IAssetForwarderFundsDeposited)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -374,19 +374,19 @@ func (it *IVoyagerFundsDepositedIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFundsDepositedIterator) Error() error {
+func (it *IAssetForwarderFundsDepositedIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerFundsDepositedIterator) Close() error {
+func (it *IAssetForwarderFundsDepositedIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerFundsDeposited represents a FundsDeposited event raised by the IVoyager contract.
-type IVoyagerFundsDeposited struct {
+// IAssetForwarderFundsDeposited represents a FundsDeposited event raised by the IAssetForwarder contract.
+type IAssetForwarderFundsDeposited struct {
 	PartnerId        *big.Int
 	Amount           *big.Int
 	DestChainIdBytes [32]byte
@@ -401,21 +401,21 @@ type IVoyagerFundsDeposited struct {
 // FilterFundsDeposited is a free log retrieval operation binding the contract event 0x3aad1fea973b39d0346df8c12f61536edbef0f7ba1b45af9c3cafe474d524f96.
 //
 // Solidity: event FundsDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) FilterFundsDeposited(opts *bind.FilterOpts) (*IVoyagerFundsDepositedIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterFundsDeposited(opts *bind.FilterOpts) (*IAssetForwarderFundsDepositedIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsDeposited")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "FundsDeposited")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFundsDepositedIterator{contract: _IVoyager.contract, event: "FundsDeposited", logs: logs, sub: sub}, nil
+	return &IAssetForwarderFundsDepositedIterator{contract: _IAssetForwarder.contract, event: "FundsDeposited", logs: logs, sub: sub}, nil
 }
 
 // WatchFundsDeposited is a free log subscription operation binding the contract event 0x3aad1fea973b39d0346df8c12f61536edbef0f7ba1b45af9c3cafe474d524f96.
 //
 // Solidity: event FundsDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) WatchFundsDeposited(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsDeposited) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchFundsDeposited(opts *bind.WatchOpts, sink chan<- *IAssetForwarderFundsDeposited) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsDeposited")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "FundsDeposited")
 	if err != nil {
 		return nil, err
 	}
@@ -425,8 +425,8 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsDeposited(opts *bind.WatchOpts, sin
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFundsDeposited)
-				if err := _IVoyager.contract.UnpackLog(event, "FundsDeposited", log); err != nil {
+				event := new(IAssetForwarderFundsDeposited)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "FundsDeposited", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -450,18 +450,18 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsDeposited(opts *bind.WatchOpts, sin
 // ParseFundsDeposited is a log parse operation binding the contract event 0x3aad1fea973b39d0346df8c12f61536edbef0f7ba1b45af9c3cafe474d524f96.
 //
 // Solidity: event FundsDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) ParseFundsDeposited(log types.Log) (*IVoyagerFundsDeposited, error) {
-	event := new(IVoyagerFundsDeposited)
-	if err := _IVoyager.contract.UnpackLog(event, "FundsDeposited", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseFundsDeposited(log types.Log) (*IAssetForwarderFundsDeposited, error) {
+	event := new(IAssetForwarderFundsDeposited)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "FundsDeposited", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
 	return event, nil
 }
 
-// IVoyagerFundsDepositedWithMessageIterator is returned from FilterFundsDepositedWithMessage and is used to iterate over the raw logs and unpacked data for FundsDepositedWithMessage events raised by the IVoyager contract.
-type IVoyagerFundsDepositedWithMessageIterator struct {
-	Event *IVoyagerFundsDepositedWithMessage // Event containing the contract specifics and raw log
+// IAssetForwarderFundsDepositedWithMessageIterator is returned from FilterFundsDepositedWithMessage and is used to iterate over the raw logs and unpacked data for FundsDepositedWithMessage events raised by the IAssetForwarder contract.
+type IAssetForwarderFundsDepositedWithMessageIterator struct {
+	Event *IAssetForwarderFundsDepositedWithMessage // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -475,7 +475,7 @@ type IVoyagerFundsDepositedWithMessageIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFundsDepositedWithMessageIterator) Next() bool {
+func (it *IAssetForwarderFundsDepositedWithMessageIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -484,7 +484,7 @@ func (it *IVoyagerFundsDepositedWithMessageIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerFundsDepositedWithMessage)
+			it.Event = new(IAssetForwarderFundsDepositedWithMessage)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -499,7 +499,7 @@ func (it *IVoyagerFundsDepositedWithMessageIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerFundsDepositedWithMessage)
+		it.Event = new(IAssetForwarderFundsDepositedWithMessage)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -515,19 +515,19 @@ func (it *IVoyagerFundsDepositedWithMessageIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFundsDepositedWithMessageIterator) Error() error {
+func (it *IAssetForwarderFundsDepositedWithMessageIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerFundsDepositedWithMessageIterator) Close() error {
+func (it *IAssetForwarderFundsDepositedWithMessageIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerFundsDepositedWithMessage represents a FundsDepositedWithMessage event raised by the IVoyager contract.
-type IVoyagerFundsDepositedWithMessage struct {
+// IAssetForwarderFundsDepositedWithMessage represents a FundsDepositedWithMessage event raised by the IAssetForwarder contract.
+type IAssetForwarderFundsDepositedWithMessage struct {
 	PartnerId        *big.Int
 	Amount           *big.Int
 	DestChainIdBytes [32]byte
@@ -543,21 +543,21 @@ type IVoyagerFundsDepositedWithMessage struct {
 // FilterFundsDepositedWithMessage is a free log retrieval operation binding the contract event 0x044a971ec693686f563a7f4fa6bd41865b8527ed74fd636349b607ed7a605b31.
 //
 // Solidity: event FundsDepositedWithMessage(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor, bytes message)
-func (_IVoyager *IVoyagerFilterer) FilterFundsDepositedWithMessage(opts *bind.FilterOpts) (*IVoyagerFundsDepositedWithMessageIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterFundsDepositedWithMessage(opts *bind.FilterOpts) (*IAssetForwarderFundsDepositedWithMessageIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsDepositedWithMessage")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "FundsDepositedWithMessage")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFundsDepositedWithMessageIterator{contract: _IVoyager.contract, event: "FundsDepositedWithMessage", logs: logs, sub: sub}, nil
+	return &IAssetForwarderFundsDepositedWithMessageIterator{contract: _IAssetForwarder.contract, event: "FundsDepositedWithMessage", logs: logs, sub: sub}, nil
 }
 
 // WatchFundsDepositedWithMessage is a free log subscription operation binding the contract event 0x044a971ec693686f563a7f4fa6bd41865b8527ed74fd636349b607ed7a605b31.
 //
 // Solidity: event FundsDepositedWithMessage(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor, bytes message)
-func (_IVoyager *IVoyagerFilterer) WatchFundsDepositedWithMessage(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsDepositedWithMessage) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchFundsDepositedWithMessage(opts *bind.WatchOpts, sink chan<- *IAssetForwarderFundsDepositedWithMessage) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsDepositedWithMessage")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "FundsDepositedWithMessage")
 	if err != nil {
 		return nil, err
 	}
@@ -567,8 +567,8 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsDepositedWithMessage(opts *bind.Wat
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFundsDepositedWithMessage)
-				if err := _IVoyager.contract.UnpackLog(event, "FundsDepositedWithMessage", log); err != nil {
+				event := new(IAssetForwarderFundsDepositedWithMessage)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "FundsDepositedWithMessage", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -592,18 +592,18 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsDepositedWithMessage(opts *bind.Wat
 // ParseFundsDepositedWithMessage is a log parse operation binding the contract event 0x044a971ec693686f563a7f4fa6bd41865b8527ed74fd636349b607ed7a605b31.
 //
 // Solidity: event FundsDepositedWithMessage(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 destAmount, uint256 depositId, address srcToken, bytes recipient, address depositor, bytes message)
-func (_IVoyager *IVoyagerFilterer) ParseFundsDepositedWithMessage(log types.Log) (*IVoyagerFundsDepositedWithMessage, error) {
-	event := new(IVoyagerFundsDepositedWithMessage)
-	if err := _IVoyager.contract.UnpackLog(event, "FundsDepositedWithMessage", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseFundsDepositedWithMessage(log types.Log) (*IAssetForwarderFundsDepositedWithMessage, error) {
+	event := new(IAssetForwarderFundsDepositedWithMessage)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "FundsDepositedWithMessage", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
 	return event, nil
 }
 
-// IVoyagerFundsPaidIterator is returned from FilterFundsPaid and is used to iterate over the raw logs and unpacked data for FundsPaid events raised by the IVoyager contract.
-type IVoyagerFundsPaidIterator struct {
-	Event *IVoyagerFundsPaid // Event containing the contract specifics and raw log
+// IAssetForwarderFundsPaidIterator is returned from FilterFundsPaid and is used to iterate over the raw logs and unpacked data for FundsPaid events raised by the IAssetForwarder contract.
+type IAssetForwarderFundsPaidIterator struct {
+	Event *IAssetForwarderFundsPaid // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -617,7 +617,7 @@ type IVoyagerFundsPaidIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFundsPaidIterator) Next() bool {
+func (it *IAssetForwarderFundsPaidIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -626,7 +626,7 @@ func (it *IVoyagerFundsPaidIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerFundsPaid)
+			it.Event = new(IAssetForwarderFundsPaid)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -641,7 +641,7 @@ func (it *IVoyagerFundsPaidIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerFundsPaid)
+		it.Event = new(IAssetForwarderFundsPaid)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -657,19 +657,19 @@ func (it *IVoyagerFundsPaidIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFundsPaidIterator) Error() error {
+func (it *IAssetForwarderFundsPaidIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerFundsPaidIterator) Close() error {
+func (it *IAssetForwarderFundsPaidIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerFundsPaid represents a FundsPaid event raised by the IVoyager contract.
-type IVoyagerFundsPaid struct {
+// IAssetForwarderFundsPaid represents a FundsPaid event raised by the IAssetForwarder contract.
+type IAssetForwarderFundsPaid struct {
 	MessageHash            [32]byte
 	Forwarder              common.Address
 	Nonce                  *big.Int
@@ -680,21 +680,21 @@ type IVoyagerFundsPaid struct {
 // FilterFundsPaid is a free log retrieval operation binding the contract event 0x99daebaa341055a2321e49ba385041ce4f15e6d0e7771d514b2273adb5b777e4.
 //
 // Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) FilterFundsPaid(opts *bind.FilterOpts) (*IVoyagerFundsPaidIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterFundsPaid(opts *bind.FilterOpts) (*IAssetForwarderFundsPaidIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsPaid")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "FundsPaid")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFundsPaidIterator{contract: _IVoyager.contract, event: "FundsPaid", logs: logs, sub: sub}, nil
+	return &IAssetForwarderFundsPaidIterator{contract: _IAssetForwarder.contract, event: "FundsPaid", logs: logs, sub: sub}, nil
 }
 
 // WatchFundsPaid is a free log subscription operation binding the contract event 0x99daebaa341055a2321e49ba385041ce4f15e6d0e7771d514b2273adb5b777e4.
 //
 // Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsPaid) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink chan<- *IAssetForwarderFundsPaid) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsPaid")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "FundsPaid")
 	if err != nil {
 		return nil, err
 	}
@@ -704,8 +704,8 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink cha
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFundsPaid)
-				if err := _IVoyager.contract.UnpackLog(event, "FundsPaid", log); err != nil {
+				event := new(IAssetForwarderFundsPaid)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "FundsPaid", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -729,18 +729,18 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaid(opts *bind.WatchOpts, sink cha
 // ParseFundsPaid is a log parse operation binding the contract event 0x99daebaa341055a2321e49ba385041ce4f15e6d0e7771d514b2273adb5b777e4.
 //
 // Solidity: event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress)
-func (_IVoyager *IVoyagerFilterer) ParseFundsPaid(log types.Log) (*IVoyagerFundsPaid, error) {
-	event := new(IVoyagerFundsPaid)
-	if err := _IVoyager.contract.UnpackLog(event, "FundsPaid", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseFundsPaid(log types.Log) (*IAssetForwarderFundsPaid, error) {
+	event := new(IAssetForwarderFundsPaid)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "FundsPaid", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
 	return event, nil
 }
 
-// IVoyagerFundsPaidWithMessageIterator is returned from FilterFundsPaidWithMessage and is used to iterate over the raw logs and unpacked data for FundsPaidWithMessage events raised by the IVoyager contract.
-type IVoyagerFundsPaidWithMessageIterator struct {
-	Event *IVoyagerFundsPaidWithMessage // Event containing the contract specifics and raw log
+// IAssetForwarderFundsPaidWithMessageIterator is returned from FilterFundsPaidWithMessage and is used to iterate over the raw logs and unpacked data for FundsPaidWithMessage events raised by the IAssetForwarder contract.
+type IAssetForwarderFundsPaidWithMessageIterator struct {
+	Event *IAssetForwarderFundsPaidWithMessage // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -754,7 +754,7 @@ type IVoyagerFundsPaidWithMessageIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerFundsPaidWithMessageIterator) Next() bool {
+func (it *IAssetForwarderFundsPaidWithMessageIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -763,7 +763,7 @@ func (it *IVoyagerFundsPaidWithMessageIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerFundsPaidWithMessage)
+			it.Event = new(IAssetForwarderFundsPaidWithMessage)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -778,7 +778,7 @@ func (it *IVoyagerFundsPaidWithMessageIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerFundsPaidWithMessage)
+		it.Event = new(IAssetForwarderFundsPaidWithMessage)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -794,19 +794,19 @@ func (it *IVoyagerFundsPaidWithMessageIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerFundsPaidWithMessageIterator) Error() error {
+func (it *IAssetForwarderFundsPaidWithMessageIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerFundsPaidWithMessageIterator) Close() error {
+func (it *IAssetForwarderFundsPaidWithMessageIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerFundsPaidWithMessage represents a FundsPaidWithMessage event raised by the IVoyager contract.
-type IVoyagerFundsPaidWithMessage struct {
+// IAssetForwarderFundsPaidWithMessage represents a FundsPaidWithMessage event raised by the IAssetForwarder contract.
+type IAssetForwarderFundsPaidWithMessage struct {
 	MessageHash            [32]byte
 	Forwarder              common.Address
 	Nonce                  *big.Int
@@ -819,21 +819,21 @@ type IVoyagerFundsPaidWithMessage struct {
 // FilterFundsPaidWithMessage is a free log retrieval operation binding the contract event 0xf251d041fb033af93773bf480cde3d31ae9b328f7f9708892359f2c3da90a63a.
 //
 // Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bool execFlag, bytes execData)
-func (_IVoyager *IVoyagerFilterer) FilterFundsPaidWithMessage(opts *bind.FilterOpts) (*IVoyagerFundsPaidWithMessageIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterFundsPaidWithMessage(opts *bind.FilterOpts) (*IAssetForwarderFundsPaidWithMessageIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "FundsPaidWithMessage")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "FundsPaidWithMessage")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerFundsPaidWithMessageIterator{contract: _IVoyager.contract, event: "FundsPaidWithMessage", logs: logs, sub: sub}, nil
+	return &IAssetForwarderFundsPaidWithMessageIterator{contract: _IAssetForwarder.contract, event: "FundsPaidWithMessage", logs: logs, sub: sub}, nil
 }
 
 // WatchFundsPaidWithMessage is a free log subscription operation binding the contract event 0xf251d041fb033af93773bf480cde3d31ae9b328f7f9708892359f2c3da90a63a.
 //
 // Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bool execFlag, bytes execData)
-func (_IVoyager *IVoyagerFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpts, sink chan<- *IVoyagerFundsPaidWithMessage) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpts, sink chan<- *IAssetForwarderFundsPaidWithMessage) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "FundsPaidWithMessage")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "FundsPaidWithMessage")
 	if err != nil {
 		return nil, err
 	}
@@ -843,8 +843,8 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpt
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerFundsPaidWithMessage)
-				if err := _IVoyager.contract.UnpackLog(event, "FundsPaidWithMessage", log); err != nil {
+				event := new(IAssetForwarderFundsPaidWithMessage)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "FundsPaidWithMessage", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -868,18 +868,18 @@ func (_IVoyager *IVoyagerFilterer) WatchFundsPaidWithMessage(opts *bind.WatchOpt
 // ParseFundsPaidWithMessage is a log parse operation binding the contract event 0xf251d041fb033af93773bf480cde3d31ae9b328f7f9708892359f2c3da90a63a.
 //
 // Solidity: event FundsPaidWithMessage(bytes32 messageHash, address forwarder, uint256 nonce, string forwarderRouterAddress, bool execFlag, bytes execData)
-func (_IVoyager *IVoyagerFilterer) ParseFundsPaidWithMessage(log types.Log) (*IVoyagerFundsPaidWithMessage, error) {
-	event := new(IVoyagerFundsPaidWithMessage)
-	if err := _IVoyager.contract.UnpackLog(event, "FundsPaidWithMessage", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseFundsPaidWithMessage(log types.Log) (*IAssetForwarderFundsPaidWithMessage, error) {
+	event := new(IAssetForwarderFundsPaidWithMessage)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "FundsPaidWithMessage", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log
 	return event, nil
 }
 
-// IVoyagerUSDCDepositedIterator is returned from FilterUSDCDeposited and is used to iterate over the raw logs and unpacked data for USDCDeposited events raised by the IVoyager contract.
-type IVoyagerUSDCDepositedIterator struct {
-	Event *IVoyagerUSDCDeposited // Event containing the contract specifics and raw log
+// IAssetForwarderUSDCDepositedIterator is returned from FilterUSDCDeposited and is used to iterate over the raw logs and unpacked data for USDCDeposited events raised by the IAssetForwarder contract.
+type IAssetForwarderUSDCDepositedIterator struct {
+	Event *IAssetForwarderUSDCDeposited // Event containing the contract specifics and raw log
 
 	contract *bind.BoundContract // Generic contract to use for unpacking event data
 	event    string              // Event name to use for unpacking event data
@@ -893,7 +893,7 @@ type IVoyagerUSDCDepositedIterator struct {
 // Next advances the iterator to the subsequent event, returning whether there
 // are any more events found. In case of a retrieval or parsing error, false is
 // returned and Error() can be queried for the exact failure.
-func (it *IVoyagerUSDCDepositedIterator) Next() bool {
+func (it *IAssetForwarderUSDCDepositedIterator) Next() bool {
 	// If the iterator failed, stop iterating
 	if it.fail != nil {
 		return false
@@ -902,7 +902,7 @@ func (it *IVoyagerUSDCDepositedIterator) Next() bool {
 	if it.done {
 		select {
 		case log := <-it.logs:
-			it.Event = new(IVoyagerUSDCDeposited)
+			it.Event = new(IAssetForwarderUSDCDeposited)
 			if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 				it.fail = err
 				return false
@@ -917,7 +917,7 @@ func (it *IVoyagerUSDCDepositedIterator) Next() bool {
 	// Iterator still in progress, wait for either a data or an error event
 	select {
 	case log := <-it.logs:
-		it.Event = new(IVoyagerUSDCDeposited)
+		it.Event = new(IAssetForwarderUSDCDeposited)
 		if err := it.contract.UnpackLog(it.Event, it.event, log); err != nil {
 			it.fail = err
 			return false
@@ -933,19 +933,19 @@ func (it *IVoyagerUSDCDepositedIterator) Next() bool {
 }
 
 // Error returns any retrieval or parsing error occurred during filtering.
-func (it *IVoyagerUSDCDepositedIterator) Error() error {
+func (it *IAssetForwarderUSDCDepositedIterator) Error() error {
 	return it.fail
 }
 
 // Close terminates the iteration process, releasing any pending underlying
 // resources.
-func (it *IVoyagerUSDCDepositedIterator) Close() error {
+func (it *IAssetForwarderUSDCDepositedIterator) Close() error {
 	it.sub.Unsubscribe()
 	return nil
 }
 
-// IVoyagerUSDCDeposited represents a USDCDeposited event raised by the IVoyager contract.
-type IVoyagerUSDCDeposited struct {
+// IAssetForwarderUSDCDeposited represents a USDCDeposited event raised by the IAssetForwarder contract.
+type IAssetForwarderUSDCDeposited struct {
 	PartnerId        *big.Int
 	Amount           *big.Int
 	DestChainIdBytes [32]byte
@@ -960,21 +960,21 @@ type IVoyagerUSDCDeposited struct {
 // FilterUSDCDeposited is a free log retrieval operation binding the contract event 0xe87533be71e5bd88ef3a966dd80df4ea8ab25afc62c631369d6c3e46b45dd6c5.
 //
 // Solidity: event USDCDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 depositId, uint256 usdcNonce, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) FilterUSDCDeposited(opts *bind.FilterOpts) (*IVoyagerUSDCDepositedIterator, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) FilterUSDCDeposited(opts *bind.FilterOpts) (*IAssetForwarderUSDCDepositedIterator, error) {
 
-	logs, sub, err := _IVoyager.contract.FilterLogs(opts, "USDCDeposited")
+	logs, sub, err := _IAssetForwarder.contract.FilterLogs(opts, "USDCDeposited")
 	if err != nil {
 		return nil, err
 	}
-	return &IVoyagerUSDCDepositedIterator{contract: _IVoyager.contract, event: "USDCDeposited", logs: logs, sub: sub}, nil
+	return &IAssetForwarderUSDCDepositedIterator{contract: _IAssetForwarder.contract, event: "USDCDeposited", logs: logs, sub: sub}, nil
 }
 
 // WatchUSDCDeposited is a free log subscription operation binding the contract event 0xe87533be71e5bd88ef3a966dd80df4ea8ab25afc62c631369d6c3e46b45dd6c5.
 //
 // Solidity: event USDCDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 depositId, uint256 usdcNonce, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) WatchUSDCDeposited(opts *bind.WatchOpts, sink chan<- *IVoyagerUSDCDeposited) (event.Subscription, error) {
+func (_IAssetForwarder *IAssetForwarderFilterer) WatchUSDCDeposited(opts *bind.WatchOpts, sink chan<- *IAssetForwarderUSDCDeposited) (event.Subscription, error) {
 
-	logs, sub, err := _IVoyager.contract.WatchLogs(opts, "USDCDeposited")
+	logs, sub, err := _IAssetForwarder.contract.WatchLogs(opts, "USDCDeposited")
 	if err != nil {
 		return nil, err
 	}
@@ -984,8 +984,8 @@ func (_IVoyager *IVoyagerFilterer) WatchUSDCDeposited(opts *bind.WatchOpts, sink
 			select {
 			case log := <-logs:
 				// New log arrived, parse the event and forward to the user
-				event := new(IVoyagerUSDCDeposited)
-				if err := _IVoyager.contract.UnpackLog(event, "USDCDeposited", log); err != nil {
+				event := new(IAssetForwarderUSDCDeposited)
+				if err := _IAssetForwarder.contract.UnpackLog(event, "USDCDeposited", log); err != nil {
 					return err
 				}
 				event.Raw = log
@@ -1009,9 +1009,9 @@ func (_IVoyager *IVoyagerFilterer) WatchUSDCDeposited(opts *bind.WatchOpts, sink
 // ParseUSDCDeposited is a log parse operation binding the contract event 0xe87533be71e5bd88ef3a966dd80df4ea8ab25afc62c631369d6c3e46b45dd6c5.
 //
 // Solidity: event USDCDeposited(uint256 partnerId, uint256 amount, bytes32 destChainIdBytes, uint256 depositId, uint256 usdcNonce, address srcToken, bytes recipient, address depositor)
-func (_IVoyager *IVoyagerFilterer) ParseUSDCDeposited(log types.Log) (*IVoyagerUSDCDeposited, error) {
-	event := new(IVoyagerUSDCDeposited)
-	if err := _IVoyager.contract.UnpackLog(event, "USDCDeposited", log); err != nil {
+func (_IAssetForwarder *IAssetForwarderFilterer) ParseUSDCDeposited(log types.Log) (*IAssetForwarderUSDCDeposited, error) {
+	event := new(IAssetForwarderUSDCDeposited)
+	if err := _IAssetForwarder.contract.UnpackLog(event, "USDCDeposited", log); err != nil {
 		return nil, err
 	}
 	event.Raw = log

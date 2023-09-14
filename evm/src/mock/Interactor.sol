@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity ^0.8.19;
+import "../interfaces/IMessageHandler.sol";
 
-contract Interactor {
-    function handleVoyagerMessage(
+contract Interactor is IMessageHandler{
+    function handleMessage(
         address tokenSent,
         uint256 amount,
         bytes memory message

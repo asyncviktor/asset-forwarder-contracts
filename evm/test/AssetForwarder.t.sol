@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.13;
+pragma solidity ^0.8.19;
 
 import "openzeppelin-contracts/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
 import "../src/mock/Native.sol";
-import "../src/Voyager.sol";
+import "../src/AssetForwarder.sol";
 import "../src/ERC20Upgradable.sol";
-import "../src/interfaces/IVoyager.sol";
+import "../src/interfaces/IAssetForwarder.sol";
 
 import "../src/mock/Interactor.sol";
 import "../src/mock/Dummy.sol";
 
-contract VoyagerTest is Test {
-    Voyager public voyager;
+contract AssetForwarderTest is Test {
+    AssetForwarder public assetForwarder;
     string public chainId;
     UpgradeableERC20 public token;
     UpgradeableERC20 public route;
@@ -56,7 +56,7 @@ contract VoyagerTest is Test {
         depositFee = 1000000000000000000;
         relayFee = 1000000000000000000;
 
-        voyager = new Voyager(
+        assetForwarder = new AssetForwarder(
             address(native),
             gatewayContract,
             address(native), // usdc
@@ -69,17 +69,17 @@ contract VoyagerTest is Test {
         interactor = new Interactor();
         dummy = new Dummy();
 
-        token.approve(address(voyager), 10000000000000000);
-        route.approve(address(voyager), 10000000000000000);
-        usdc.approve(address(voyager), 10000000000000000);
-        native.approve(address(voyager), 10000000000000000);
-        token.transfer(address(voyager), 10000000000000000);
-        usdc.transfer(address(voyager), 10000000000000000);
-        route.transfer(address(voyager), 10000000000000000);
+        token.approve(address(assetForwarder), 10000000000000000);
+        route.approve(address(assetForwarder), 10000000000000000);
+        usdc.approve(address(assetForwarder), 10000000000000000);
+        native.approve(address(assetForwarder), 10000000000000000);
+        token.transfer(address(assetForwarder), 10000000000000000);
+        usdc.transfer(address(assetForwarder), 10000000000000000);
+        route.transfer(address(assetForwarder), 10000000000000000);
     }
 
     function testIDeposit() public {
-        voyager.iDeposit{value: 100000}(
+        assetForwarder.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -90,7 +90,7 @@ contract VoyagerTest is Test {
     }
 
     function testIDepositRoute() public {
-        voyager.iDeposit{value: 100000}(
+        assetForwarder.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -102,7 +102,7 @@ contract VoyagerTest is Test {
 
     function testIDepositUsdc() public {
         // log("TEST");
-        voyager.iDeposit{value: 100000}(
+        assetForwarder.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -114,7 +114,7 @@ contract VoyagerTest is Test {
 
     function testIDepositReverts() public {
         vm.expectRevert(AmountTooLarge.selector);
-        voyager.iDeposit{value: 100000}(
+        assetForwarder.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -125,7 +125,7 @@ contract VoyagerTest is Test {
     }
 
     function testIDepositNative() public {
-        voyager.iDeposit{value: 100000}(
+        assetForwarder.iDeposit{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -136,7 +136,7 @@ contract VoyagerTest is Test {
     }
 
     function testIRelay() public {
-        IVoyager.RelayData memory relayData = IVoyager.RelayData({
+        IAssetForwarder.RelayData memory relayData = IAssetForwarder.RelayData({
             amount: 1000,
             srcChainId: bytes32("chainId"),
             depositId: 1,
@@ -144,19 +144,19 @@ contract VoyagerTest is Test {
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 100000}(
+        assetForwarder.iRelay{value: 100000}(
             relayData,
             "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
         );
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        voyager.iRelay{value: 100000}(
+        assetForwarder.iRelay{value: 100000}(
             relayData,
             "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
         );
     }
 
     function testIRelayNative() public {
-        IVoyager.RelayData memory relayData = IVoyager.RelayData({
+        IAssetForwarder.RelayData memory relayData = IAssetForwarder.RelayData({
             amount: 100000,
             srcChainId: bytes32("chainId"),
             depositId: 1,
@@ -164,7 +164,7 @@ contract VoyagerTest is Test {
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
             depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
         });
-        voyager.iRelay{value: 100000}(
+        assetForwarder.iRelay{value: 100000}(
             relayData,
             "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
         );
@@ -185,7 +185,7 @@ contract VoyagerTest is Test {
             tokens,
             amounts
         );
-        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
+        assetForwarder.iReceive("routerMiddlewareAddress", packet, "chainId");
     }
 
     function testIRecieveReverts() public {
@@ -204,18 +204,18 @@ contract VoyagerTest is Test {
         );
         vm.startPrank(msg.sender);
         vm.expectRevert(InvalidGateway.selector);
-        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
+        assetForwarder.iReceive("routerMiddlewareAddress", packet, "chainId");
         vm.stopPrank();
 
         vm.expectRevert(InvalidRequestSender.selector);
-        voyager.iReceive("routerMiddleware", packet, "chainId");
+        assetForwarder.iReceive("routerMiddleware", packet, "chainId");
 
         vm.expectRevert(InvalidRefundData.selector);
-        voyager.iReceive("routerMiddlewareAddress", packet, "chainId");
+        assetForwarder.iReceive("routerMiddlewareAddress", packet, "chainId");
     }
 
     function testIDepositMessage() public {
-        voyager.iDepositMessage{value: 100000}(
+        assetForwarder.iDepositMessage{value: 100000}(
             1,
             bytes32("chainId"),
             bytes("1231232132132132"),
@@ -233,7 +233,7 @@ contract VoyagerTest is Test {
 
         address recip = address(interactor);
 
-        IVoyager.RelayDataMessage memory relayDataMessage = IVoyager
+        IAssetForwarder.RelayDataMessage memory relayDataMessage = IAssetForwarder
             .RelayDataMessage({
                 amount: 1000,
                 srcChainId: bytes32("chainId"),
@@ -243,14 +243,14 @@ contract VoyagerTest is Test {
                 depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
                 message: payload
             });
-        voyager.iRelayMessage{value: 100000}(
+        assetForwarder.iRelayMessage{value: 100000}(
             relayDataMessage,
             "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
         );
 
         //checking retry to be reverted
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        voyager.iRelayMessage{value: 100000}(
+        assetForwarder.iRelayMessage{value: 100000}(
             relayDataMessage,
             "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
         );

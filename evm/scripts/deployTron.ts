@@ -6,9 +6,9 @@ import * as path from "path";
 // ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args 123,133q,12e
 // ts-node ./scripts/deployTron.ts --args _wrappedNativeTokenAddress,_gatewayContract,_routerMiddlewareBase,_chainId
 async function main() {
-    console.log("Trustless Voyager Deployment Started:");
-    const VoyagerAbi = await fs.readFile(path.join(__dirname, "../build/bindings/abi/Voyager.abi"), "utf-8");
-    const VoyagerBytecode = await fs.readFile(path.join(__dirname, "../build/bindings/bin/Voyager.bin"), "utf-8");
+    console.log("Asset Forwarder Deployment Started:");
+    const AssetForwarderAbi = await fs.readFile(path.join(__dirname, "../build/bindings/abi/AssetForwarder.abi"), "utf-8");
+    const AssetForwarderBytecode = await fs.readFile(path.join(__dirname, "../build/bindings/bin/AssetForwarder.bin"), "utf-8");
 
     let { net, env, args } = parseCommandLineArgs(process.argv);
     if (!env) env = process.env.NETWORK;
@@ -18,27 +18,27 @@ async function main() {
     const etronWeb = new ExtraTronWeb(net);
     const cargs = args.split(",").map((a: any) => a.trim());
 
-    //Deploy Voyager
-    const voyagerResponse = await etronWeb.deployWithParams(
+    //Deploy AssetForwarder
+    const assetForwarderResponse = await etronWeb.deployWithParams(
         {
             feeLimit: 10000000000,
             userFeePercentage: 100,
-            abi: VoyagerAbi,
-            bytecode: VoyagerBytecode,
-            name: "TrustlessVoyager",
+            abi: AssetForwarderAbi,
+            bytecode: AssetForwarderBytecode,
+            name: "AssetForwarder",
         },
         cargs
     );
 
-    console.log(`Voyager: Impl Address: ${voyagerResponse.address}`);
+    console.log(`AssetForwarder: Impl Address: ${assetForwarderResponse.address}`);
     await store.store(
-        env, etronWeb.chainId, "TrustlessVoyager", "", voyagerResponse.address
+        env, etronWeb.chainId, "AssetForwarder", "", assetForwarderResponse.address
     )
 
 }
 
 main().then(() => {
-    console.log("Voyager Contract Deployed!!");
+    console.log("Asset Forwarder Contract Deployed!!");
 
 }).catch(err => {
     console.log("Error: ", err);
