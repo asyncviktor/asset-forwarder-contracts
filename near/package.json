@@ -13,8 +13,10 @@
     "test": "npm run test:unit-test && npm run test:integration-test"
   },
   "devDependencies": {
-    "@routerprotocol/router-chain-sdk-ts": "^0.8.65-beta-0.3",
+    "@routerprotocol/router-chain-sdk-ts": "^0.8.65-beta-0.4",
+    "@types/chai": "^4.3.5",
     "@types/fs-extra": "^11.0.1",
+    "chai": "^4.3.8",
     "dotenv": "^16.3.1",
     "near-cli": "^3.3.0",
     "ts-node": "^10.9.1",

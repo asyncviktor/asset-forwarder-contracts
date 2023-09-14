@@ -41,8 +41,8 @@ pub struct Voyager {
     pub relay_with_message_lock: bool,
     // forwarder + token => balance
     pub forwarder_balances: UnorderedMap<ForwarderBalances, U128>,
-    // forwarder withdraw refund lock
-    pub forwarder_withdraw_refund_lock: bool,
+    // withdraw_refund_lock
+    pub withdraw_refund_lock: bool,
 }
 
 #[near_bindgen]
@@ -62,7 +62,7 @@ impl Voyager {
             deposit_lock: false,
             relay_lock: false,
             forwarder_balances: UnorderedMap::new(b'b'),
-            forwarder_withdraw_refund_lock: false,
+            withdraw_refund_lock: false,
             deposit_with_message_lock: false,
             deposit_info_lock: false,
             relay_with_message_lock: false,

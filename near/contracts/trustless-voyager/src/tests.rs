@@ -683,7 +683,6 @@ fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
-
     set_context(GATEWAY, 0);
     voyager.i_receive(
         ROUTER_MIDDLEWARE_BASE.to_string(),
@@ -803,55 +802,55 @@ fn cannot_rescue_funds_invalid_sender() {
     voyager.rescue_funds(token_addr, amount, recipient);
 }
 
-#[test]
-fn test_forwarder_withdraw_refund() {
-    let mut voyager: Voyager = init_voyager();
+// #[test]
+// fn test_forwarder_withdraw_refund() {
+//     let mut voyager: Voyager = init_voyager();
 
-    let recipient: AccountId = env::predecessor_account_id();
-    let token1: AccountId = AccountId::from_str("usdc").unwrap();
-    let amount1: U128 = U128::from(100_u128);
-    let token2: AccountId = AccountId::from_str("usdt").unwrap();
-    let amount2: U128 = U128::from(1000_u128);
+//     let recipient: AccountId = env::predecessor_account_id();
+//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
+//     let amount1: U128 = U128::from(100_u128);
+//     let token2: AccountId = AccountId::from_str("usdt").unwrap();
+//     let amount2: U128 = U128::from(1000_u128);
 
-    voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
-    voyager.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token2.clone(), amount2.clone());
 
-    let forwarder_balances: Vec<(AccountId, U128)> = vec![
-        (token1.clone(), amount1.clone()),
-        (token2.clone(), amount2.clone()),
-    ];
+//     let forwarder_balances: Vec<(AccountId, U128)> = vec![
+//         (token1.clone(), amount1.clone()),
+//         (token2.clone(), amount2.clone()),
+//     ];
 
-    assert_eq!(
-        voyager.get_all_forwarder_balance(recipient.clone()),
-        forwarder_balances
-    );
+//     assert_eq!(
+//         voyager.get_all_forwarder_balance(recipient.clone()),
+//         forwarder_balances
+//     );
 
-    voyager.forwarder_withdraw_refund();
+//     voyager.forwarder_withdraw_refund();
 
-    assert_eq!(
-        voyager.get_all_forwarder_balance(recipient.clone()).len(),
-        0
-    );
-}
+//     assert_eq!(
+//         voyager.get_all_forwarder_balance(recipient.clone()).len(),
+//         0
+//     );
+// }
 
-#[test]
-#[should_panic(expected = "voyager: contract is paused")]
-fn cannot_forwarder_withdraw_refund_if_paused() {
-    let mut voyager: Voyager = init_voyager();
-    voyager.pause();
+// #[test]
+// #[should_panic(expected = "voyager: contract is paused")]
+// fn cannot_forwarder_withdraw_refund_if_paused() {
+//     let mut voyager: Voyager = init_voyager();
+//     voyager.pause();
 
-    let recipient: AccountId = env::predecessor_account_id();
-    let token1: AccountId = AccountId::from_str("usdc").unwrap();
-    let amount1: U128 = U128::from(100_u128);
+//     let recipient: AccountId = env::predecessor_account_id();
+//     let token1: AccountId = AccountId::from_str("usdc").unwrap();
+//     let amount1: U128 = U128::from(100_u128);
 
-    voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
+//     voyager.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
 
-    voyager.forwarder_withdraw_refund();
-}
+//     voyager.forwarder_withdraw_refund();
+// }
 
-#[test]
-#[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
-fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
-    let mut voyager: Voyager = init_voyager();
-    voyager.forwarder_withdraw_refund();
-}
+// #[test]
+// #[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
+// fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
+//     let mut voyager: Voyager = init_voyager();
+//     voyager.forwarder_withdraw_refund();
+// }

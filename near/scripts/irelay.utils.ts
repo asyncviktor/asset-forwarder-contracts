@@ -3,6 +3,7 @@ import { sleep } from "@routerprotocol/router-chain-sdk-ts";
 import * as nearAPI from "near-api-js";
 import { register_if_not_registered } from "./deposit.relay";
 const ethers = require("ethers");
+import assert from "assert";
 
 
 type RelayData = {
@@ -26,7 +27,7 @@ type RelayDataWithMessage = {
 
 
 export async function irelay(account: nearAPI.Account, contract: string, token: string) { //request type 4
-    const recipient = "f061c8fd009c4e94017b85de2b6ba4a3e843a32f07ec4f5fc49006efeda93c7c";
+    const recipient = "powxconsensus.testnet";
     let amount = 1000000000;
     const tokenInstance = new nearAPI.Contract(
         account,
@@ -84,6 +85,12 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
 
     //[221,193,33,118,72,39,37,212,36,235,77,150,130,119,237,60,188,34,106,182,250,123,23,59,220,154,150,68,1,112,191,236]
 
+
+    //@ts-ignore
+    let recipient_before_balance = await tokenInstance.ft_balance_of({
+        account_id: recipient
+    });
+
     console.log("IRelay: Sending tx");
     //@ts-ignore
     const tx = await tokenInstance.ft_transfer_call(
@@ -95,12 +102,35 @@ export async function irelay(account: nearAPI.Account, contract: string, token: 
         300000000000000,
         1,
     );
-    console.log(tx);
+
+    await sleep(5000);
+    //@ts-ignore
+    let recipient_after_balance = await tokenInstance.ft_balance_of({
+        account_id: recipient
+    });
+    // transferred from same to same account
+    assert(BigInt(recipient_before_balance) == BigInt(recipient_after_balance), "contract_before_balance+amount != contract_after_balance");
+
 }
 
-export async function irelay_with_message(account: nearAPI.Account, contract: string, token: string) { //request type 5
-    const recipient = "interactor1692088571874.powxconsensus.testnet"; //contract interactor address
+export async function irelay_with_message(account: nearAPI.Account, contract: string, token: string, interactor: string) { //request type 5
     let amount = 1000000000;
+    const abiCoder = new ethers.AbiCoder();
+
+    const interactorInstance = new nearAPI.Contract(
+        account,
+        interactor,
+        {
+            changeMethods: [],
+            viewMethods: ["get_owner", "get_recent_message", "get_amount"],
+        }
+    );
+
+    //@ts-ignore
+    let interactor_before_balance_state = await interactorInstance.get_amount({
+        token
+    });
+
     const tokenInstance = new nearAPI.Contract(
         account,
         token,
@@ -132,20 +162,29 @@ export async function irelay_with_message(account: nearAPI.Account, contract: st
     console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 
     const forwarderAddress = "forwarder.testnet";
+    const message = Date.now().toString();
     const relayData: RelayDataWithMessage = {
         amount,
         src_chain_id: "0x3433313133000000000000000000000000000000000000000000000000000000",
         deposit_id: 0,
         dest_token: token,
-        recipient: ethers.toUtf8Bytes(recipient),
+        recipient: ethers.toUtf8Bytes(interactor),
         depositor: "0x1C609537a32630c054202e2B089B9Da268667C5D",
         message: "0x"
     }
     const msg = get_irelay_with_message_payload(relayData, forwarderAddress);
 
-    //@ts-ignore, check if 
+    await register_if_not_registered(tokenInstance, [interactor, contract]);
 
-    await register_if_not_registered(tokenInstance, [recipient, contract]);
+    //@ts-ignore
+    let interactor_before_balance = await tokenInstance.ft_balance_of({
+        account_id: interactor
+    });
+
+    //@ts-ignore
+    let contract_before_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
 
     console.log("IRelayWithMessage: Sending tx");
     //@ts-ignore
@@ -158,7 +197,39 @@ export async function irelay_with_message(account: nearAPI.Account, contract: st
         300000000000000,
         1,
     );
-    console.log(tx);
+
+    await sleep(5000);
+
+
+    //@ts-ignore
+    let contract_after_balance = await tokenInstance.ft_balance_of({
+        account_id: contract
+    });
+    assert(contract_after_balance == contract_before_balance, "contract_after_balance != contract_before_balance");
+
+
+    //@ts-ignore
+    let interactor_after_balance = await tokenInstance.ft_balance_of({
+        account_id: interactor
+    });
+    assert(BigInt(interactor_before_balance) + BigInt(amount) == BigInt(interactor_after_balance), "contract_before_balance+amount != contract_after_balance");
+    //@ts-ignore
+    let interactor_after_balance_state = await interactorInstance.get_amount({
+        token
+    });
+    assert(BigInt(interactor_after_balance_state) == BigInt(interactor_before_balance_state) + BigInt(amount), "interactor_before_balance_state+amount != interactor_after_balance_state");
+    //@ts-ignore
+    assert(message == await interactorInstance.get_recent_message(), "recent_message != message");
+
+    //@ts-ignore
+    let sender_balance = await tokenInstance.ft_balance_of({
+        account_id: account.accountId
+    });
+    // console.log("sender_balance: ", sender_balance);
+    // console.log("balance: ", balance);
+    // console.log("amount: ", amount);
+
+    assert(BigInt(sender_balance) == BigInt(balance) - BigInt(amount), "sender_balance is not decreased by amount");
 }
 
 

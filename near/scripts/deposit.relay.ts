@@ -14,11 +14,11 @@ const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 //near contract call-function as-transaction trustless_voyager1691495884396.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
 export async function ifn() {
     try {
-        let { net, env, contract, type, token } = parseCommandLineArgs(process.argv);
+        let { net, env, contract, type, token, interactor } = parseCommandLineArgs(process.argv);
         if (!env) {
-            if (!process.env.ROUTER_NETWORK)
-                throw new Error("Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'");
-            env = process.env.ROUTER_NETWORK;
+            if (!process.env.NEAR_NETWORK)
+                throw new Error("Please add NEAR_NETWORK to .env file, or pass --env 'testnet'");
+            env = process.env.NEAR_NETWORK;
         }
         const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
         if (!signerAddress)
@@ -76,7 +76,7 @@ export async function ifn() {
                 break;
             //NOTE: ts-node ./scripts/deposit.relay.ts --contract "trustless_voyager1694013940449.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay_with_messsage"
             case "irelay_with_messsage":
-                await irelay_with_message(account, contract, token);
+                await irelay_with_message(account, contract, token, interactor);
                 break;
             case "ireceive":
                 const gatewayInstance: any = new nearAPI.Contract(
@@ -105,11 +105,6 @@ async function sleep(ms = 5000): Promise<any> {
         }, ms)
     })
 }
-
-
-
-async function get_isend_payload() { }
-
 
 export async function register_if_not_registered(tokenInstance: nearAPI.Contract, accounts: string[]) {
     await Promise.all(accounts.map(async account => {

@@ -1439,6 +1439,7 @@ dependencies = [
  "base64 0.21.2",
  "near-contract-standards",
  "near-sdk",
+ "router-wasm-bindings",
 ]
 
 [[package]]

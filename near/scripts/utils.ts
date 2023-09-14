@@ -28,6 +28,9 @@ if (env == "alpha") {
 } else if (env == "mainnet") {
   endpoints = getEndpointsForNetwork(Network.Mainnet);
   chainInfo = getChainInfoForNetwork(Network.Mainnet);
+} else if (env == "testnet-eu") {
+  endpoints = getEndpointsForNetwork(Network.TestnetEu);
+  chainInfo = getChainInfoForNetwork(Network.TestnetEu);
 }
 
 let nearChainId = "near-testnet";
@@ -55,7 +58,7 @@ export async function getGateway(
       (e) => e.chainid == chainId && e.contracttype == 0
     );
 
-    return gateway[0].contractaddress;
+    return gateway && gateway.length ? gateway[0].contractaddress : "gateway-1692892905501.router_protocol.testnet";
   } catch (e) {
     console.log("Error in getting gateway from grpc: ", e);
     return "";

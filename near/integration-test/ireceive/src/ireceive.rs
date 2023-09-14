@@ -91,7 +91,7 @@ pub async fn main() -> anyhow::Result<()> {
     let t11 = test_forwarder_withdraw_refund(&worker).await;
     match t11 {
         Err(e) => {
-            let name: String = String::from("test_forwarder_withdraw_refund");
+            let name: String = String::from("test_withdraw_refund");
             failed_tests.push((name.clone(), e));
             println!("      Failed ❌ {name} : {:?}", failed_tests.last());
         }
@@ -99,10 +99,10 @@ pub async fn main() -> anyhow::Result<()> {
     }
 
     num_tests += 1;
-    let t12 = cannot_forwarder_withdraw_refund_if_no_balances_left(&worker).await;
+    let t12 = cannot_withdraw_refund_if_no_balances_left(&worker).await;
     match t12 {
         Err(e) => {
-            let name: String = String::from("cannot_forwarder_withdraw_refund_if_no_balances_left");
+            let name: String = String::from("cannot_withdraw_refund_if_no_balances_left");
             failed_tests.push((name.clone(), e));
             println!("      Failed ❌ {name} : {:?}", failed_tests.last());
         }
@@ -453,7 +453,6 @@ async fn test_refund_forwarder_when_balance_is_low(
         amount_token_vec.push(Token::Uint(U256::from(amounts[i].clone())));
     }
     let amounts_token: Token = Token::Array(amount_token_vec);
-
     let encoded_data: Vec<u8> = encode(&[recipient_token, token_addrs_token, amounts_token]);
 
     let voyager_token_balance_before: serde_json::Value =
@@ -783,7 +782,7 @@ async fn test_forwarder_withdraw_refund(
         get_ft_balance(worker, &another_token, voyager.id()).await?;
 
     recipient_account
-        .call(voyager.id(), "forwarder_withdraw_refund")
+        .call(voyager.id(), "withdraw_refund")
         .gas(100000000000000)
         .deposit(2)
         .transact()
@@ -844,7 +843,7 @@ async fn test_forwarder_withdraw_refund(
     Ok(())
 }
 
-async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
+async fn cannot_withdraw_refund_if_no_balances_left(
     worker: &Worker<Sandbox>,
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
@@ -852,7 +851,7 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
     let voyager: Contract = deploy_voyager(worker, root_account.id().to_owned()).await?;
 
     let res = recipient_account
-        .call(voyager.id(), "forwarder_withdraw_refund")
+        .call(voyager.id(), "withdraw_refund")
         .gas(100000000000000)
         .deposit(2)
         .transact()
@@ -860,7 +859,7 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
 
     if res.is_success() {
         return anyhow::Result::Err(anyhow::format_err!(
-            "forwarder_withdraw_refund successful but there were no funds to withdraw"
+            "withdraw_refund successful but there were no funds to withdraw"
         ));
     }
 

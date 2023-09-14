@@ -16,9 +16,9 @@ export async function deployVoyager() {
     const store = new DeploymentStore();
     let { net, env, args, contract } = parseCommandLineArgs(process.argv);
     if (!env) {
-      if (!process.env.ROUTER_NETWORK)
-        throw new Error("Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'");
-      env = process.env.ROUTER_NETWORK;
+      if (!process.env.NEAR_NETWORK)
+        throw new Error("Please add NEAR_NETWORK to .env file, or pass --env 'testnet'");
+      env = process.env.NEAR_NETWORK;
     }
     const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
     if (!signerAddress)
@@ -68,11 +68,10 @@ export async function deployVoyager() {
 
 
     if (contract == "interactor") {
-      // ts-node ./scripts/deploy.ts --contract "interactor" 
-      if (cargs.length) args = { owner: cargs[0] };
-      else {
-        args = { owner: signerAddress };
-      }
+      // ts-node ./scripts/deploy.ts --contract "interactor"  --args "trustless_voyager1693261788125.powxconsensus.testnet"
+      if (cargs.length == 1) args = { voyager_gateway: cargs[0] };
+      else
+        throw new Error("length != 1 or pass voyager gateway");
     }
 
     const connectionConfig = {

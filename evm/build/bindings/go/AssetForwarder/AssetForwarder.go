@@ -1188,10 +1188,11 @@ type AssetForwarderDepositInfoUpdate struct {
 	DepositId          *big.Int
 	EventNonce         *big.Int
 	Initiatewithdrawal bool
+	Depositor          common.Address
 	Raw                types.Log // Blockchain specific contextual infos
 }
 
-// FilterDepositInfoUpdate is a free log retrieval operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
+// FilterDepositInfoUpdate is a free log retrieval operation binding the contract event 0x86896302632bf6dc8a3ac0ae7ddf17d5a5d5c1ca1aad37b4b920a587c51135b1.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
 func (_AssetForwarder *AssetForwarderFilterer) FilterDepositInfoUpdate(opts *bind.FilterOpts) (*AssetForwarderDepositInfoUpdateIterator, error) {
@@ -1203,7 +1204,7 @@ func (_AssetForwarder *AssetForwarderFilterer) FilterDepositInfoUpdate(opts *bin
 	return &AssetForwarderDepositInfoUpdateIterator{contract: _AssetForwarder.contract, event: "DepositInfoUpdate", logs: logs, sub: sub}, nil
 }
 
-// WatchDepositInfoUpdate is a free log subscription operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
+// WatchDepositInfoUpdate is a free log subscription operation binding the contract event 0x86896302632bf6dc8a3ac0ae7ddf17d5a5d5c1ca1aad37b4b920a587c51135b1.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
 func (_AssetForwarder *AssetForwarderFilterer) WatchDepositInfoUpdate(opts *bind.WatchOpts, sink chan<- *AssetForwarderDepositInfoUpdate) (event.Subscription, error) {
@@ -1240,7 +1241,7 @@ func (_AssetForwarder *AssetForwarderFilterer) WatchDepositInfoUpdate(opts *bind
 	}), nil
 }
 
-// ParseDepositInfoUpdate is a log parse operation binding the contract event 0x2ff801d663c7da6b5ada3105e956df9c2b516b80e5c5c4fa5788b2c0ecca4987.
+// ParseDepositInfoUpdate is a log parse operation binding the contract event 0x86896302632bf6dc8a3ac0ae7ddf17d5a5d5c1ca1aad37b4b920a587c51135b1.
 //
 // Solidity: event DepositInfoUpdate(address srcToken, uint256 feeAmount, uint256 depositId, uint256 eventNonce, bool initiatewithdrawal)
 func (_AssetForwarder *AssetForwarderFilterer) ParseDepositInfoUpdate(log types.Log) (*AssetForwarderDepositInfoUpdate, error) {

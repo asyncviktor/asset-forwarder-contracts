@@ -243,6 +243,7 @@ impl Voyager {
             deposit_id,
             event_nonce: new_nonce,
             initiate_withdrawal,
+            depositor: env::predecessor_account_id(),
         };
         if initiate_withdrawal {
             require!(
@@ -515,7 +516,6 @@ impl Voyager {
         token_payer: AccountId,
         forwarder_router_address: String,
     ) -> Promise {
-        let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         match env::promise_result(0) {
             PromiseResult::NotReady => {
                 log!(
@@ -542,14 +542,13 @@ impl Voyager {
                                 msg_hash,
                                 token_payer,
                                 forwarder_router_address,
-                                new_nonce,
                             ),
-                    );
+                    )
+                    .into();
             }
             PromiseResult::Failed => {
-                self.execute_record.insert(&msg_hash, &false); //TODO: do i have to make it false here?
+                self.execute_record.insert(&msg_hash, &false);
                 let promise: Promise;
-                self.deposit_nonce = new_nonce.clone();
                 if relay_data.dest_token == AccountId::from_str("native").unwrap() {
                     // if native refund native
                     promise = Promise::new(token_payer)
@@ -574,7 +573,6 @@ impl Voyager {
         msg_hash: Bytes32,
         token_payer: AccountId,
         forwarder_router_address: String,
-        new_nonce: U128,
     ) {
         let mut exec_flag: bool = false;
         let exec_data: Vec<u8>;
@@ -591,12 +589,13 @@ impl Voyager {
             PromiseResult::Successful(result) => {
                 let exec_data_result = near_sdk::serde_json::from_slice::<Vec<u8>>(&result);
                 if exec_data_result.is_err() {
+                    Self::set_relay_with_message_lock(self);
                     let format_error_string: String = format!(
                         "i_receive: Cannot decode exec data for eventIdentifier: {:?}, src_chain_id: {:?}",
                         relay_data.deposit_id.clone(),
                         relay_data.src_chain_id.clone()
                     );
-                    env::panic_str(&format_error_string);
+                    env::panic_str(&format_error_string); //TODO: should not panic else set_relay_with_message_lock will forever will be locked
                 }
 
                 exec_data = exec_data_result.unwrap();
@@ -607,6 +606,7 @@ impl Voyager {
             }
         }
 
+        let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
         let irelay_fund_paid_with_message: EventLog =
             EventLog::new(FundsPaidWithMessage(vec![FundsPaidWithMessageEvent {
@@ -632,6 +632,12 @@ impl Voyager {
         self.when_not_paused();
         self.only_gateway();
 
+        require!(
+            !self.withdraw_refund_lock,
+            "forwarder_withdraw_refund: function locked, pls don't try to reenter"
+        );
+        Self::set_withdraw_refund_lock(self);
+
         let request_sender: Bytes32 = env::keccak256(request_sender.as_bytes())
             .try_into()
             .expect("i_receive: couldn't hash the request sender address");
@@ -655,21 +661,71 @@ impl Voyager {
                 amounts_array[i].clone(),
             );
         }
+        let token_and_amounts: Vec<(AccountId, U128)> =
+            self.get_all_forwarder_balance(recipient.clone());
+        if token_and_amounts.len() == 0 {
+            env::panic_str("refund_forwarder: no balances to withdraw");
+        }
+        Self::reset_all_forwarder_balance(self, recipient.clone());
+        let mut promise: Promise;
+        // initialize promise by 0 idx
+        if token_and_amounts[0].0 != native_token {
+            promise = token::ext(token_and_amounts[0].0.clone())
+                .with_static_gas(Gas(10 * TGAS))
+                .with_attached_deposit(1)
+                .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
+        } else {
+            promise = Promise::new(recipient.clone())
+                .transfer(u128::from(token_and_amounts[0].1.clone()));
+        }
+        for i in 1..token_and_amounts.len() {
+            if token_and_amounts[i].0 != native_token {
+                promise = promise.and(
+                    token::ext(token_and_amounts[i].0.clone())
+                        .with_static_gas(Gas(10 * TGAS))
+                        .with_attached_deposit(1)
+                        .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
+                )
+            } else {
+                promise = promise.and(
+                    Promise::new(recipient.clone())
+                        .transfer(u128::from(token_and_amounts[i].1.clone())),
+                )
+            }
+        }
+        promise
+            .then(
+                Self::ext(env::current_account_id())
+                    .withdraw_callback(recipient, token_and_amounts),
+            )
+            .into()
+    }
+
+    #[payable]
+    pub fn withdraw_refund(&mut self) -> Promise {
+        self.when_not_paused();
+        require!(
+            !self.withdraw_refund_lock,
+            "withdraw_refund: function locked, pls don't try to reenter"
+        );
+        Self::set_withdraw_refund_lock(self);
+        let native_token: AccountId = AccountId::from_str("native").unwrap();
+        let recipient: AccountId = env::predecessor_account_id();
 
         let token_and_amounts: Vec<(AccountId, U128)> =
             self.get_all_forwarder_balance(recipient.clone());
 
         if token_and_amounts.len() == 0 {
-            env::panic_str("refund_forwarder: no balances to withdraw");
+            Self::set_withdraw_refund_lock(self);
+            env::panic_str("withdraw_refund: no balances left to withdraw");
         }
 
         Self::reset_all_forwarder_balance(self, recipient.clone());
-
         let mut promise: Promise;
         if token_and_amounts[0].0 != native_token {
             promise = token::ext(token_and_amounts[0].0.clone())
-                .with_static_gas(Gas(10 * TGAS))
                 .with_attached_deposit(1)
+                .with_static_gas(Gas(10 * TGAS))
                 .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
         } else {
             promise = Promise::new(recipient.clone())
@@ -680,8 +736,8 @@ impl Voyager {
             if token_and_amounts[i].0 != native_token {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
-                        .with_static_gas(Gas(10 * TGAS))
                         .with_attached_deposit(1)
+                        .with_static_gas(Gas(10 * TGAS))
                         .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
                 )
             } else {
@@ -725,7 +781,6 @@ impl Voyager {
                         token_and_amounts[idx].clone().0,
                         token_and_amounts[idx].clone().1,
                     );
-
                     unreachable!();
                 }
                 PromiseResult::Successful(_res) => {

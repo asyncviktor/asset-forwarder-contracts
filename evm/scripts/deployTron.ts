@@ -3,8 +3,8 @@ import * as fs from "fs-extra";
 import * as path from "path";
 
 
-// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args 123,133q,12e
-// ts-node ./scripts/deployTron.ts --args _wrappedNativeTokenAddress,_gatewayContract,_routerMiddlewareBase,_chainId
+// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args TMc1HKuNbhBTEvKFHtetrpL6ixENLk85Yt,TDndvtHAf5HUv8RLpwbZUt8GSpg5CDhHbF,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726f757465723134686a32746176713866706573647778786375343472747933686839307668756a7276636d73746c347a723374786d667677397330307a74766b,2494104990,50000
+// ts-node ./scripts/deployTron.ts --args _wrappedNativeTokenAddress,_gatewayContract,_usdcAddress,_tokenMessenger,_routerMiddlewareBase,_chainId,_minGasThreshhold
 async function main() {
     console.log("Asset Forwarder Deployment Started:");
     const AssetForwarderAbi = await fs.readFile(path.join(__dirname, "../build/bindings/abi/AssetForwarder.abi"), "utf-8");
@@ -16,7 +16,7 @@ async function main() {
 
     const store = new DeploymentStore();
     const etronWeb = new ExtraTronWeb(net);
-    const cargs = args.split(",").map((a: any) => a.trim());
+    const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
 
     //Deploy AssetForwarder
     const assetForwarderResponse = await etronWeb.deployWithParams(
@@ -34,7 +34,6 @@ async function main() {
     await store.store(
         env, etronWeb.chainId, "AssetForwarder", "", assetForwarderResponse.address
     )
-
 }
 
 main().then(() => {
