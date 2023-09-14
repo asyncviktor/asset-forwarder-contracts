@@ -11,7 +11,7 @@ const chainIds = {
     bscTestnet: 97,
     bsc: 56,
     ropsten: 3,
-    mumbai: 80001,
+    polygonMumbai: 80001,
     avalanche: 43114,
     polygon: 137,
     avalancheFujiTestnet: 43113,
@@ -61,6 +61,9 @@ function getChainConfig(network: keyof typeof chainIds) {
         case "mantleTestnet":
             url = "https://rpc.testnet.mantle.xyz/";
             break
+        case "polygonMumbai":
+            url = "https://rpc.ankr.com/polygon";
+            break
         default:
             throw new Error("Chain Unknown, Add It in chain.config.ts")
     }
@@ -74,6 +77,7 @@ function getChainConfig(network: keyof typeof chainIds) {
 
 export const config = {
     networks: {
+        polygonMumbai: getChainConfig("polygonMumbai"),
         mantleTestnet: getChainConfig("mantleTestnet"),
         scrollTestnet: getChainConfig("scrollTestnet"),
         arbitrumGoerli: getChainConfig("arbitrumGoerli"),

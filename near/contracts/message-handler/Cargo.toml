@@ -1,5 +1,5 @@
 [package]
-name = "interactor"
+name = "message-handler"
 version = "1.0.0"
 authors = ["Priyanshu Mishra"]
 edition = "2018"

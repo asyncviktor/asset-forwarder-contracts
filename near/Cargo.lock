@@ -83,6 +83,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96d30a06541fbafbc7f82ed10c06164cfbd2c401138f6addd8404629c4b16711"
 
 [[package]]
+name = "asset-forwarder"
+version = "1.0.0"
+dependencies = [
+ "getrandom 0.2.10",
+ "hex 0.4.3",
+ "near-sdk",
+ "router-wasm-bindings",
+ "schemars",
+]
+
+[[package]]
 name = "async-channel"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1433,16 +1444,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "interactor"
-version = "1.0.0"
-dependencies = [
- "base64 0.21.2",
- "near-contract-standards",
- "near-sdk",
- "router-wasm-bindings",
-]
-
-[[package]]
 name = "io-lifetimes"
 version = "1.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1642,6 +1643,16 @@ name = "memory_units"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8452105ba047068f40ff7093dd1d9da90898e63dd61736462e9cdda6a90ad3c3"
+
+[[package]]
+name = "message-handler"
+version = "1.0.0"
+dependencies = [
+ "base64 0.21.2",
+ "near-contract-standards",
+ "near-sdk",
+ "router-wasm-bindings",
+]
 
 [[package]]
 name = "mime"
@@ -3450,17 +3461,6 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-log",
-]
-
-[[package]]
-name = "trustless-voyager"
-version = "1.0.0"
-dependencies = [
- "getrandom 0.2.10",
- "hex 0.4.3",
- "near-sdk",
- "router-wasm-bindings",
- "schemars",
 ]
 
 [[package]]

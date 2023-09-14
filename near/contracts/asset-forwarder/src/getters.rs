@@ -6,7 +6,7 @@ use crate::{
 use near_sdk::{env, json_types::U128, near_bindgen, AccountId};
 
 #[near_bindgen]
-impl Voyager {
+impl AssetForwarder {
     pub fn get_contract_version(&self) -> String {
         CONTRACT_VERSION.to_string()
     }

@@ -6,7 +6,7 @@ use crate::{
 use near_sdk::{env, json_types::U128, near_bindgen, AccountId};
 
 #[near_bindgen]
-impl Voyager {
+impl AssetForwarder {
     pub fn set_router_middleware_base(&mut self, router_middleware_base: String) {
         if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
             env::panic_str("set_router_middleware_base: only resource setter");
@@ -104,8 +104,8 @@ impl Voyager {
         self.relay_with_message_lock = !self.relay_with_message_lock
     }
 
-    pub(crate) fn set_withdraw_refund_lock(&mut self) {
-        self.withdraw_refund_lock = !self.withdraw_refund_lock;
+    pub(crate) fn set_forwarder_withdraw_refund_lock(&mut self) {
+        self.forwarder_withdraw_refund_lock = !self.forwarder_withdraw_refund_lock;
     }
 
     // Grant role to an address: Can only be done by the role admin

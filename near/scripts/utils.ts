@@ -28,9 +28,6 @@ if (env == "alpha") {
 } else if (env == "mainnet") {
   endpoints = getEndpointsForNetwork(Network.Mainnet);
   chainInfo = getChainInfoForNetwork(Network.Mainnet);
-} else if (env == "testnet-eu") {
-  endpoints = getEndpointsForNetwork(Network.TestnetEu);
-  chainInfo = getChainInfoForNetwork(Network.TestnetEu);
 }
 
 let nearChainId = "near-testnet";
@@ -58,7 +55,7 @@ export async function getGateway(
       (e) => e.chainid == chainId && e.contracttype == 0
     );
 
-    return gateway && gateway.length ? gateway[0].contractaddress : "gateway-1692892905501.router_protocol.testnet";
+    return gateway[0].contractaddress;
   } catch (e) {
     console.log("Error in getting gateway from grpc: ", e);
     return "";
@@ -94,19 +91,42 @@ export class DeploymentStore {
     proxyAddr: string,
     implementationAddr: string,
   ) {
-    const deploymentData = await JSON.parse(fs.readFileSync(this.storePath, "utf-8"));
-    if (!deploymentData[pkey])
+    let deploymentData = await JSON.parse(fs.readFileSync(this.storePath, "utf-8"));
+    if (pkey && !deploymentData[pkey])
       deploymentData[pkey] = {};
-
-    if (!deploymentData[pkey][skey])
+    if (skey && !deploymentData[pkey][skey])
       deploymentData[pkey][skey] = {};
 
-    deploymentData[pkey][skey][kname] = {
-      proxy: proxyAddr,
-      implementation: [implementationAddr],
-      creationTime: Date.now(),
-      updatedTime: [Date.now()],
-    };
+    if (pkey && skey && kname)
+      deploymentData[pkey][skey][kname] = {
+        proxy: proxyAddr,
+        implementation: [implementationAddr],
+        creationTime: Date.now(),
+        updatedTime: [Date.now()],
+      };
+    else
+      if (pkey && skey)
+        deploymentData[pkey][skey] = {
+          proxy: proxyAddr,
+          implementation: [implementationAddr],
+          creationTime: Date.now(),
+          updatedTime: [Date.now()],
+        };
+      else
+        if (pkey)
+          deploymentData[pkey] = {
+            proxy: proxyAddr,
+            implementation: [implementationAddr],
+            creationTime: Date.now(),
+            updatedTime: [Date.now()],
+          };
+        else deploymentData = {
+          proxy: proxyAddr,
+          implementation: [implementationAddr],
+          creationTime: Date.now(),
+          updatedTime: [Date.now()],
+        };
+
     fs.writeFileSync(this.storePath, JSON.stringify(deploymentData));
   }
 }

@@ -7,7 +7,7 @@ use near_sdk::{env, ext_contract, near_bindgen, require, AccountId, PanicOnDefau
 use router_wasm_bindings::ethabi::{decode, ParamType, Token as RToken};
 
 pub const CONTRACT_VERSION: &str = "1.0.0";
-pub const CONTRACT_NAME: &str = "interactor";
+pub const CONTRACT_NAME: &str = "message-handler";
 
 #[ext_contract(token)]
 trait Token {
@@ -15,31 +15,32 @@ trait Token {
 }
 #[near_bindgen]
 #[derive(BorshDeserialize, BorshSerialize, PanicOnDefault)]
-pub struct Interactor {
+pub struct MessageHandler {
     pub owner: AccountId,
     pub recent_message: String,
     pub token_amount_mp: HashMap<AccountId, U128>,
-    pub voyager_gateway: AccountId,
+    pub gateway: AccountId,
 }
 
 #[near_bindgen]
-impl Interactor {
+impl MessageHandler {
     /// Initializes the contract with the given total supply owned by the given `owner_id` with
     /// the given fungible token metadata.
     #[init]
-    pub fn new(voyager_gateway: AccountId) -> Self {
+    pub fn new(gateway: AccountId) -> Self {
         assert!(!env::state_exists(), "Already initialized");
-        let this: Interactor = Self {
+        let this: MessageHandler = Self {
             owner: env::predecessor_account_id(),
             recent_message: String::from("Just Landed!!"),
             token_amount_mp: HashMap::new(),
-            voyager_gateway,
+            gateway,
         };
         this
     }
 
     pub fn update_gateway(&mut self, new_gateway: AccountId) -> bool {
-        self.voyager_gateway = new_gateway;
+        require!(self.owner == env::predecessor_account_id(), "only owner");
+        self.gateway = new_gateway;
         return true;
     }
 
@@ -59,20 +60,19 @@ impl Interactor {
         return *res.unwrap();
     }
 
-    pub fn handle_voyager_message(
+    pub fn handle_message(
         &mut self,
         token_sent: AccountId,
         amount: U128,
         message: Vec<u8>,
     ) -> Vec<u8> {
         require!(
-            env::predecessor_account_id() == self.voyager_gateway,
-            "only voyager gateway"
+            env::predecessor_account_id() == self.gateway,
+            "only gateway"
         );
-        let decoded: Vec<RToken> =
-            decode(&[ParamType::String], &message).expect("interactor: could not decode message");
+        let decoded: Vec<RToken> = decode(&[ParamType::String], &message)
+            .expect("message_handler: could not decode message");
         self.recent_message = decoded[0].to_string();
-
         env::log_str(&format!("{:?} : {:?} : {:?}", token_sent, amount, message));
         let mut added_amount = amount;
         let res = self.token_amount_mp.get(&token_sent);

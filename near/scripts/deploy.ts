@@ -11,14 +11,14 @@ const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
 //╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk"                          ─╯
-export async function deployVoyager() {
+export async function deploy() {
   try {
     const store = new DeploymentStore();
     let { net, env, args, contract } = parseCommandLineArgs(process.argv);
     if (!env) {
-      if (!process.env.NEAR_NETWORK)
-        throw new Error("Please add NEAR_NETWORK to .env file, or pass --env 'testnet'");
-      env = process.env.NEAR_NETWORK;
+      if (!process.env.ROUTER_NETWORK)
+        throw new Error("Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'");
+      env = process.env.ROUTER_NETWORK;
     }
     const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
     if (!signerAddress)
@@ -27,10 +27,10 @@ export async function deployVoyager() {
     if (!net) net = "testnet";
     const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
 
-    if (!contract) contract = "trustless_voyager"
-    if (contract != "trustless_voyager" && contract != "token" && contract != "interactor") throw new Error("contract should be '--contract trustless_voyager' or '--contract token' or '--contract interactor'")
+    if (!contract) contract = "asset_forwarder"
+    if (contract != "asset_forwarder" && contract != "token" && contract != "message_handler") throw new Error("contract should be '--contract asset_forwarder' or '--contract token' or '--contract message_handler'")
 
-    if (contract == "trustless_voyager") {
+    if (contract == "asset_forwarder") {
       if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
       if (cargs.length == 2)
         cargs.push(await getGateway());
@@ -67,11 +67,12 @@ export async function deployVoyager() {
     }
 
 
-    if (contract == "interactor") {
-      // ts-node ./scripts/deploy.ts --contract "interactor"  --args "trustless_voyager1693261788125.powxconsensus.testnet"
-      if (cargs.length == 1) args = { voyager_gateway: cargs[0] };
-      else
-        throw new Error("length != 1 or pass voyager gateway");
+    if (contract == "message_handler") {
+      // ts-node ./scripts/deploy.ts --contract "message_handler" --args "asset_forwarder1694710665700.powxconsensus.testnet"
+      if (cargs.length) args = { gateway: cargs[0] };
+      else {
+        throw new Error("length != 1 or pass asset forwarder gateway");
+      }
     }
 
     const connectionConfig = {
@@ -128,4 +129,4 @@ export async function deployVoyager() {
   }
 }
 
-deployVoyager();
+deploy();

@@ -179,12 +179,12 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let initial_balance: u128 = 10_u128.pow(24);
     register_all_involved_accounts_for_token(
         worker,
         &token,
-        vec![voyager.id(), recipient_account.id()],
+        vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
     mint_token(
@@ -198,7 +198,6 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -209,15 +208,15 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
         depositor,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
-    let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
+    let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
 
     let exec_record_before: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -228,7 +227,7 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
         .unwrap();
 
     let exec_record_after: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     if exec_record_before.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_before is true"));
@@ -250,15 +249,14 @@ async fn cannot_relay_with_invalid_data(
     let root_account_id: &AccountId = root_account.id();
 
     let recipient_account: Account = worker.dev_create_account().await?;
-
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
 
     register_all_involved_accounts_for_token(
         worker,
         &token,
-        vec![voyager.id(), recipient_account.id()],
+        vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
     mint_token(
@@ -271,13 +269,11 @@ async fn cannot_relay_with_invalid_data(
     let amount: u128 = 1000000_u128;
     let tx_type: u64 = 2;
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
 
     let tx_type_token: Token = Token::Uint(U256::from(tx_type));
     let depositor_token: Token = Token::Bytes(depositor);
-    let router_address_token: Token = Token::Bytes(router_address);
 
-    let relay_data_token: Token = Token::Tuple(vec![depositor_token, router_address_token]);
+    let relay_data_token: Token = Token::Tuple(vec![depositor_token]);
 
     let encoded_payload: Vec<u8> = encode(&[tx_type_token, relay_data_token]);
     let user_ft_balance_before: serde_json::Value =
@@ -286,7 +282,7 @@ async fn cannot_relay_with_invalid_data(
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(encoded_payload)
         }))
@@ -314,13 +310,13 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
     register_all_involved_accounts_for_token(
         worker,
         &token,
-        vec![voyager.id(), recipient_account.id()],
+        vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
     mint_token(
@@ -334,7 +330,6 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -345,15 +340,15 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         depositor,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
-    let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
+    let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
 
     let exec_record_before: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg.clone())
         }))
@@ -364,7 +359,7 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         .unwrap();
 
     let exec_record_after: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     if exec_record_before.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_before is true"));
@@ -380,7 +375,7 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -410,7 +405,7 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
@@ -418,13 +413,13 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
     register_all_involved_accounts_for_token(
         worker,
         &token,
-        vec![voyager.id(), recipient_account.id()],
+        vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
     register_all_involved_accounts_for_token(
         worker,
         &another_token,
-        vec![voyager.id(), recipient_account.id()],
+        vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
     mint_token(
@@ -445,7 +440,6 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -463,7 +457,7 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
     root_account
         .call(another_token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg.clone())
         }))
@@ -490,15 +484,15 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
 async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let user_native_balance_before: u128 = get_near_balance(&root_account).await?;
-    let voyager_native_balance_before: u128 = get_near_balance(&voyager.as_account()).await?;
+    let asset_forwarder_native_balance_before: u128 =
+        get_near_balance(&asset_forwarder.as_account()).await?;
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -509,12 +503,12 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         depositor,
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
-    let msg_hash: Bytes32 = get_msg_hash(relay_data, voyager.id().to_owned());
+    let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
     let exec_record_before: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -527,10 +521,11 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         .unwrap();
 
     let exec_record_after: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     let user_native_balance_after: u128 = get_near_balance(&root_account).await?;
-    let voyager_native_balance_after: u128 = get_near_balance(&voyager.as_account()).await?;
+    let asset_forwarder_native_balance_after: u128 =
+        get_near_balance(&asset_forwarder.as_account()).await?;
 
     if exec_record_before.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_before is true"));
@@ -546,9 +541,9 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         ));
     }
 
-    if voyager_native_balance_before >= voyager_native_balance_after {
+    if asset_forwarder_native_balance_before >= asset_forwarder_native_balance_after {
         return anyhow::Result::Err(anyhow::format_err!(
-            "i_relay_near successful but voyager native balance decreased"
+            "i_relay_near successful but asset_forwarder native balance decreased"
         ));
     }
 
@@ -561,21 +556,19 @@ async fn cannot_relay_native_with_invalid_data(
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let amount: u128 = 1000000_u128;
     let deposit_id: u64 = 1;
     let dest_token: String = "native".to_string();
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
 
     let src_chain_id_bytes_token: Token = Token::FixedBytes(CHAIN_ID_VEC.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(deposit_id));
     let dest_token_token: Token = Token::String(dest_token);
     let recipient_token: Token = Token::Bytes(recipient);
     let depositor_token: Token = Token::Bytes(depositor);
-    let router_address_token: Token = Token::Bytes(router_address);
 
     let relay_data_token: Token = Token::Tuple(vec![
         src_chain_id_bytes_token,
@@ -583,13 +576,11 @@ async fn cannot_relay_native_with_invalid_data(
         dest_token_token,
         recipient_token,
         depositor_token,
-        router_address_token,
     ]);
-
     let encoded_payload: Vec<u8> = encode(&[relay_data_token]);
 
     let res = root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -613,12 +604,11 @@ async fn cannot_relay_native_with_invalid_data(
 async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -631,7 +621,7 @@ async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
 
     let res = root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -649,7 +639,7 @@ async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(
     }
 
     let res = root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -676,12 +666,11 @@ async fn cannot_relay_near_with_ft_address(
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
@@ -693,7 +682,7 @@ async fn cannot_relay_near_with_ft_address(
     };
     let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
     let res = root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -716,9 +705,9 @@ async fn cannot_relay_near_with_ft_address(
 }
 
 //utils
-const TRUSTLESS_VOYAGER_WASM_FILEPATH: &str = "artifacts/trustless_voyager.wasm";
+const ASSET_FORWARDER_WASM_FILEPATH: &str = "artifacts/asset_forwarder.wasm";
 const TOKEN_WASM_FILEPATH: &str = "artifacts/token.wasm";
-const INTERACTOR_WASM_FILEPATH: &str = "artifacts/interactor.wasm";
+const MESSAGE_HANDLER_WASM_FILEPATH: &str = "artifacts/message_handler.wasm";
 
 const CHAIN_ID: &str = "near-testnet";
 const ROUTER_MIDDLEWARE_BASE: &str = "middleware";
@@ -746,11 +735,11 @@ async fn get_ft_balance(
 
 async fn get_exec_record(
     worker: &Worker<Sandbox>,
-    voyager: &Contract,
+    asset_forwarder: &Contract,
     msg_hash: [u8; 32],
 ) -> anyhow::Result<serde_json::Value> {
     let result: serde_json::Value = worker
-        .view(voyager.id(), "get_execute_record")
+        .view(asset_forwarder.id(), "get_execute_record")
         .args_json(json!({ "message_hash": msg_hash }))
         .await?
         .json()?;
@@ -758,15 +747,18 @@ async fn get_exec_record(
     Ok(result)
 }
 
-async fn deploy_voyager(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
+async fn deploy_asset_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager_wasm: Vec<u8> = std::fs::read(TRUSTLESS_VOYAGER_WASM_FILEPATH)?;
+    let asset_forwarder_wasm: Vec<u8> = std::fs::read(ASSET_FORWARDER_WASM_FILEPATH)?;
 
-    let voyager_account: Account = worker.dev_create_account().await?;
-    let voyager: Contract = voyager_account.deploy(&voyager_wasm).await?.result;
+    let asset_forwarder_account: Account = worker.dev_create_account().await?;
+    let asset_forwarder: Contract = asset_forwarder_account
+        .deploy(&asset_forwarder_wasm)
+        .await?
+        .result;
 
-    let voyager_initialization = root_account
-        .call(voyager.id(), "new")
+    let asset_forwarder_initialization = root_account
+        .call(asset_forwarder.id(), "new")
         .args_json(json!({
                 "chain_id": CHAIN_ID,
                 "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
@@ -775,11 +767,11 @@ async fn deploy_voyager(worker: &Worker<Sandbox>) -> anyhow::Result<Contract> {
         .transact()
         .await?;
 
-    if voyager_initialization.is_failure() {
-        voyager_initialization.unwrap();
+    if asset_forwarder_initialization.is_failure() {
+        asset_forwarder_initialization.unwrap();
     }
 
-    Ok(voyager)
+    Ok(asset_forwarder)
 }
 
 async fn deploy_token(
@@ -811,19 +803,19 @@ async fn deploy_token(
     Ok(token)
 }
 
-async fn deploy_interactor(
+async fn deploy_message_handler(
     worker: &Worker<Sandbox>,
-    gateway: &AccountId,
+    // gateway: &AccountId,
 ) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
-    let interactor_wasm: Vec<u8> = std::fs::read(INTERACTOR_WASM_FILEPATH)?;
+    let message_handler_wasm: Vec<u8> = std::fs::read(MESSAGE_HANDLER_WASM_FILEPATH)?;
 
     let token_account: Account = worker.dev_create_account().await?;
-    let interactor: Contract = token_account.deploy(&interactor_wasm).await?.result;
+    let message_handler: Contract = token_account.deploy(&message_handler_wasm).await?.result;
 
     let initialization = root_account
-        .call(interactor.id(), "new")
-        .args_json(json!({ "voyager_gateway": gateway }))
+        .call(message_handler.id(), "new")
+        .args_json(json!({ "gateway": "gateway" }))
         .transact()
         .await?;
 
@@ -831,7 +823,7 @@ async fn deploy_interactor(
         initialization.unwrap();
     }
 
-    Ok(interactor)
+    Ok(message_handler)
 }
 
 async fn mint_token(
@@ -998,13 +990,16 @@ fn bytes32(vec_u8: Vec<u8>) -> Result<[u8; 32], String> {
 async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
+    let message_handler = deploy_message_handler(worker).await?;
     let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let voyager: Contract = deploy_voyager(worker).await?;
-    let interactor = deploy_interactor(worker, voyager.id()).await?;
-
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let initial_balance: u128 = 10_u128.pow(24);
-    register_all_involved_accounts_for_token(worker, &token, vec![voyager.id(), interactor.id()])
-        .await?;
+    register_all_involved_accounts_for_token(
+        worker,
+        &token,
+        vec![asset_forwarder.id(), message_handler.id()],
+    )
+    .await?;
     mint_token(
         worker,
         &token,
@@ -1013,33 +1008,9 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
     )
     .await?;
 
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-    mint_token(
-        worker,
-        &token,
-        voyager.id(),
-        initial_balance.clone().to_string(),
-    )
-    .await?;
-
     let amount = 1000000_u128;
-    let recipient: Vec<u8> = interactor.id().as_bytes().to_vec();
+    let recipient: Vec<u8> = message_handler.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayDataMessage = RelayDataMessage {
         amount: U128(amount),
@@ -1051,15 +1022,16 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         message: vec![1, 2, 3, 4, 5, 6, 7, 8, 9],
     };
     let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);
-    let msg_hash: Bytes32 = get_irelay_message_msg_hash(relay_data, voyager.id().to_owned());
+    let msg_hash: Bytes32 =
+        get_irelay_message_msg_hash(relay_data, asset_forwarder.id().to_owned());
 
     let exec_record_before: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
-            "receiver_id": voyager.id(),
+            "receiver_id": asset_forwarder.id(),
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
@@ -1070,7 +1042,7 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         .unwrap();
 
     let exec_record_after: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     if exec_record_before.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_before is true"));
@@ -1086,16 +1058,16 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
 async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let voyager: Contract = deploy_voyager(worker).await?;
-    let interactor = deploy_interactor(worker, voyager.id()).await?;
+    let message_handler = deploy_message_handler(worker).await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
     let user_native_balance_before: u128 = get_near_balance(&root_account).await?;
-    let voyager_native_balance_before: u128 = get_near_balance(&voyager.as_account()).await?;
+    let asset_forwarder_native_balance_before: u128 =
+        get_near_balance(&asset_forwarder.as_account()).await?;
 
     let amount = 1000000_u128;
-    let recipient: Vec<u8> = interactor.id().as_bytes().to_vec();
+    let recipient: Vec<u8> = message_handler.id().as_bytes().to_vec();
     let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
-    let router_address: Vec<u8> = "router_address".as_bytes().to_vec();
     let forwarder_address = "forwarder_address".to_string();
     let message: Vec<u8> = vec![1, 2, 3, 4, 5];
 
@@ -1109,12 +1081,13 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
         message,
     };
     let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);
-    let msg_hash: Bytes32 = get_irelay_message_msg_hash(relay_data, voyager.id().to_owned());
+    let msg_hash: Bytes32 =
+        get_irelay_message_msg_hash(relay_data, asset_forwarder.id().to_owned());
     let exec_record_before: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     root_account
-        .call(voyager.id(), "ft_on_transfer")
+        .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
             "sender_id": root_account.id(),
             "amount": amount.to_string(),
@@ -1127,10 +1100,11 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
         .unwrap();
 
     let exec_record_after: serde_json::Value =
-        get_exec_record(worker, &voyager, msg_hash.clone()).await?;
+        get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
 
     let user_native_balance_after: u128 = get_near_balance(&root_account).await?;
-    let voyager_native_balance_after: u128 = get_near_balance(&voyager.as_account()).await?;
+    let asset_forwarder_native_balance_after: u128 =
+        get_near_balance(&asset_forwarder.as_account()).await?;
 
     if exec_record_before.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_before is true"));
@@ -1146,9 +1120,9 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
         ));
     }
 
-    if voyager_native_balance_before >= voyager_native_balance_after {
+    if asset_forwarder_native_balance_before >= asset_forwarder_native_balance_after {
         return anyhow::Result::Err(anyhow::format_err!(
-            "i_relay_near successful but voyager native balance decreased"
+            "i_relay_near successful but asset_forwarder native balance decreased"
         ));
     }
 
