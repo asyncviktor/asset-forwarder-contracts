@@ -15,14 +15,14 @@ interface IAssetForwarder {
         address depositor
     );
 
-    event USDCDeposited(
+    event iUSDCDeposited(
         uint256 partnerId,
         uint256 amount,
         bytes32 destChainIdBytes,
         uint256 depositId,
         uint256 usdcNonce,
         address srcToken,
-        bytes recipient,
+        bytes32 recipient,
         address depositor
     );
 

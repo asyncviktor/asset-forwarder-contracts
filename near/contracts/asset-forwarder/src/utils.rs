@@ -211,7 +211,7 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
             ParamType::FixedBytes(32), // dest_chain_id_bytes
             ParamType::Bytes,          // recipient
             ParamType::String,         // src_token
-            ParamType::Uint(128),      // dest_amount
+            ParamType::Uint(256),      // dest_amount
         ],
         &payload,
     );
@@ -265,7 +265,7 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
             ParamType::FixedBytes(32), // dest_chain_id_bytes
             ParamType::Bytes,          // recipient
             ParamType::String,         // src_token
-            ParamType::Uint(128),      // dest_amount
+            ParamType::Uint(256),      // dest_amount
             ParamType::Bytes,          // message
         ],
         &payload,

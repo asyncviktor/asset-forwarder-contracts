@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import "@openzeppelin/contracts-upgradeable/utils/math/MathUpgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/utils/math/SafeMathUpgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/utils/math/MathUpgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/utils/math/SafeMathUpgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 import "../UniversalERC20.sol";
 
 interface IUniswapV2Exchange {
@@ -38,15 +38,7 @@ library UniswapV2ExchangeLib {
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
         uint256 amountIn
-    )
-        internal
-        view
-        returns (
-            uint256 result,
-            bool needSync,
-            bool needSkim
-        )
-    {
+    ) internal view returns (uint256 result, bool needSync, bool needSkim) {
         uint256 reserveIn = fromToken.universalBalanceOf(address(exchange));
         uint256 reserveOut = destToken.universalBalanceOf(address(exchange));
         (uint112 reserve0, uint112 reserve1, ) = exchange.getReserves();
@@ -57,8 +49,13 @@ library UniswapV2ExchangeLib {
         needSkim = !needSync && (reserveIn > reserve0 || reserveOut > reserve1);
 
         uint256 amountInWithFee = amountIn.mul(997);
-        uint256 numerator = amountInWithFee.mul(MathUpgradeable.min(reserveOut, reserve1));
-        uint256 denominator = MathUpgradeable.min(reserveIn, reserve0).mul(1000).add(amountInWithFee);
+        uint256 numerator = amountInWithFee.mul(
+            MathUpgradeable.min(reserveOut, reserve1)
+        );
+        uint256 denominator = MathUpgradeable
+            .min(reserveIn, reserve0)
+            .mul(1000)
+            .add(amountInWithFee);
         result = (denominator == 0) ? 0 : numerator.div(denominator);
     }
 }

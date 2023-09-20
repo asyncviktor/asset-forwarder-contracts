@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 
 interface IUniswapExchange {
-    function getEthToTokenInputPrice(uint256 ethSold) external view returns (uint256 tokensBought);
+    function getEthToTokenInputPrice(
+        uint256 ethSold
+    ) external view returns (uint256 tokensBought);
 
-    function getTokenToEthInputPrice(uint256 tokensSold) external view returns (uint256 ethBought);
+    function getTokenToEthInputPrice(
+        uint256 tokensSold
+    ) external view returns (uint256 ethBought);
 
-    function ethToTokenSwapInput(uint256 minTokens, uint256 deadline) external payable returns (uint256 tokensBought);
+    function ethToTokenSwapInput(
+        uint256 minTokens,
+        uint256 deadline
+    ) external payable returns (uint256 tokensBought);
 
     function tokenToEthSwapInput(
         uint256 tokensSold,

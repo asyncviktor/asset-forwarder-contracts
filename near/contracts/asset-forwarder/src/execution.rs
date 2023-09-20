@@ -122,10 +122,6 @@ impl AssetForwarder {
         dest_amount: U128,
     ) -> PromiseOrValue<U128> {
         require!(
-            dest_amount <= amount,
-            "i_send: invalid amount, dest_amount > amount"
-        );
-        require!(
             !self.deposit_lock,
             "i_send: deposit locked, please don't try to reenter"
         );
@@ -176,10 +172,6 @@ impl AssetForwarder {
         dest_amount: U128,
         message: Vec<u8>,
     ) -> PromiseOrValue<U128> {
-        require!(
-            dest_amount <= amount,
-            "ideposit_with_message: invalid amount, dest_amount > amount"
-        );
         require!(
             !self.deposit_with_message_lock,
             "ideposit_with_message: deposit with message locked"

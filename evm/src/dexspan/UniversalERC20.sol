@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
-
-import "@openzeppelin/contracts-upgradeable/utils/math/SafeMathUpgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/token/ERC20/utils/SafeERC20Upgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/utils/math/SafeMathUpgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
+import "openzeppelin-contracts-upgradeable/contracts-upgradeable/token/ERC20/utils/SafeERC20Upgradeable.sol";
 import "./libraries/TransferHelper.sol";
 
 library UniversalERC20 {
     using SafeMathUpgradeable for uint256;
     using SafeERC20Upgradeable for IERC20Upgradeable;
 
-    IERC20Upgradeable private constant ZERO_ADDRESS = IERC20Upgradeable(0x0000000000000000000000000000000000000000);
-    IERC20Upgradeable private constant ETH_ADDRESS = IERC20Upgradeable(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE);
+    IERC20Upgradeable private constant ZERO_ADDRESS =
+        IERC20Upgradeable(0x0000000000000000000000000000000000000000);
+    IERC20Upgradeable private constant ETH_ADDRESS =
+        IERC20Upgradeable(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE);
 
     function universalTransfer(
         IERC20Upgradeable token,
@@ -41,7 +42,10 @@ library UniversalERC20 {
         }
 
         if (isETH(token)) {
-            require(from == msg.sender && msg.value >= amount, "Wrong usage of ETH.universalTransferFrom()");
+            require(
+                from == msg.sender && msg.value >= amount,
+                "Wrong usage of ETH.universalTransferFrom()"
+            );
             if (to != address(this)) {
                 payable(address(uint160(to))).transfer(amount);
             }
@@ -53,7 +57,10 @@ library UniversalERC20 {
         }
     }
 
-    function universalTransferFromSenderToThis(IERC20Upgradeable token, uint256 amount) internal {
+    function universalTransferFromSenderToThis(
+        IERC20Upgradeable token,
+        uint256 amount
+    ) internal {
         if (amount == 0) {
             return;
         }
@@ -64,7 +71,12 @@ library UniversalERC20 {
                 payable(msg.sender).transfer(msg.value.sub(amount));
             }
         } else {
-            TransferHelper.safeTransferFrom(address(token), msg.sender, address(this), amount);
+            TransferHelper.safeTransferFrom(
+                address(token),
+                msg.sender,
+                address(this),
+                amount
+            );
         }
     }
 
@@ -91,7 +103,10 @@ library UniversalERC20 {
         }
     }
 
-    function universalBalanceOf(IERC20Upgradeable token, address who) internal view returns (uint256) {
+    function universalBalanceOf(
+        IERC20Upgradeable token,
+        address who
+    ) internal view returns (uint256) {
         if (isETH(token)) {
             return who.balance;
         } else {
@@ -100,10 +115,14 @@ library UniversalERC20 {
     }
 
     function isETH(IERC20Upgradeable token) internal pure returns (bool) {
-        return (address(token) == address(ZERO_ADDRESS) || address(token) == address(ETH_ADDRESS));
+        return (address(token) == address(ZERO_ADDRESS) ||
+            address(token) == address(ETH_ADDRESS));
     }
 
-    function eq(IERC20Upgradeable a, IERC20Upgradeable b) internal pure returns (bool) {
+    function eq(
+        IERC20Upgradeable a,
+        IERC20Upgradeable b
+    ) internal pure returns (bool) {
         return a == b || (isETH(a) && isETH(b));
     }
 }

@@ -12,7 +12,12 @@ import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
 
-contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwarder {
+contract AssetForwarder is
+    AccessControl,
+    ReentrancyGuard,
+    Pausable,
+    IAssetForwarder
+{
     using SafeERC20 for IERC20;
 
     string public chainId;
@@ -117,7 +122,7 @@ contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwa
     function iDepositUSDC(
         uint256 partnerId,
         bytes32 destChainIdBytes,
-        bytes memory recipient,
+        bytes32 recipient,
         uint256 amount
     ) external payable nonReentrant whenNotPaused {
         require(
@@ -125,7 +130,6 @@ contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwa
             "usdc not supported either on src on dst chain"
         );
         if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
-
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
@@ -134,11 +138,11 @@ contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwa
         uint64 nonce = tokenMessenger.depositForBurn(
             amount,
             destDetails[destChainIdBytes].domainId,
-            bytes32(recipient),
+            recipient,
             usdc
         ); // it will emit event DepositForBurn, returns nonce
 
-        emit USDCDeposited(
+        emit iUSDCDeposited(
             partnerId,
             amount,
             destChainIdBytes,
@@ -158,8 +162,7 @@ contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwa
         uint256 amount,
         uint256 destAmount
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE || destAmount > amount)
-            revert AmountTooLarge();
+        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
             if (amount != msg.value) revert InvalidAmount();
@@ -231,8 +234,7 @@ contract AssetForwarder is AccessControl, ReentrancyGuard, Pausable, IAssetForwa
         uint256 destAmount,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE || destAmount > amount)
-            revert AmountTooLarge();
+        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         if (srcToken == address(wrappedNativeToken)) {
             if (amount != msg.value) revert InvalidAmount();
