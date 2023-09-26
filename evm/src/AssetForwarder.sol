@@ -34,6 +34,12 @@ contract AssetForwarder is
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
     uint256 public MIN_GAS_THRESHHOLD;
+    uint256 public pauseStakeAmount;
+    uint256 public totalStakedAmount;
+    bool public isCommunityPauseEnabled = true;
+
+    event CommunityPaused(address indexed pauser, uint256 stakedAmount);
+
     error MessageAlreadyExecuted();
     error InvalidGateway();
     error InvalidRequestSender();
@@ -50,7 +56,9 @@ contract AssetForwarder is
         address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
         string memory _chainId,
-        uint _minGasThreshhold
+        uint _minGasThreshhold,
+        uint256 initialPauseStakeAmount
+ 
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
@@ -59,6 +67,7 @@ contract AssetForwarder is
         usdc = _usdcAddress;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
+        pauseStakeAmount = initialPauseStakeAmount;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
@@ -430,4 +439,29 @@ contract AssetForwarder is
             IERC20(token).balanceOf(address(this))
         );
     }
+
+    function updatePauseStakeAmount(uint256 newAmount) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(totalStakedAmount < pauseStakeAmount, "Withdraw staked amount first");
+        pauseStakeAmount = newAmount;
+    }
+
+    function toggleCommunityPause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        isCommunityPauseEnabled = !isCommunityPauseEnabled;
+    }
+
+    function communityPause() external payable whenNotPaused { 
+        require(isCommunityPauseEnabled, "Community pause is currently disabled");
+        require(msg.value == pauseStakeAmount, "Incorrect stake amount");
+        totalStakedAmount += msg.value;
+        emit CommunityPaused(msg.sender, msg.value); 
+        _pause();
+    }
+
+    function withdrawStakeAmount() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(address(this).balance >= totalStakedAmount, "Insufficient funds in contract");
+        uint256 withdrawalAmount = totalStakedAmount; 
+        totalStakedAmount = 0; 
+        payable(msg.sender).transfer(withdrawalAmount);
+    }
+
 }
