@@ -32,7 +32,6 @@
     "solidity"
   ],
   "license": "WTFPL",
-  "private": true,
   
   "scripts": {
     "lint": "prettier \"./**\" --write --ignore-unknown"
