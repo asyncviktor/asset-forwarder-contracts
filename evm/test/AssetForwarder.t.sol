@@ -63,7 +63,8 @@ contract AssetForwarderTest is Test {
             address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             chainId,
-            0
+            0,
+            1000000000000000000
         );
 
         interactor = new Interactor();
@@ -263,4 +264,38 @@ contract AssetForwarderTest is Test {
         uint count = dummy.count();
         assertEq(count, 1);
     }
+
+    function testUpdatePauseStakeAmount() public {
+        uint256 newAmount = 2 ether;
+        assetForwarder.updatePauseStakeAmount(newAmount);
+        assertEq(assetForwarder.pauseStakeAmount(), newAmount);
+    }
+
+    function testCommunityPauseDefault() public {
+        assertTrue(assetForwarder.isCommunityPauseEnabled());
+    }
+
+    function testToggleCommunityPause() public {
+
+        assetForwarder.toggleCommunityPause();
+        assertTrue(!assetForwarder.isCommunityPauseEnabled());
+        assetForwarder.toggleCommunityPause();
+        assertTrue(assetForwarder.isCommunityPauseEnabled());
+    }
+
+    function testCommunityPause() public {
+        assetForwarder.communityPause{value: 1 ether}();
+        assertTrue(assetForwarder.paused());
+        assertEq(assetForwarder.totalStakedAmount(), 1 ether);
+    }
+
+    function testWithdrawStakeAmount() public {
+        uint256 initialBalance = address(this).balance;
+        assetForwarder.communityPause{value: 1 ether}();
+        assetForwarder.withdrawStakeAmount();
+        assertEq(address(this).balance, initialBalance);
+    }
+
+    receive() external payable{}
+
 }
