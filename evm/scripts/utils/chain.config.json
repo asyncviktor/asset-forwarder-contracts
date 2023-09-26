@@ -1,12 +1,12 @@
 {
     "534353": {
-        "gateway": "0xfbE6D1e711CC2BC241dfa682CBbFF6D68bf62e67",
+        "gateway": "0x326d955E2B661880B4fb07C7260fa6019d3164F8",
         "weth": "0xa1ea0b2354f5a344110af2b6ad68e75545009a03",
         "tokenMessenger": ""
     },
     "5001": {
-        "gateway": "0xfbE6D1e711CC2BC241dfa682CBbFF6D68bf62e67",
-        "weth": "0x2C6db4f138A1336dB50Ab698cA70Cf99a37e1198",
+        "gateway": "0x326d955E2B661880B4fb07C7260fa6019d3164F8",
+        "weth": "0xdEAddEaDdeadDEadDEADDEAddEADDEAddead1111",
         "tokenMessenger": ""
     },
     "421613": {

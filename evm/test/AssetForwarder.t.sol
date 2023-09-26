@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.19;
+pragma solidity ^0.8.18;
 
-import "openzeppelin-contracts/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
 import "../src/mock/Native.sol";
 import "../src/AssetForwarder.sol";
@@ -233,8 +233,8 @@ contract AssetForwarderTest is Test {
 
         address recip = address(interactor);
 
-        IAssetForwarder.RelayDataMessage memory relayDataMessage = IAssetForwarder
-            .RelayDataMessage({
+        IAssetForwarder.RelayDataMessage
+            memory relayDataMessage = IAssetForwarder.RelayDataMessage({
                 amount: 1000,
                 srcChainId: bytes32("chainId"),
                 depositId: 1,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.19;
+pragma solidity ^0.8.18;
 
 /// @title Handles ERC20 deposits and deposit executions.
 /// @author Router Protocol.

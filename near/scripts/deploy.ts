@@ -17,7 +17,9 @@ export async function deploy() {
     let { net, env, args, contract } = parseCommandLineArgs(process.argv);
     if (!env) {
       if (!process.env.ROUTER_NETWORK)
-        throw new Error("Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'");
+        throw new Error(
+          "Please add ROUTER_NETWORK to .env file, or pass --env 'testnet'"
+        );
       env = process.env.ROUTER_NETWORK;
     }
     const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
@@ -27,13 +29,22 @@ export async function deploy() {
     if (!net) net = "testnet";
     const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
 
-    if (!contract) contract = "asset_forwarder"
-    if (contract != "asset_forwarder" && contract != "token" && contract != "message_handler") throw new Error("contract should be '--contract asset_forwarder' or '--contract token' or '--contract message_handler'")
+    if (!contract) contract = "asset_forwarder";
+    if (
+      contract != "asset_forwarder" &&
+      contract != "token" &&
+      contract != "message_handler"
+    )
+      throw new Error(
+        "contract should be '--contract asset_forwarder' or '--contract token' or '--contract message_handler'"
+      );
 
     if (contract == "asset_forwarder") {
-      if (cargs.length != 3 && cargs.length != 2) throw new Error(`Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`)
-      if (cargs.length == 2)
-        cargs.push(await getGateway());
+      if (cargs.length != 3 && cargs.length != 2)
+        throw new Error(
+          `Pass contract args as --args "chain_id,router_middleware_base,gateway | Note: gateway is optional"`
+        );
+      if (cargs.length == 2) cargs.push(await getGateway());
       args = {
         chain_id: cargs[0],
         router_middleware_base: cargs[1],
@@ -43,14 +54,14 @@ export async function deploy() {
 
     if (contract == "token") {
       //❯ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18"
-      if (cargs.length != 3) throw new Error(`Pass contract args as --args "name,symbol,decimals"`)
+      if (cargs.length != 3)
+        throw new Error(`Pass contract args as --args "name,symbol,decimals"`);
       args = {
         name: cargs[0],
         symbol: cargs[1],
         decimals: Number(cargs[2]),
       };
     }
-
 
     const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
       CREDENTIALS_PATH
@@ -65,7 +76,6 @@ export async function deploy() {
       // adds the keyPair you created to keyStore
       await myKeyStore.setKey(env, signerAddress, keyPair);
     }
-
 
     if (contract == "message_handler") {
       // ts-node ./scripts/deploy.ts --contract "message_handler" --args "asset_forwarder1694710665700.powxconsensus.testnet"
@@ -89,7 +99,7 @@ export async function deploy() {
 
     const timestamp = Date.now();
     const contractKeyPair = nearAPI.KeyPair.fromRandom("ed25519");
-    const contractAddress = contract + timestamp + "." + signerAddress;
+    const contractAddress = contract + "_alpha." + signerAddress;
 
     await account.createAccount(
       contractAddress, // new account name
@@ -107,7 +117,7 @@ export async function deploy() {
     console.log(`${contract} deployment status: `, C11.status);
     console.log(`Deployed ${contract} to `, contractAddress);
 
-    await store.store(env, cargs[0], contract, "", contractAddress)
+    await store.store(env, cargs[0], contract, "", contractAddress);
 
     const contractInstance: any = new nearAPI.Contract(
       account,

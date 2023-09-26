@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.19;
+pragma solidity ^0.8.18;
 import "../interfaces/IMessageHandler.sol";
 
-contract Interactor is IMessageHandler{
+contract Interactor is IMessageHandler {
     function handleMessage(
         address tokenSent,
         uint256 amount,
@@ -13,10 +13,9 @@ contract Interactor is IMessageHandler{
             (address, bytes)
         );
 
-        bytes memory payload = abi.encodeWithSelector(
-            0x2d1e0c02,
-            data
+        bytes memory payload = abi.encodeWithSelector(0x2d1e0c02, data);
+        (bool success, bytes memory returnData) = address(stakingContract).call(
+            payload
         );
-        (bool success, bytes memory returnData) = address(stakingContract).call(payload);
     }
 }

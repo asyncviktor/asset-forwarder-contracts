@@ -20,3 +20,5 @@ typechain
 .DS_Store
 
 deployment
+
+build/contracts
