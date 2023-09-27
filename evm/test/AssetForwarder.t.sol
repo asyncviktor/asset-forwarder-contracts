@@ -265,10 +265,10 @@ contract AssetForwarderTest is Test {
         assertEq(count, 1);
     }
 
+
     function testUpdatePauseStakeAmount() public {
-        uint256 newAmount = 2 ether;
-        assetForwarder.updatePauseStakeAmount(newAmount);
-        assertEq(assetForwarder.pauseStakeAmount(), newAmount);
+        assetForwarder.update(address(0), 3, "", 2);
+        assertEq(assetForwarder.pauseStakeAmount(), 2);
     }
 
     function testCommunityPauseDefault() public {
