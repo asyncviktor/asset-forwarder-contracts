@@ -76,11 +76,19 @@ contract AssetForwarder is
     function update(
         address value,
         uint index,
-        bytes calldata value2
+        bytes calldata value2,
+        uint256 amount
     ) public onlyRole(RESOURCE_SETTER) {
-        if (index == 1) gatewayContract = value;
-        else if (index == 2) routerMiddlewareBase = keccak256(value2);
+        if (index == 1) {
+            gatewayContract = value;
+        } else if (index == 2) {
+            routerMiddlewareBase = keccak256(value2);
+        } else if (index == 3) {
+            require(totalStakedAmount < pauseStakeAmount, "Withdraw stakedAmount");
+            pauseStakeAmount = amount;
+        }
     }
+
 
     function updateChainId(
         string memory _newChainId
@@ -440,25 +448,20 @@ contract AssetForwarder is
         );
     }
 
-    function updatePauseStakeAmount(uint256 newAmount) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(totalStakedAmount < pauseStakeAmount, "Withdraw staked amount first");
-        pauseStakeAmount = newAmount;
-    }
-
     function toggleCommunityPause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         isCommunityPauseEnabled = !isCommunityPauseEnabled;
     }
 
     function communityPause() external payable whenNotPaused { 
-        require(isCommunityPauseEnabled, "Community pause is currently disabled");
-        require(msg.value == pauseStakeAmount, "Incorrect stake amount");
+        require(isCommunityPauseEnabled, "Community pause is disabled");
+        require(msg.value == pauseStakeAmount, "Incorrect stakeAmount");
         totalStakedAmount += msg.value;
         emit CommunityPaused(msg.sender, msg.value); 
         _pause();
     }
 
     function withdrawStakeAmount() external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(address(this).balance >= totalStakedAmount, "Insufficient funds in contract");
+        require(address(this).balance >= totalStakedAmount, "Insufficient funds");
         uint256 withdrawalAmount = totalStakedAmount; 
         totalStakedAmount = 0; 
         payable(msg.sender).transfer(withdrawalAmount);
