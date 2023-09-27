@@ -94,4 +94,27 @@ impl AssetForwarder {
 
         contract
     }
+
+    #[private]
+    #[init(ignore_state)]
+    pub fn migrate() -> Self {
+        let old_state: AssetForwarder = env::state_read().expect("failed");
+        let contract: AssetForwarder = Self {
+            chain_id: old_state.chain_id,
+            router_middleware_base: old_state.router_middleware_base,
+            gateway: old_state.gateway,
+            deposit_nonce: old_state.deposit_nonce,
+            execute_record: old_state.execute_record,
+            roles: old_state.roles,
+            paused: old_state.paused,
+            deposit_lock: old_state.deposit_lock,
+            relay_lock: old_state.relay_lock,
+            forwarder_balances: old_state.forwarder_balances,
+            forwarder_withdraw_refund_lock: old_state.forwarder_withdraw_refund_lock,
+            deposit_with_message_lock: old_state.deposit_with_message_lock,
+            deposit_info_lock: old_state.deposit_info_lock,
+            relay_with_message_lock: old_state.relay_with_message_lock,
+        };
+        contract
+    }
 }

@@ -329,6 +329,8 @@ impl AssetForwarder {
             return Promise::new(recipient)
                 .transfer(u128::from(data.amount))
                 .then(Self::ext(env::current_account_id()).i_relay_callback(
+                    relay_data.deposit_id,
+                    relay_data.src_chain_id,
                     relay_data.dest_token,
                     relay_data.amount,
                     msg_hash,
@@ -349,6 +351,8 @@ impl AssetForwarder {
             .with_static_gas(Gas(10 * TGAS))
             .ft_transfer(recipient, data.amount, None)
             .then(Self::ext(env::current_account_id()).i_relay_callback(
+                relay_data.deposit_id,
+                relay_data.src_chain_id,
                 relay_data.dest_token,
                 relay_data.amount,
                 msg_hash,
@@ -361,8 +365,10 @@ impl AssetForwarder {
     #[private]
     pub fn i_relay_callback(
         &mut self,
+        deposit_id: U128,
+        src_chain_id: Bytes32,
         dest_token: AccountId,
-        amount: U128,
+        dest_amount: U128,
         msg_hash: Bytes32,
         token_payer: AccountId,
         forwarder_router_address: String,
@@ -384,6 +390,10 @@ impl AssetForwarder {
                     forwarder: token_payer,
                     forwarder_router_address,
                     nonce: new_nonce,
+                    deposit_id,
+                    src_chain_id,
+                    dest_token,
+                    dest_amount,
                 }]));
                 env::log_str(&funds_paid_event.to_string());
                 Self::set_relay_lock(self);
@@ -395,12 +405,12 @@ impl AssetForwarder {
                 if dest_token == AccountId::from_str("native").unwrap() {
                     //if  native refund native
                     promise = Promise::new(token_payer)
-                        .transfer(u128::from(amount))
+                        .transfer(u128::from(dest_amount))
                         .into();
                 } else {
                     promise = token::ext(dest_token)
                         .with_attached_deposit(1)
-                        .ft_transfer(token_payer, amount, None)
+                        .ft_transfer(token_payer, dest_amount, None)
                         .into();
                 }
                 Self::set_relay_lock(self);
@@ -609,6 +619,10 @@ impl AssetForwarder {
                 nonce: new_nonce,
                 exec_data,
                 exec_flag,
+                deposit_id: relay_data.deposit_id,
+                src_chain_id: relay_data.src_chain_id,
+                dest_amount: relay_data.amount,
+                dest_token: relay_data.dest_token,
             }]));
 
         env::log_str(&irelay_fund_paid_with_message.to_string());
