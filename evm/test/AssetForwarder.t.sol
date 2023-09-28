@@ -267,8 +267,11 @@ contract AssetForwarderTest is Test {
 
 
     function testUpdatePauseStakeAmount() public {
-        assetForwarder.update(address(0), 3, "", 2);
-        assertEq(assetForwarder.pauseStakeAmount(), 2);
+        uint256 newMin = 1;
+        uint256 newMax = 10;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        assertEq(assetForwarder.pauseStakeAmountMin(), newMin);
+        assertEq(assetForwarder.pauseStakeAmountMax(), newMax);
     }
 
     function testCommunityPauseDefault() public {
@@ -287,6 +290,16 @@ contract AssetForwarderTest is Test {
         assetForwarder.communityPause{value: 1 ether}();
         assertTrue(assetForwarder.paused());
         assertEq(assetForwarder.totalStakedAmount(), 1 ether);
+    }
+
+    function testCommunityPause1() public {
+        uint256 newMin = 1;
+        uint256 newMax = 3;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        uint256 initialAmount = assetForwarder.pauseStakeAmountMin() + 1;
+        assetForwarder.communityPause{value: initialAmount}();
+        assertTrue(assetForwarder.paused());
+        assertEq(assetForwarder.totalStakedAmount(), initialAmount);
     }
 
     function testWithdrawStakeAmount() public {
