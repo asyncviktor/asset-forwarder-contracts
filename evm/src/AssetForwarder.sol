@@ -452,9 +452,9 @@ contract AssetForwarder is
 
     function communityPause() external payable whenNotPaused {
         // Check if msg.value is within the allowed range
-        require(msg.value >= pauseStakeAmountMin && msg.value <= pauseStakeAmountMax, "Stake amount out of range");
         require(isCommunityPauseEnabled, "Community pause is disabled");
-        
+        require(pauseStakeAmountMin !=0 && pauseStakeAmountMax !=0, "Set Stake Amount Range");  
+        require(msg.value >= pauseStakeAmountMin && msg.value <= pauseStakeAmountMax, "Stake amount out of range");   
         uint256 newTotalStakedAmount = totalStakedAmount + msg.value;
         totalStakedAmount = newTotalStakedAmount;
         

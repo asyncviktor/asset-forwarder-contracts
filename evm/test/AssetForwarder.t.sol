@@ -63,8 +63,7 @@ contract AssetForwarderTest is Test {
             address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             chainId,
-            0,
-            1000000000000000000
+            0
         );
 
         interactor = new Interactor();
@@ -286,27 +285,28 @@ contract AssetForwarderTest is Test {
         assertTrue(assetForwarder.isCommunityPauseEnabled());
     }
 
+
     function testCommunityPause() public {
-        assetForwarder.communityPause{value: 1 ether}();
+        uint256 newMin = 1;
+        uint256 newMax = 3;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        uint256 initialAmount1 = assetForwarder.pauseStakeAmountMin() + 1;
+        assetForwarder.communityPause{value: initialAmount1}();
         assertTrue(assetForwarder.paused());
-        assertEq(assetForwarder.totalStakedAmount(), 1 ether);
+        assertEq(assetForwarder.totalStakedAmount(), initialAmount1);
     }
 
-    function testCommunityPause1() public {
+    function testWithdrawStakeAmount() public {
+        
         uint256 newMin = 1;
         uint256 newMax = 3;
         assetForwarder.update(3, address(0), "", newMin, newMax);
         uint256 initialAmount = assetForwarder.pauseStakeAmountMin() + 1;
+        assertEq(initialAmount,2);  
         assetForwarder.communityPause{value: initialAmount}();
-        assertTrue(assetForwarder.paused());
-        assertEq(assetForwarder.totalStakedAmount(), initialAmount);
-    }
-
-    function testWithdrawStakeAmount() public {
         uint256 initialBalance = address(this).balance;
-        assetForwarder.communityPause{value: 1 ether}();
         assetForwarder.withdrawStakeAmount();
-        assertEq(address(this).balance, initialBalance);
+        assertEq(address(this).balance,initialBalance + initialAmount);
     }
 
     receive() external payable{}
