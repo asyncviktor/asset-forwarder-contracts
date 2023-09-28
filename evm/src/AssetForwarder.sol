@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/security/Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
@@ -34,7 +34,8 @@ contract AssetForwarder is
     bytes32 public constant PAUSER = keccak256("PAUSER");
     mapping(bytes32 => bool) public executeRecord;
     uint256 public MIN_GAS_THRESHHOLD;
-    uint256 public pauseStakeAmount;
+    uint256 public pauseStakeAmountMin;
+    uint256 public pauseStakeAmountMax;
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
@@ -56,9 +57,7 @@ contract AssetForwarder is
         address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
         string memory _chainId,
-        uint _minGasThreshhold,
-        uint256 initialPauseStakeAmount
- 
+        uint _minGasThreshhold
     ) {
         chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
@@ -67,28 +66,27 @@ contract AssetForwarder is
         usdc = _usdcAddress;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
-        pauseStakeAmount = initialPauseStakeAmount;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
     }
 
     function update(
-        address value,
         uint index,
-        bytes calldata value2,
-        uint256 amount
+        address _gatewayContract,
+        bytes calldata _routerMiddlewareBase,
+        uint256 minPauseStakeAmount,
+        uint256 maxPauseStakeAmount
     ) public onlyRole(RESOURCE_SETTER) {
         if (index == 1) {
-            gatewayContract = value;
+            gatewayContract = _gatewayContract;
         } else if (index == 2) {
-            routerMiddlewareBase = keccak256(value2);
+            routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         } else if (index == 3) {
-            require(totalStakedAmount < pauseStakeAmount, "Withdraw stakedAmount");
-            pauseStakeAmount = amount;
+            pauseStakeAmountMin = minPauseStakeAmount;
+            pauseStakeAmountMax = maxPauseStakeAmount;
         }
     }
-
 
     function updateChainId(
         string memory _newChainId
@@ -452,12 +450,17 @@ contract AssetForwarder is
         isCommunityPauseEnabled = !isCommunityPauseEnabled;
     }
 
-    function communityPause() external payable whenNotPaused { 
+    function communityPause() external payable whenNotPaused {
+        // Check if msg.value is within the allowed range
         require(isCommunityPauseEnabled, "Community pause is disabled");
-        require(msg.value == pauseStakeAmount, "Incorrect stakeAmount");
-        totalStakedAmount += msg.value;
-        emit CommunityPaused(msg.sender, msg.value); 
+        require(pauseStakeAmountMin !=0 && pauseStakeAmountMax !=0, "Set Stake Amount Range");  
+        require(msg.value >= pauseStakeAmountMin && msg.value <= pauseStakeAmountMax, "Stake amount out of range");   
+        uint256 newTotalStakedAmount = totalStakedAmount + msg.value;
+        totalStakedAmount = newTotalStakedAmount;
+        
         _pause();
+        
+        emit CommunityPaused(msg.sender, msg.value);
     }
 
     function withdrawStakeAmount() external onlyRole(DEFAULT_ADMIN_ROLE) {

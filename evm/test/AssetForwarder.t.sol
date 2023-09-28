@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
@@ -63,8 +63,7 @@ contract AssetForwarderTest is Test {
             address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             chainId,
-            0,
-            1000000000000000000
+            0
         );
 
         interactor = new Interactor();
@@ -267,8 +266,11 @@ contract AssetForwarderTest is Test {
 
 
     function testUpdatePauseStakeAmount() public {
-        assetForwarder.update(address(0), 3, "", 2);
-        assertEq(assetForwarder.pauseStakeAmount(), 2);
+        uint256 newMin = 1;
+        uint256 newMax = 10;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        assertEq(assetForwarder.pauseStakeAmountMin(), newMin);
+        assertEq(assetForwarder.pauseStakeAmountMax(), newMax);
     }
 
     function testCommunityPauseDefault() public {
@@ -283,17 +285,28 @@ contract AssetForwarderTest is Test {
         assertTrue(assetForwarder.isCommunityPauseEnabled());
     }
 
+
     function testCommunityPause() public {
-        assetForwarder.communityPause{value: 1 ether}();
+        uint256 newMin = 1;
+        uint256 newMax = 3;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        uint256 initialAmount1 = assetForwarder.pauseStakeAmountMin() + 1;
+        assetForwarder.communityPause{value: initialAmount1}();
         assertTrue(assetForwarder.paused());
-        assertEq(assetForwarder.totalStakedAmount(), 1 ether);
+        assertEq(assetForwarder.totalStakedAmount(), initialAmount1);
     }
 
     function testWithdrawStakeAmount() public {
+        
+        uint256 newMin = 1;
+        uint256 newMax = 3;
+        assetForwarder.update(3, address(0), "", newMin, newMax);
+        uint256 initialAmount = assetForwarder.pauseStakeAmountMin() + 1;
+        assertEq(initialAmount,2);  
+        assetForwarder.communityPause{value: initialAmount}();
         uint256 initialBalance = address(this).balance;
-        assetForwarder.communityPause{value: 1 ether}();
         assetForwarder.withdrawStakeAmount();
-        assertEq(address(this).balance, initialBalance);
+        assertEq(address(this).balance,initialBalance + initialAmount);
     }
 
     receive() external payable{}
