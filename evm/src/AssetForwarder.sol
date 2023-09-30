@@ -39,6 +39,11 @@ contract AssetForwarder is
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
+    address private constant ZERO_ADDRESS =
+        0x0000000000000000000000000000000000000000;
+    address private constant ETH_ADDRESS =
+        0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
+
     event CommunityPaused(address indexed pauser, uint256 stakedAmount);
 
     error MessageAlreadyExecuted();
@@ -119,6 +124,10 @@ contract AssetForwarder is
         }
     }
 
+    function isNative(address token) public pure returns (bool) {
+        return (token == ZERO_ADDRESS || token == ETH_ADDRESS);
+    }
+
     function setDestDetails(
         bytes32[] memory _destChainIdBytes,
         DestDetails[] memory _destDetails
@@ -177,9 +186,10 @@ contract AssetForwarder is
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (srcToken == address(wrappedNativeToken)) {
+        if (isNative(srcToken)) {
             if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
+            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -218,9 +228,10 @@ contract AssetForwarder is
             );
             return;
         }
-        if (srcToken == address(wrappedNativeToken)) {
+        if (isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
+            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -249,9 +260,10 @@ contract AssetForwarder is
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (srcToken == address(wrappedNativeToken)) {
+        if (isNative(srcToken)) {
             if (amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
+            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -453,21 +465,30 @@ contract AssetForwarder is
     function communityPause() external payable whenNotPaused {
         // Check if msg.value is within the allowed range
         require(isCommunityPauseEnabled, "Community pause is disabled");
-        require(pauseStakeAmountMin !=0 && pauseStakeAmountMax !=0, "Set Stake Amount Range");  
-        require(msg.value >= pauseStakeAmountMin && msg.value <= pauseStakeAmountMax, "Stake amount out of range");   
+        require(
+            pauseStakeAmountMin != 0 && pauseStakeAmountMax != 0,
+            "Set Stake Amount Range"
+        );
+        require(
+            msg.value >= pauseStakeAmountMin &&
+                msg.value <= pauseStakeAmountMax,
+            "Stake amount out of range"
+        );
         uint256 newTotalStakedAmount = totalStakedAmount + msg.value;
         totalStakedAmount = newTotalStakedAmount;
-        
+
         _pause();
-        
+
         emit CommunityPaused(msg.sender, msg.value);
     }
 
     function withdrawStakeAmount() external onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(address(this).balance >= totalStakedAmount, "Insufficient funds");
-        uint256 withdrawalAmount = totalStakedAmount; 
-        totalStakedAmount = 0; 
+        require(
+            address(this).balance >= totalStakedAmount,
+            "Insufficient funds"
+        );
+        uint256 withdrawalAmount = totalStakedAmount;
+        totalStakedAmount = 0;
         payable(msg.sender).transfer(withdrawalAmount);
     }
-
 }
