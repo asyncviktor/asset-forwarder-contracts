@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.18;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
@@ -264,7 +264,6 @@ contract AssetForwarderTest is Test {
         assertEq(count, 1);
     }
 
-
     function testUpdatePauseStakeAmount() public {
         uint256 newMin = 1;
         uint256 newMax = 10;
@@ -278,13 +277,11 @@ contract AssetForwarderTest is Test {
     }
 
     function testToggleCommunityPause() public {
-
         assetForwarder.toggleCommunityPause();
         assertTrue(!assetForwarder.isCommunityPauseEnabled());
         assetForwarder.toggleCommunityPause();
         assertTrue(assetForwarder.isCommunityPauseEnabled());
     }
-
 
     function testCommunityPause() public {
         uint256 newMin = 1;
@@ -297,18 +294,16 @@ contract AssetForwarderTest is Test {
     }
 
     function testWithdrawStakeAmount() public {
-        
         uint256 newMin = 1;
         uint256 newMax = 3;
         assetForwarder.update(3, address(0), "", newMin, newMax);
         uint256 initialAmount = assetForwarder.pauseStakeAmountMin() + 1;
-        assertEq(initialAmount,2);  
+        assertEq(initialAmount, 2);
         assetForwarder.communityPause{value: initialAmount}();
         uint256 initialBalance = address(this).balance;
         assetForwarder.withdrawStakeAmount();
-        assertEq(address(this).balance,initialBalance + initialAmount);
+        assertEq(address(this).balance, initialBalance + initialAmount);
     }
 
-    receive() external payable{}
-
+    receive() external payable {}
 }
