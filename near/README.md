@@ -1,138 +1,110 @@
-# Router's NEAR Gateway Contracts
+# Near Asset Forwarder
 
-Router NEAR Gateway contract will bridge NEAR chain with the Router Chain.
-We can deploy this gateway contract on NEAR chain.
+Near Asset Forwarder is a Solidity smart contract that enables trustless cross-chain token transfers from near to other supported chains. Users can deposit ft tokens on the near chain, which are then forwarded to the destination chain by the forwarder.
 
-## Overview
+# Installation and Setup
 
-The NEAR gateway contract implements three funcitonlity.
+## Requirements
 
-1. Send request to the Router chain or any other destination chain.
-2. Handle request from the Router chain or any other destination chain.
-3. Update Validator set on the gateway contact.
+Please install the following:
 
-## Please use the following instruction to setup, test and deploy the project
+- ```sh
+    $ curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
+  ```
 
-## Send Request to the Router Chain
+  Note: Required Cargo Verions: 1.69.0
 
-To send request to router chain the user contract need to call the following function
-and needs to provide the bridge contract address & payload bytes
+- ```sh
+   yarn install
+  ```
+
+## Build Contract
 
 ```sh
-# Gateway contract address variable
-Gateway public gatewayContract;
-
-# User/ Application contract constructor
-constructor(address gatewayAddress) {
-    gatewayContract = Gateway(gatewayAddress);
-}
-
-# example of send request to the Router chain
-function sendRequestToRouter(bytes memory payload, string memory routerBridgeContract) public payable {
-    # implement the business logic
-    gatewayContract.requestToRouter(payload, routerBridgeContract);
-}
+sh build.sh
 ```
 
-## Handle Request from the Router
+## Test
 
-To handle request coming from the router chain, the user contract needs to implement
-the following function in their contract
+#### ╰─ unit test
 
 ```sh
-function handleRequestFromRouter(string memory sender, bytes memory payload) external {
-    # implement the business logic
-}
+yarn test:unit-test
 ```
 
-In case of state update from the _requestFromRouter_ function we are emitting the following event
+#### ╰─ integration test: will test irelay, isend and ireceive
 
 ```sh
-# This is OutBound Request Acknowledgement event
-event EventOutboundAck(
-    uint256 ChainType,
-    string  ChainId,
-    uint256 OutboundTxNonce,
-    bytes   contractAckResponses,
-    uint8   exeCode,
-    bool    status
-);
+yarn test:integration-test
 ```
 
-Currently we are emitting this outbound acknowlegdement event in two cases only.
-The ChainType, ChainId, and OutboundTxNonce will have same values in all cases.
+#### ╰─ integration test: will test only irelay
 
-- When the txn is valid but It is getting executed past the timeout.
-  In this scenario, we will update the nonce mapping to 1 as executed and event will have the following values
-
-  ```
-  event EventOutboundAck(
-      ChainType,
-      ChainId,
-      OutboundTxNonce,
-      "",
-      3,
-      false
-  );
-  ```
-
-- When the txn is valid and executed its handler calls to user contract
-  In this scenario, we will update the nonce mapping to 1 as executed and event will have the following values
-  ```
-  event EventOutboundAck(
-      ChainType,
-      ChainId,
-      OutboundTxNonce,
-      data,
-      0,
-      success
-  );
-  ```
-  Here, data and success values are coming from the _handlerExecuteCalls_ funciton.
-  Data bytes can be decoded according to the success value. If it is true, then it will be
-  array of bool values and if it is false, then it will string value.
-
-## Update Validator Set
-
-This is used to update validator set on the gateway contract.
-This will be called by the router chain validator set only.
-
-## Setup
-
-```
-cd router-gateway-contracts/substrate
-rustup toolchain install nightly-2022-08-15
-rustup target add wasm32-unknown-unknown --toolchain nightly-2022-08-15
-rustup component add rust-src --toolchain nightly-2022-08-15
-cargo +nightly-2022-08-15 contract build
+```sh
+yarn test:integration-test:irelay
 ```
 
-## Run Tests
+#### ╰─ integration test: will test only isend
 
-Use the following commands to run the test cases:
-
-```
-cargo +nightly-2022-08-15 contract test
+```sh
+yarn test:integration-test:isend
 ```
 
-## Deploy Gateway Contract on live network
+#### ╰─ integration test: will test only ireceive
 
-Add gateway contract constructor arguments in args.json
-
-```
-cd router-gateway-contracts/substrate
-npx hardhat deploy --network <network>
+```sh
+yarn test:integration-test:ireceive
 ```
 
-## Verify GateWay Contract on a network
+## Deploy Asset Forwarder:
 
-```
-cd router-gateway-contracts/substrate
-npx hardhat verify --constructor-args <args-file-path> <gateway-contract-address> --network <network-name>
+╰─ ts-node ./scripts/deploy.ts --args "chain_id,middleware_contract,gateway_address"
+
+```sh
+e.g: ╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk,near.gateway.testnet"
 ```
 
-Example:-
+## Deploy Token:
 
+╰─ ts-node ./scripts/deploy.ts --contract "token" --args "name,symbol,decimal"
+
+```sh
+e.g: ╰─ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18"
 ```
-npx hardhat verify --constructor-args scripts/arguments.js 0x610aEe9387488398c25Aca6aDFBac662177DB24D --network polygonMumbai
+
+## Deploy Message Handler:
+
+╰─ ts-node ./scripts/deploy.ts --contract "message_handler" --args "forwarder_address"
+
+```sh
+e.g: ╰─ ts-node ./scripts/deploy.ts --contract "message_handler" --args "asset_forwarder1694710665700.powxconsensus.testnet"
+```
+
+## Contract Overview
+
+### Roles
+
+- `DEFAULT_ADMIN_ROLE`: This role has full administrative control over the contract. It is granted to the contract deployer.
+- `RESOURCE_SETTER`: Addresses with this role can update certain contract parameters, such as gatewayContract and routerMiddlewareBase.
+- `PAUSER`: Addresses with this role can pause and unpause the contract.
+
+### Asset Forwarder Entry Points
+
+**`ft_on_transfer`** : For all kind interaction related isend and irelay will done through this
+
+**`For ISend and IRelay`** :
+
+- for non-native token call ft_transfer_call on token contract with args, it will then call ft_on_tansfer for asset forwarder gateway
+- for native token directly call ft_on_tansfer on asset forwarder gateway contract with relevant args
+
+E.g: Try Below scripts to interact with forwarder contract:
+
+```sh
+ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder1694710665700.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend"
+
+ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder1694710665700.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_with_message"
+
+ ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder1694710665700.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay"
+
+ ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder1694710665700.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --message_handler "message_handler1694711499833.powxconsensus.testnet" --type "irelay_with_messsage"
 ```
