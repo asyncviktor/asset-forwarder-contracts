@@ -1,15 +1,14 @@
 {
-    "shasta": {
-      "chainId": "2494104990",
-      "fullNode": "https://api.shasta.trongrid.io",
-      "solidityNode": "https://api.shasta.trongrid.io",
-      "eventServer": "https://api.shasta.trongrid.io"
-    },
-    "nile": {
-      "chainId": "",
-      "fullNode": "https://api.nile.trongrid.io",
-      "solidityNode": "https://api.nile.trongrid.io",
-      "eventServer": "https://api.nile.trongrid.io"
-    }
+  "shasta": {
+    "chainId": "2494104990",
+    "fullNode": "https://api.shasta.trongrid.io",
+    "solidityNode": "https://api.shasta.trongrid.io",
+    "eventServer": "https://api.shasta.trongrid.io"
+  },
+  "nile": {
+    "chainId": "",
+    "fullNode": "https://api.nile.trongrid.io",
+    "solidityNode": "https://api.nile.trongrid.io",
+    "eventServer": "https://api.nile.trongrid.io"
   }
-  
+}

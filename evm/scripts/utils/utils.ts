@@ -5,13 +5,10 @@ import * as fs from "fs";
 import * as fse from "fs-extra";
 import { Interface } from "@ethersproject/abi";
 
-
 export class DeploymentStore {
   storePath: string = `deployment/deployments.json`;
 
-  constructor(
-    storePath?: string,
-  ) {
+  constructor(storePath?: string) {
     if (storePath) this.storePath = storePath;
     (async () => {
       try {
@@ -23,7 +20,7 @@ export class DeploymentStore {
       } catch (error) {
         console.error("Error creating file:", error);
       }
-    })()
+    })();
   }
 
   async store(
@@ -31,14 +28,14 @@ export class DeploymentStore {
     skey: string, //secondary key
     kname: string, //key name
     proxyAddr: string,
-    implementationAddr: string,
+    implementationAddr: string
   ) {
-    const deploymentData = await JSON.parse(fs.readFileSync(this.storePath, "utf-8"));
-    if (!deploymentData[pkey])
-      deploymentData[pkey] = {};
+    const deploymentData = await JSON.parse(
+      fs.readFileSync(this.storePath, "utf-8")
+    );
+    if (!deploymentData[pkey]) deploymentData[pkey] = {};
 
-    if (!deploymentData[pkey][skey])
-      deploymentData[pkey][skey] = {};
+    if (!deploymentData[pkey][skey]) deploymentData[pkey][skey] = {};
 
     deploymentData[pkey][skey][kname] = {
       proxy: proxyAddr,
@@ -59,8 +56,6 @@ export function parseCommandLineArgs(args: string[]): any {
   return parsedArgs;
 }
 
-
-
 export class ExtraTronWeb {
   tronWeb: any;
   chainId: string;
@@ -71,7 +66,12 @@ export class ExtraTronWeb {
     if (!this.privateKey) throw new Error("Add PRIVATE_KEY_SHASTA in .env");
 
     const { fullNode, solidityNode, eventServer, chainId } = config[net];
-    this.tronWeb = new TronWeb(fullNode, solidityNode, eventServer, this.privateKey);
+    this.tronWeb = new TronWeb(
+      fullNode,
+      solidityNode,
+      eventServer,
+      this.privateKey
+    );
     this.chainId = chainId;
   }
 
@@ -84,16 +84,25 @@ export class ExtraTronWeb {
   }
 
   async wait(txid: string, confirmationCount: number, pollingTime: number) {
-    let currentBlockNumber = (await this.tronWeb.trx.getCurrentBlock()).block_header.raw_data.number;
-    console.log("TxHash: ", txid, " Waiting for ", confirmationCount, " number of confirmation!!");
+    let currentBlockNumber = (await this.tronWeb.trx.getCurrentBlock())
+      .block_header.raw_data.number;
+    console.log(
+      "TxHash: ",
+      txid,
+      " Waiting for ",
+      confirmationCount,
+      " number of confirmation!!"
+    );
     //TODO: this will timeout after 30000sec
     while (true) {
       try {
         const transaction = await this.tronWeb.trx.getTransactionInfo(txid);
         if (transaction) {
-          if (transaction.receipt && transaction.receipt.result == "SUCCESS") return transaction; // tx got confirmed
-          if (transaction.blockNumber + confirmationCount < currentBlockNumber) return transaction;
-          await new Promise(resolve => setTimeout(resolve, pollingTime));
+          if (transaction.receipt && transaction.receipt.result == "SUCCESS")
+            return transaction; // tx got confirmed
+          if (transaction.blockNumber + confirmationCount < currentBlockNumber)
+            return transaction;
+          await new Promise((resolve) => setTimeout(resolve, pollingTime));
         }
       } catch (err) {
         continue;
@@ -102,9 +111,14 @@ export class ExtraTronWeb {
   }
 
   async signUnsignedTx(unsignedTransaction: any): Promise<any> {
-    const signedTransaction = await this.tronWeb.trx.sign(unsignedTransaction, this.privateKey);
+    const signedTransaction = await this.tronWeb.trx.sign(
+      unsignedTransaction,
+      this.privateKey
+    );
     // Add the wait method to the prototype of signedTx
-    let transactionResult = await this.tronWeb.trx.sendRawTransaction(signedTransaction);
+    let transactionResult = await this.tronWeb.trx.sendRawTransaction(
+      signedTransaction
+    );
     transactionResult = {
       ...transactionResult,
       wait: async (confirmationCount = 22, pollingTime = 2000) =>
@@ -114,24 +128,30 @@ export class ExtraTronWeb {
   }
 
   async deploy(l_args: Object): Promise<any> {
-    const unsignedTransaction = await this.tronWeb.transactionBuilder.createSmartContract(
-      l_args,
-      this.tronWeb.defaultAddress.base58, // hexstring or base58
-    );
+    const unsignedTransaction =
+      await this.tronWeb.transactionBuilder.createSmartContract(
+        l_args,
+        this.tronWeb.defaultAddress.base58 // hexstring or base58
+      );
 
     return await this.signUnsignedTx(unsignedTransaction);
   }
 
   async upgrade(
     l_args: any,
-    proxyAddr: string,
+    proxyAddr: string
   ): Promise<{
     txHash: string;
     impl: string;
   }> {
     const txResponse = await (await this.deploy(l_args)).wait();
-    const proxyInstance = this.tronWeb.contract(l_args.abi, this.fromHex(proxyAddr));
-    await proxyInstance.upgradeTo(this.fromHex(txResponse.contract_address)).send();
+    const proxyInstance = this.tronWeb.contract(
+      l_args.abi,
+      this.fromHex(proxyAddr)
+    );
+    await proxyInstance
+      .upgradeTo(this.fromHex(txResponse.contract_address))
+      .send();
 
     return {
       txHash: txResponse.tx,
@@ -145,7 +165,7 @@ export class ExtraTronWeb {
     opts: {
       initializer?: string | false;
       kind?: string;
-    } = {},
+    } = {}
   ): Promise<{
     impl: string;
     proxy: string;
@@ -155,7 +175,11 @@ export class ExtraTronWeb {
     //TODO: for now deploying all contract of kind uups
     const impl = await (await this.deploy(l_args)).wait();
 
-    const data = this.getInitializerData(new Interface(l_args.abi), parmas, opts.initializer);
+    const data = this.getInitializerData(
+      new Interface(l_args.abi),
+      parmas,
+      opts.initializer
+    );
     while (true) {
       //temp solution for timeout
       try {
@@ -189,12 +213,17 @@ export class ExtraTronWeb {
     });
   }
 
-  getInitializerData(contractInterface: Interface, args: unknown[], initializer?: string | false): string {
+  getInitializerData(
+    contractInterface: Interface,
+    args: unknown[],
+    initializer?: string | false
+  ): string {
     if (initializer === false) {
       return "0x";
     }
 
-    const allowNoInitialization = initializer === undefined && args.length === 0;
+    const allowNoInitialization =
+      initializer === undefined && args.length === 0;
     initializer = initializer ?? "initialize";
 
     try {
@@ -202,7 +231,10 @@ export class ExtraTronWeb {
       return contractInterface.encodeFunctionData(fragment, args);
     } catch (e: unknown) {
       if (e instanceof Error) {
-        if (allowNoInitialization && e.message.includes("no matching function")) {
+        if (
+          allowNoInitialization &&
+          e.message.includes("no matching function")
+        ) {
           return "0x";
         }
       }

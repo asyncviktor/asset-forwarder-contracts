@@ -124,7 +124,7 @@ contract AssetForwarder is
         }
     }
 
-    function isNative(address token) public pure returns (bool) {
+    function isNative(address token) internal pure returns (bool) {
         return (token == ZERO_ADDRESS || token == ETH_ADDRESS);
     }
 

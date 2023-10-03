@@ -1,6 +1,6 @@
 {
   "name": "@routerprotocol/asset-forwarder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The Cross Chain Asset Forwarder Solidity Contracts",
   "author": {
     "name": "Gaurav Agrawal",
