@@ -28,7 +28,7 @@ contract AssetForwarder is
     ITokenMessenger public tokenMessenger;
 
     uint256 public depositNonce;
-    mapping(bytes32 => DestDetails) destDetails;
+    mapping(bytes32 => DestDetails) public destDetails;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
