@@ -1,3 +1,4 @@
+use near_sdk::json_types::U128;
 use near_workspaces::{network::Sandbox, sandbox, Account, AccountId, Contract, Worker};
 use router_wasm_bindings::ethabi::{encode, ethereum_types::U256, Token};
 use serde_json::json;
@@ -259,9 +260,25 @@ async fn test_refund_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<(), a
 
     let asset_forwarder: Contract =
         deploy_asset_forwarder(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
+    let another_token: Contract = deploy_token(
+        worker,
+        "USDT",
+        "USDT",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -420,9 +437,25 @@ async fn test_refund_forwarder_when_balance_is_low(
 
     let asset_forwarder: Contract =
         deploy_asset_forwarder(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
+    let another_token: Contract = deploy_token(
+        worker,
+        "USDT",
+        "USDT",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -641,9 +674,25 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     let recipient_account: Account = worker.dev_create_account().await?;
     let asset_forwarder: Contract =
         deploy_asset_forwarder(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
+    let another_token: Contract = deploy_token(
+        worker,
+        "USDT",
+        "USDT",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -740,9 +789,25 @@ async fn test_forwarder_withdraw_refund(
 
     let asset_forwarder: Contract =
         deploy_asset_forwarder(worker, root_account.id().to_owned()).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
+    let another_token: Contract = deploy_token(
+        worker,
+        "USDT",
+        "USDT",
+        18,
+        U128(initial_balance),
+        root_account.id(),
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -996,6 +1061,8 @@ async fn deploy_token(
     token_name: &str,
     token_symbol: &str,
     token_decimals: u8,
+    supply: U128,
+    mint_to: &AccountId,
 ) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
     let token_wasm: Vec<u8> = std::fs::read(TOKEN_WASM_FILEPATH)?;
@@ -1009,6 +1076,8 @@ async fn deploy_token(
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
+                "mint_to":mint_to,
+                "supply":supply
         }))
         .transact()
         .await?;
@@ -1028,15 +1097,18 @@ async fn mint_token(
 ) -> anyhow::Result<()> {
     let root_account: Account = worker.root_account().unwrap();
 
-    root_account
-        .call(token.id(), "owner_mint")
-        .args_json(json!({
-            "account": to,
-            "amount": amount,
-        }))
-        .transact()
-        .await?
-        .unwrap();
+    if root_account.id() != to {
+        root_account
+            .call(token.id(), "ft_transfer")
+            .args_json(json!({
+                "receiver_id": to,
+                "amount": amount,
+            }))
+            .deposit(1)
+            .transact()
+            .await?
+            .unwrap();
+    }
 
     Ok(())
 }
@@ -1049,15 +1121,22 @@ async fn register_all_involved_accounts_for_token(
     let root_account: Account = worker.root_account().unwrap();
 
     for i in 0..involved_accounts.len() {
-        root_account
-            .call(token.id(), "register")
-            .args_json(json!({
-                "account": involved_accounts[i]
-            }))
-            .deposit(1)
-            .transact()
+        let result: serde_json::Value = worker
+            .view(token.id(), "storage_balance_of")
+            .args_json(json!({ "account_id": involved_accounts[i] }))
             .await?
-            .unwrap();
+            .json()?;
+        if result.is_null() {
+            root_account
+                .call(token.id(), "storage_deposit")
+                .args_json(json!({
+                    "account_id":involved_accounts[i]
+                }))
+                .deposit(1250000000000000000000)
+                .transact()
+                .await?
+                .unwrap();
+        }
     }
 
     Ok(())

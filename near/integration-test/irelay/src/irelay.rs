@@ -178,9 +178,17 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     register_all_involved_accounts_for_token(
         worker,
         &token,
@@ -250,8 +258,16 @@ async fn cannot_relay_with_invalid_data(
 
     let recipient_account: Account = worker.dev_create_account().await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -311,8 +327,16 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     register_all_involved_accounts_for_token(
         worker,
         &token,
@@ -406,9 +430,26 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
     let root_account_id: &AccountId = root_account.id();
     let recipient_account: Account = worker.dev_create_account().await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let another_token: Contract = deploy_token(worker, "USDT", "USDT", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    let another_token: Contract = deploy_token(
+        worker,
+        "USDT",
+        "USDT",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
 
     register_all_involved_accounts_for_token(
         worker,
@@ -774,35 +815,6 @@ async fn deploy_asset_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<Cont
     Ok(asset_forwarder)
 }
 
-async fn deploy_token(
-    worker: &Worker<Sandbox>,
-    token_name: &str,
-    token_symbol: &str,
-    token_decimals: u8,
-) -> anyhow::Result<Contract> {
-    let root_account: Account = worker.root_account().unwrap();
-    let token_wasm: Vec<u8> = std::fs::read(TOKEN_WASM_FILEPATH)?;
-
-    let token_account: Account = worker.dev_create_account().await?;
-    let token: Contract = token_account.deploy(&token_wasm).await?.result;
-
-    let initialization = root_account
-        .call(token.id(), "new")
-        .args_json(json!({
-                "name": token_name,
-                "symbol": token_symbol,
-                "decimals": token_decimals,
-        }))
-        .transact()
-        .await?;
-
-    if initialization.is_failure() {
-        initialization.unwrap();
-    }
-
-    Ok(token)
-}
-
 async fn deploy_message_handler(
     worker: &Worker<Sandbox>,
     // gateway: &AccountId,
@@ -826,6 +838,39 @@ async fn deploy_message_handler(
     Ok(message_handler)
 }
 
+async fn deploy_token(
+    worker: &Worker<Sandbox>,
+    token_name: &str,
+    token_symbol: &str,
+    token_decimals: u8,
+    supply: U128,
+    mint_to: &AccountId,
+) -> anyhow::Result<Contract> {
+    let root_account: Account = worker.root_account().unwrap();
+    let token_wasm: Vec<u8> = std::fs::read(TOKEN_WASM_FILEPATH)?;
+
+    let token_account: Account = worker.dev_create_account().await?;
+    let token: Contract = token_account.deploy(&token_wasm).await?.result;
+
+    let initialization = root_account
+        .call(token.id(), "new")
+        .args_json(json!({
+                "name": token_name,
+                "symbol": token_symbol,
+                "decimals": token_decimals,
+                "mint_to":mint_to,
+                "supply":supply
+        }))
+        .transact()
+        .await?;
+
+    if initialization.is_failure() {
+        initialization.unwrap();
+    }
+
+    Ok(token)
+}
+
 async fn mint_token(
     worker: &Worker<Sandbox>,
     token: &Contract,
@@ -834,15 +879,18 @@ async fn mint_token(
 ) -> anyhow::Result<()> {
     let root_account: Account = worker.root_account().unwrap();
 
-    root_account
-        .call(token.id(), "owner_mint")
-        .args_json(json!({
-            "account": to,
-            "amount": amount,
-        }))
-        .transact()
-        .await?
-        .unwrap();
+    if root_account.id() != to {
+        root_account
+            .call(token.id(), "ft_transfer")
+            .args_json(json!({
+                "receiver_id": to,
+                "amount": amount,
+            }))
+            .deposit(1)
+            .transact()
+            .await?
+            .unwrap();
+    }
 
     Ok(())
 }
@@ -855,15 +903,22 @@ async fn register_all_involved_accounts_for_token(
     let root_account: Account = worker.root_account().unwrap();
 
     for i in 0..involved_accounts.len() {
-        root_account
-            .call(token.id(), "register")
-            .args_json(json!({
-                "account": involved_accounts[i]
-            }))
-            .deposit(1)
-            .transact()
+        let result: serde_json::Value = worker
+            .view(token.id(), "storage_balance_of")
+            .args_json(json!({ "account_id": involved_accounts[i] }))
             .await?
-            .unwrap();
+            .json()?;
+        if result.is_null() {
+            root_account
+                .call(token.id(), "storage_deposit")
+                .args_json(json!({
+                    "account_id":involved_accounts[i]
+                }))
+                .deposit(1250000000000000000000)
+                .transact()
+                .await?
+                .unwrap();
+        }
     }
 
     Ok(())
@@ -991,9 +1046,17 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
     let message_handler = deploy_message_handler(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     register_all_involved_accounts_for_token(
         worker,
         &token,

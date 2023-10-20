@@ -1,5 +1,6 @@
 import { sleep } from "@routerprotocol/router-chain-sdk-ts";
 import * as nearAPI from "near-api-js";
+import { register_if_not_registered } from "./deposit.relay";
 const ethers = require("ethers");
 
 export async function isend(
@@ -32,7 +33,7 @@ export async function isend(
       "register",
       "is_registered",
     ],
-    viewMethods: ["ft_balance_of", "ft_total_supply"],
+    viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
   //@ts-ignore
@@ -41,19 +42,19 @@ export async function isend(
   });
 
   if (balance < amount) {
-    console.log(
+    throw new Error(
       `Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`
     );
-    //@ts-ignore
-    const tx = await tokenInstance.owner_mint({
-      account: account.accountId,
-      amount: amount.toString(),
-    });
-    await sleep(4000);
-    //@ts-ignore
-    balance = await tokenInstance.ft_balance_of({
-      account_id: account.accountId,
-    });
+    // //@ts-ignore
+    // const tx = await tokenInstance.owner_mint({
+    //   account: account.accountId,
+    //   amount: amount.toString(),
+    // });
+    // await sleep(4000);
+    // //@ts-ignore
+    // balance = await tokenInstance.ft_balance_of({
+    //   account_id: account.accountId,
+    // });
   }
 
   console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
@@ -71,24 +72,7 @@ export async function isend(
     ]
   );
 
-  //@ts-ignore
-  const is_registered = await tokenInstance.is_registered({
-    account: contract,
-  });
-  if (!is_registered) {
-    console.log("Registering Contract To Token Contract !!");
-
-    // @ts-ignore if not registered then register it
-    let tx = await tokenInstance.register(
-      {
-        account: contract,
-      },
-      300000000000000,
-      1
-    );
-    console.log(tx);
-    await sleep(4000);
-  } else console.log("Contract already registered with token !!");
+  await register_if_not_registered(tokenInstance, [contract]);
 
   console.log("ISend: Sending tx");
   //@ts-ignore
@@ -118,7 +102,7 @@ export async function isend_with_message(
       "register",
       "is_registered",
     ],
-    viewMethods: ["ft_balance_of", "ft_total_supply"],
+    viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
   //@ts-ignore
@@ -127,19 +111,22 @@ export async function isend_with_message(
   });
 
   if (balance < amount) {
-    console.log(
+    throw new Error(
       `Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`
     );
-    //@ts-ignore
-    const tx = await tokenInstance.owner_mint({
-      account: account.accountId,
-      amount: amount.toString(),
-    });
-    await sleep(4000);
-    //@ts-ignore
-    balance = await tokenInstance.ft_balance_of({
-      account_id: account.accountId,
-    });
+    // console.log(
+    //   `Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`
+    // );
+    // //@ts-ignore
+    // const tx = await tokenInstance.owner_mint({
+    //   account: account.accountId,
+    //   amount: amount.toString(),
+    // });
+    // await sleep(4000);
+    // //@ts-ignore
+    // balance = await tokenInstance.ft_balance_of({
+    //   account_id: account.accountId,
+    // });
   }
 
   console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
@@ -158,24 +145,7 @@ export async function isend_with_message(
     ]
   );
 
-  //@ts-ignore
-  const is_registered = await tokenInstance.is_registered({
-    account: contract,
-  });
-  if (!is_registered) {
-    console.log("Registering Contract To Token Contract !!");
-
-    // @ts-ignore if not registered then register it
-    let tx = await tokenInstance.register(
-      {
-        account: contract,
-      },
-      300000000000000,
-      1
-    );
-    console.log(tx);
-    await sleep(4000);
-  }
+  await register_if_not_registered(tokenInstance, [contract]);
 
   console.log("ISend: Sending tx");
   //@ts-ignore
@@ -205,7 +175,7 @@ export async function isend_info_update(
       "register",
       "is_registered",
     ],
-    viewMethods: ["ft_balance_of", "ft_total_supply"],
+    viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
   //@ts-ignore
@@ -214,19 +184,19 @@ export async function isend_info_update(
   });
 
   if (balance < amount) {
-    console.log(
+    throw new Error(
       `Warning: Balance < Amount -- ${account.accountId} : ${balance}, Please waiting minting for you`
     );
-    //@ts-ignore
-    const tx = await tokenInstance.owner_mint({
-      account: account.accountId,
-      amount: amount.toString(),
-    });
-    await sleep(4000);
-    //@ts-ignore
-    balance = await tokenInstance.ft_balance_of({
-      account_id: account.accountId,
-    });
+    // //@ts-ignore
+    // const tx = await tokenInstance.owner_mint({
+    //   account: account.accountId,
+    //   amount: amount.toString(),
+    // });
+    // await sleep(4000);
+    // //@ts-ignore
+    // balance = await tokenInstance.ft_balance_of({
+    //   account_id: account.accountId,
+    // });
   }
 
   console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);

@@ -310,7 +310,7 @@ fn cannot_deposit_native_on_paused_contract() {
 }
 
 #[test]
-#[should_panic(expected = "i_send: invalid amount")]
+#[should_panic(expected = "i_deposit: invalid amount")]
 fn cannot_deposit_native_with_invalid_amount() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();

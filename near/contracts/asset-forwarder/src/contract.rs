@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use crate::{
     constants::{ADMIN_ROLE, PAUSER, RESOURCE_SETTER},
     types::{ForwarderBalances, RoleData},
@@ -21,6 +23,8 @@ pub struct AssetForwarder {
     pub router_middleware_base: Bytes32,
     // address of gateway contract on this chain
     pub gateway: AccountId,
+    // native_token
+    pub native_token: AccountId,
     // deposit nonce counter
     pub deposit_nonce: U128,
     // hash -> is_executed?
@@ -55,6 +59,7 @@ impl AssetForwarder {
                 .try_into()
                 .unwrap(),
             gateway,
+            native_token: AccountId::from_str("native").unwrap(),
             deposit_nonce: U128::from(0),
             execute_record: UnorderedMap::new(b'p'),
             roles: UnorderedMap::new(b'r'),
@@ -105,6 +110,7 @@ impl AssetForwarder {
             gateway: old_state.gateway,
             deposit_nonce: old_state.deposit_nonce,
             execute_record: old_state.execute_record,
+            native_token: old_state.native_token,
             roles: old_state.roles,
             paused: old_state.paused,
             deposit_lock: old_state.deposit_lock,

@@ -103,7 +103,7 @@ export async function deploy() {
 
     const timestamp = Date.now();
     const contractKeyPair = nearAPI.KeyPair.fromRandom("ed25519");
-    const contractAddress = "shi_router." + signerAddress;
+    const contractAddress = contract + `_${timestamp}.` + signerAddress;
     await account.createAccount(
       contractAddress, // new account name
       contractKeyPair.getPublicKey(), // public key for new account

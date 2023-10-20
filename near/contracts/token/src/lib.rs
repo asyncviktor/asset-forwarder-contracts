@@ -68,11 +68,7 @@ impl Token {
             token: FungibleToken::new(b"a".to_vec()),
             metadata: LazyOption::new(b"m".to_vec(), Some(&ft_metadata)),
         };
-
-        this.token
-            .internal_register_account(&env::predecessor_account_id());
         this.token.internal_register_account(&mint_to);
-
         this.token.internal_deposit(&mint_to, supply.into());
         (near_contract_standards::fungible_token::events::FtMint {
             owner_id: &mint_to,
@@ -104,29 +100,18 @@ impl Token {
         self.owner.clone()
     }
 
-    #[payable]
-    pub fn register(&mut self, account: AccountId) -> bool {
-        assert_one_yocto();
-        self.token.internal_register_account(&account);
-        true
-    }
-
-    pub fn is_registered(&self, account: AccountId) -> bool {
-        self.token.accounts.contains_key(&account)
-    }
-
     //TODO: this function should be needed or not?
     pub fn withdraw_native(&mut self, recipient: AccountId) -> Promise {
         if env::predecessor_account_id() != self.owner {
             env::panic_str("Only owner");
         }
 
-        let balance: u128 = env::account_balance() - Self::total_storage_cost();
+        let balance: u128 = env::account_balance() - u128::from(Self::total_storage_cost());
         Promise::new(recipient).transfer(balance)
     }
 
-    pub fn total_storage_cost() -> u128 {
-        u128::from(env::storage_usage()) * env::storage_byte_cost()
+    pub fn total_storage_cost() -> U128 {
+        U128(u128::from(env::storage_usage()) * env::storage_byte_cost())
     }
 }
 

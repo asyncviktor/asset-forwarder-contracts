@@ -175,10 +175,18 @@ async fn main() -> anyhow::Result<()> {
 async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
-    let initial_balance: u128 = 10_u128.pow(24);
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -263,8 +271,16 @@ async fn cannot_deposit_if_contract_is_paused(
     let root_account_id: &AccountId = root_account.id();
 
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -351,8 +367,16 @@ async fn cannot_deposit_if_amount_too_large(
     let root_account_id: &AccountId = root_account.id();
 
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(37);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -437,8 +461,16 @@ async fn cannot_deposit_if_invalid_payload(
     let root_account_id: &AccountId = root_account.id();
 
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -512,8 +544,16 @@ async fn cannot_deposit_if_invalid_tx_type(
     let root_account_id: &AccountId = root_account.id();
 
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -724,10 +764,18 @@ async fn test_deposit_token_with_message(
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
+    let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
 
-    let initial_balance: u128 = 10_u128.pow(24);
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -811,10 +859,17 @@ async fn test_deposit_info_with_token(
 ) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
-    let token: Contract = deploy_token(worker, "USDC", "USDC", 18).await?;
-    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
-
     let initial_balance: u128 = 10_u128.pow(24);
+    let token: Contract = deploy_token(
+        worker,
+        "USDC",
+        "USDC",
+        18,
+        U128(initial_balance),
+        root_account_id,
+    )
+    .await?;
+    let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     register_all_involved_accounts_for_token(worker, &token, vec![asset_forwarder.id()]).await?;
     mint_token(
         worker,
@@ -1016,6 +1071,8 @@ async fn deploy_token(
     token_name: &str,
     token_symbol: &str,
     token_decimals: u8,
+    supply: U128,
+    mint_to: &AccountId,
 ) -> anyhow::Result<Contract> {
     let root_account: Account = worker.root_account().unwrap();
     let token_wasm: Vec<u8> = std::fs::read(TOKEN_WASM_FILEPATH)?;
@@ -1029,6 +1086,8 @@ async fn deploy_token(
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
+                "mint_to":mint_to,
+                "supply":supply
         }))
         .transact()
         .await?;
@@ -1048,15 +1107,18 @@ async fn mint_token(
 ) -> anyhow::Result<()> {
     let root_account: Account = worker.root_account().unwrap();
 
-    root_account
-        .call(token.id(), "owner_mint")
-        .args_json(json!({
-            "account": to,
-            "amount": amount,
-        }))
-        .transact()
-        .await?
-        .unwrap();
+    if root_account.id() != to {
+        root_account
+            .call(token.id(), "ft_transfer")
+            .args_json(json!({
+                "receiver_id": to,
+                "amount": amount,
+            }))
+            .deposit(1)
+            .transact()
+            .await?
+            .unwrap();
+    }
 
     Ok(())
 }
@@ -1069,15 +1131,22 @@ async fn register_all_involved_accounts_for_token(
     let root_account: Account = worker.root_account().unwrap();
 
     for i in 0..involved_accounts.len() {
-        root_account
-            .call(token.id(), "register")
-            .args_json(json!({
-                "account": involved_accounts[i]
-            }))
-            .deposit(1)
-            .transact()
+        let result: serde_json::Value = worker
+            .view(token.id(), "storage_balance_of")
+            .args_json(json!({ "account_id": involved_accounts[i] }))
             .await?
-            .unwrap();
+            .json()?;
+        if result.is_null() {
+            root_account
+                .call(token.id(), "storage_deposit")
+                .args_json(json!({
+                    "account_id":involved_accounts[i]
+                }))
+                .deposit(1250000000000000000000)
+                .transact()
+                .await?
+                .unwrap();
+        }
     }
 
     Ok(())

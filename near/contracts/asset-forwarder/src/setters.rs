@@ -25,7 +25,7 @@ impl AssetForwarder {
 
     pub fn set_gateway(&mut self, gateway: AccountId) {
         if !self.has_role(RESOURCE_SETTER.to_vec(), env::predecessor_account_id()) {
-            env::panic_str("set_router_middleware_base: only resource setter");
+            env::panic_str("set_gateway: only resource setter");
         }
         self.gateway = gateway;
     }
@@ -135,12 +135,12 @@ impl AssetForwarder {
         let has_admin_role: bool = self.has_role(admin_role, caller);
 
         if !has_admin_role {
-            env::panic_str("grant_role: sender must be an admin");
+            env::panic_str("revoke_role: sender must be an admin");
         }
 
         let account_has_role: bool = self.has_role(role.clone(), account.clone());
         if !account_has_role {
-            env::panic_str("grant_role: account does not have the role");
+            env::panic_str("revoke_role: account does not have the role");
         }
 
         let mut role_data: RoleData = self.roles.get(&role).unwrap();

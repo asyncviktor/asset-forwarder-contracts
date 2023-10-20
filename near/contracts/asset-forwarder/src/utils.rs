@@ -123,7 +123,7 @@ pub(crate) fn decode_irelay_with_message(
 
     if decoded_data.is_err() {
         let format_str: String = format!(
-            "i_relay: could not decode payload into relay data, error: {:?}",
+            "irelay_with_message: could not decode payload into relay data, error: {:?}",
             decoded_data.unwrap_err()
         );
         env::panic_str(&format_str);
@@ -132,20 +132,22 @@ pub(crate) fn decode_irelay_with_message(
 
     let data: Option<Vec<Token>> = decoded_data[1].clone().into_tuple();
     if data.is_none() {
-        let format_str: String = format!("i_relay: could not decode decoded data into tuple");
+        let format_str: String =
+            format!("irelay_with_message: could not decode decoded data into tuple");
         env::panic_str(&format_str);
     }
     let data: Vec<Token> = data.unwrap();
 
     let src_chain_id: Option<Vec<u8>> = data[0].clone().into_fixed_bytes();
     if src_chain_id.is_none() {
-        let format_str: String = format!("i_relay: could not decode src_chain_id in relay data");
+        let format_str: String =
+            format!("irelay_with_message: could not decode src_chain_id in relay data");
         env::panic_str(&format_str);
     }
     let src_chain_id: Result<Bytes32, Vec<u8>> = src_chain_id.unwrap().try_into();
     if src_chain_id.is_err() {
         let format_str: String = format!(
-            "i_relay: invalid src_chain_id, error: {:?}",
+            "irelay_with_message: invalid src_chain_id, error: {:?}",
             src_chain_id.unwrap_err()
         );
         env::panic_str(&format_str);
@@ -156,13 +158,14 @@ pub(crate) fn decode_irelay_with_message(
 
     let dest_token: Option<String> = data[2].clone().into_string();
     if dest_token.is_none() {
-        let format_str: String = format!("i_relay: could not decode dest_token in relay data");
+        let format_str: String =
+            format!("irelay_with_message: could not decode dest_token in relay data");
         env::panic_str(&format_str);
     }
     let dest_token = dest_token.unwrap().parse();
     if dest_token.is_err() {
         let format_str: String = format!(
-            "i_relay: could not decode dest_token in relay data to account id, error: {:?}",
+            "irelay_with_message: could not decode dest_token in relay data to account id, error: {:?}",
             dest_token.unwrap_err()
         );
         env::panic_str(&format_str);
@@ -171,20 +174,23 @@ pub(crate) fn decode_irelay_with_message(
 
     let recipient: Option<Vec<u8>> = data[3].clone().into_bytes();
     if recipient.is_none() {
-        let format_str: String = format!("i_relay: could not decode recipient in relay data");
+        let format_str: String =
+            format!("irelay_with_message: could not decode recipient in relay data");
         env::panic_str(&format_str);
     }
     let recipient: Vec<u8> = recipient.unwrap();
 
     let depositor: Option<Vec<u8>> = data[4].clone().into_bytes();
     if depositor.is_none() {
-        let format_str: String = format!("i_relay: could not decode depositor in relay data");
+        let format_str: String =
+            format!("irelay_with_message: could not decode depositor in relay data");
         env::panic_str(&format_str);
     }
     let depositor: Vec<u8> = depositor.unwrap();
     let message: Option<Vec<u8>> = data[5].clone().into_bytes();
     if message.is_none() {
-        let format_str: String = format!("i_relay: could not decode message in relay data");
+        let format_str: String =
+            format!("irelay_with_message: could not decode message in relay data");
         env::panic_str(&format_str);
     }
     let message: Vec<u8> = message.unwrap();
@@ -217,7 +223,7 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient, and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
+        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();
@@ -272,7 +278,7 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient, and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
+        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token, dest_amount and message. Error in decoding: {:?}", decoded_data.unwrap_err());
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();
@@ -329,7 +335,7 @@ pub(crate) fn decode_ideposit_info_update(
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient, and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
+        let format_str: String = format!("deposit: could not decode payload into request_type,src_token,deposit id and initiate withdrawal. Error in decoding: {:?}", decoded_data.unwrap_err());
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();

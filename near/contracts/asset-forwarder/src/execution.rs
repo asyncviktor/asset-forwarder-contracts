@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, TGAS},
     contract::*,
@@ -33,7 +31,7 @@ impl AssetForwarder {
     // even for sending near, this fn can be used
     pub fn ft_on_transfer(
         &mut self,
-        sender_id: AccountId,
+        mut sender_id: AccountId,
         amount: U128,
         msg: String,
     ) -> PromiseOrValue<U128> {
@@ -61,6 +59,9 @@ impl AssetForwarder {
             1 => {
                 // iDeposit
                 let isend_args = decode_ideposit(amount, payload);
+                if isend_args.src_token == self.native_token {
+                    sender_id = env::predecessor_account_id();
+                }
                 Self::i_deposit(
                     self,
                     isend_args.partner_id,
@@ -69,11 +70,15 @@ impl AssetForwarder {
                     isend_args.src_token,
                     isend_args.amount,
                     isend_args.dest_amount,
+                    sender_id,
                 )
             }
             2 => {
                 // iDepositWithMessage
                 let ideposit_args = decode_ideposit_with_message(amount, payload);
+                if ideposit_args.src_token == self.native_token {
+                    sender_id = env::predecessor_account_id();
+                }
                 Self::i_deposit_with_message(
                     self,
                     ideposit_args.partner_id,
@@ -83,29 +88,40 @@ impl AssetForwarder {
                     ideposit_args.amount,
                     ideposit_args.dest_amount,
                     ideposit_args.message,
+                    sender_id,
                 )
             }
             3 => {
                 // iDepositInfoUpdate
                 let deposit_info_args = decode_ideposit_info_update(amount, payload);
+                if deposit_info_args.src_token == self.native_token {
+                    sender_id = env::predecessor_account_id();
+                }
                 Self::ideposit_info_update(
                     self,
                     deposit_info_args.src_token,
                     deposit_info_args.fee_amount,
                     deposit_info_args.deposit_id,
                     deposit_info_args.initiate_withdrawal,
+                    sender_id,
                 )
             }
             4 => {
                 // iRelay
                 let (relay_data, forwarder_router_address) = decode_i_relay_args(amount, payload);
-                return Self::i_relay(self, relay_data, forwarder_router_address);
+                if relay_data.dest_token == self.native_token {
+                    sender_id = env::predecessor_account_id();
+                }
+                return Self::i_relay(self, relay_data, forwarder_router_address, sender_id);
             }
             5 => {
                 // iRelayMessage
                 let (relay_data, forwarder_router_address) =
                     decode_irelay_with_message(amount, payload);
-                Self::i_relay_with_message(self, relay_data, forwarder_router_address)
+                if relay_data.dest_token == self.native_token {
+                    sender_id = env::predecessor_account_id();
+                }
+                Self::i_relay_with_message(self, relay_data, forwarder_router_address, sender_id)
             }
             _ => env::panic_str("ft_on_transfer: invalid request_type"),
         }
@@ -120,16 +136,15 @@ impl AssetForwarder {
         src_token: AccountId,
         amount: U128,
         dest_amount: U128,
+        sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(
             !self.deposit_lock,
-            "i_send: deposit locked, please don't try to reenter"
+            "i_deposit: deposit locked, please don't try to reenter"
         );
         Self::set_deposit_lock(self);
-
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
-
         let funds_deposit_event: EventLog =
             EventLog::new(FundsDeposited(vec![FundsDepositedEvent {
                 partner_id,
@@ -139,24 +154,22 @@ impl AssetForwarder {
                 deposit_id: new_nonce,
                 src_token: src_token.clone(),
                 recipient,
-                depositor: env::signer_account_id(),
+                depositor: sender_id,
             }]));
-
-        env::log_str(&funds_deposit_event.to_string());
-        if src_token == AccountId::from_str("native").unwrap() {
+        if src_token == self.native_token {
             require!(
                 amount == U128::from(env::attached_deposit()),
-                "i_send: invalid amount",
+                "i_deposit: invalid amount",
             );
+            env::log_str(&funds_deposit_event.to_string());
             Self::set_deposit_lock(self);
             return PromiseOrValue::Value(U128::from(0));
         }
-        //TODO: any body reach this point and emit false fund_deposit_event
         require!(
             src_token == env::predecessor_account_id(),
-            "i_send: not called src contract"
+            "i_deposit: not called src contract"
         );
-
+        env::log_str(&funds_deposit_event.to_string());
         Self::set_deposit_lock(self);
         return PromiseOrValue::Value(U128::from(0));
     }
@@ -171,6 +184,7 @@ impl AssetForwarder {
         amount: U128,
         dest_amount: U128,
         message: Vec<u8>,
+        sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(
             !self.deposit_with_message_lock,
@@ -180,7 +194,6 @@ impl AssetForwarder {
 
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
-
         let funds_deposit_with_message_event: EventLog =
             EventLog::new(FundsDepositedWithMessage(vec![
                 FundsDepositedWithMessageEvent {
@@ -191,26 +204,24 @@ impl AssetForwarder {
                     deposit_id: new_nonce,
                     src_token: src_token.clone(),
                     recipient,
-                    depositor: env::signer_account_id(),
+                    depositor: sender_id,
                     message,
                 },
             ]));
-        env::log_str(&funds_deposit_with_message_event.to_string());
-
-        if src_token == AccountId::from_str("native").unwrap() {
+        if src_token == self.native_token {
             require!(
                 amount == U128::from(env::attached_deposit()),
-                "i_send: invalid amount",
+                "i_deposit_with_message: invalid amount",
             );
-            Self::set_deposit_lock(self);
+            env::log_str(&funds_deposit_with_message_event.to_string());
+            Self::set_deposit_with_message_lock(self);
             return PromiseOrValue::Value(U128::from(0));
         }
-        //TODO: any body reach this point and emit false funds_deposit_with_message_event
         require!(
             src_token == env::predecessor_account_id(),
-            "i_send: not called src contract"
+            "i_deposit_with_message: not called src contract"
         );
-
+        env::log_str(&funds_deposit_with_message_event.to_string());
         Self::set_deposit_with_message_lock(self);
         return PromiseOrValue::Value(U128::from(0));
     }
@@ -222,6 +233,7 @@ impl AssetForwarder {
         fee_amount: U128,
         deposit_id: U128,
         initiate_withdrawal: bool,
+        sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(!self.deposit_info_lock, "ideposit_info_update: locked");
         Self::set_deposit_info_lock(self);
@@ -240,33 +252,30 @@ impl AssetForwarder {
         if initiate_withdrawal {
             require!(
                 U128(0u128) == U128::from(env::attached_deposit()),
-                "i_send: attached amount should be 0",
+                "ideposit_info_update: attached amount should be 0",
             );
-            Self::set_deposit_lock(self);
             funds_event.fee_amount = U128(0u128);
             let funds_deposit_event: EventLog = EventLog::new(DepositInfoUpdate(vec![funds_event]));
             env::log_str(&funds_deposit_event.to_string());
-            return PromiseOrValue::Value(U128::from(0));
-        }
-
-        let funds_deposit_event: EventLog = EventLog::new(DepositInfoUpdate(vec![funds_event]));
-        env::log_str(&funds_deposit_event.to_string());
-
-        if src_token == AccountId::from_str("native").unwrap() {
-            require!(
-                fee_amount == U128::from(env::attached_deposit()),
-                "i_send: invalid amount",
-            );
             Self::set_deposit_info_lock(self);
             return PromiseOrValue::Value(U128::from(0));
         }
 
-        //TODO: any body reach this point and emit false fund_deposit_event
+        let funds_deposit_event: EventLog = EventLog::new(DepositInfoUpdate(vec![funds_event]));
+        if src_token == self.native_token {
+            require!(
+                fee_amount == U128::from(env::attached_deposit()),
+                "ideposit_info_update: invalid amount",
+            );
+            env::log_str(&funds_deposit_event.to_string());
+            Self::set_deposit_info_lock(self);
+            return PromiseOrValue::Value(U128::from(0));
+        }
         require!(
             src_token == env::predecessor_account_id(),
-            "i_send: not called src contract"
+            "ideposit_info_update: not called src contract"
         );
-
+        env::log_str(&funds_deposit_event.to_string());
         Self::set_deposit_info_lock(self);
         return PromiseOrValue::Value(U128::from(0));
     }
@@ -276,6 +285,7 @@ impl AssetForwarder {
         &mut self,
         relay_data: RelayData,
         forwarder_router_address: String,
+        sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(
             !self.relay_lock,
@@ -321,10 +331,10 @@ impl AssetForwarder {
         let recipient: AccountId = get_account_id(data.recipient);
 
         // if dst token is native token which is near
-        if data.dest_token.clone() == AccountId::from_str("native").unwrap() {
+        if data.dest_token.clone() == self.native_token {
             require!(
                 data.amount == U128::from(env::attached_deposit()),
-                "i_send: invalid amount"
+                "i_relay: invalid amount"
             );
             return Promise::new(recipient)
                 .transfer(u128::from(data.amount))
@@ -334,7 +344,7 @@ impl AssetForwarder {
                     relay_data.dest_token,
                     relay_data.amount,
                     msg_hash,
-                    env::signer_account_id(),
+                    sender_id,
                     forwarder_router_address,
                 ))
                 .into();
@@ -345,7 +355,7 @@ impl AssetForwarder {
                 "i_relay: dest token is not the same as the token transferred by the forwarder",
             );
         }
-        //TODO: how to verify amount sent via token contract == relay_data.amount, else anybody can defeat
+
         token::ext(data.dest_token)
             .with_attached_deposit(1)
             .with_static_gas(Gas(10 * TGAS))
@@ -356,7 +366,7 @@ impl AssetForwarder {
                 relay_data.dest_token,
                 relay_data.amount,
                 msg_hash,
-                env::signer_account_id(),
+                sender_id,
                 forwarder_router_address,
             ))
             .into()
@@ -400,9 +410,9 @@ impl AssetForwarder {
                 PromiseOrValue::Value(U128::from(0))
             }
             PromiseResult::Failed => {
-                self.execute_record.insert(&msg_hash, &false); //TODO: do i have to make it false here?
+                self.execute_record.insert(&msg_hash, &false);
                 let promise: PromiseOrValue<U128>;
-                if dest_token == AccountId::from_str("native").unwrap() {
+                if dest_token == self.native_token {
                     //if  native refund native
                     promise = Promise::new(token_payer)
                         .transfer(u128::from(dest_amount))
@@ -424,10 +434,11 @@ impl AssetForwarder {
         &mut self,
         relay_data: RelayDataMessage,
         forwarder_router_address: String,
+        sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(
             !self.relay_with_message_lock,
-            "i_relay: relay with message locked, please don't try to reenter",
+            "i_relay_with_message: relay with message locked, please don't try to reenter",
         );
         Self::set_relay_with_message_lock(self);
 
@@ -456,7 +467,7 @@ impl AssetForwarder {
         if msg_hash.is_err() {
             Self::set_relay_lock(self);
             let format_str: String = format!(
-                "i_relay_message: could not get msg hash in bytes32, error: {:?}",
+                "i_relay_with_message: could not get msg hash in bytes32, error: {:?}",
                 msg_hash.unwrap_err()
             );
             env::panic_str(&format_str);
@@ -465,16 +476,16 @@ impl AssetForwarder {
         let exec_record: bool = self.get_execute_record(msg_hash.clone());
         if exec_record {
             Self::set_relay_lock(self);
-            env::panic_str("i_relay: msg already executed");
+            env::panic_str("i_relay_with_message: msg already executed");
         }
         self.execute_record.insert(&msg_hash, &true);
         let recipient: AccountId = get_account_id(data.recipient);
 
         // if dst token is native token which is near
-        if data.dest_token.clone() == AccountId::from_str("native").unwrap() {
+        if data.dest_token.clone() == self.native_token {
             require!(
                 data.amount == U128::from(env::attached_deposit()),
-                "i_send: invalid amount"
+                "i_relay_with_message: invalid amount"
             );
             return Promise::new(recipient)
                 .transfer(u128::from(data.amount))
@@ -482,7 +493,7 @@ impl AssetForwarder {
                     Self::ext(env::current_account_id()).irelay_transfer_callback(
                         relay_data,
                         msg_hash,
-                        env::signer_account_id(),
+                        sender_id,
                         forwarder_router_address,
                     ),
                 )
@@ -491,10 +502,10 @@ impl AssetForwarder {
 
         if data.dest_token.clone() != env::predecessor_account_id() {
             env::panic_str(
-                "i_relay: dest token is not the same as the token transferred by the forwarder",
+                "i_relay_with_message: dest token is not the same as the token transferred by the forwarder",
             );
         }
-        //TODO: how to verify amount sent via token contract == relay_data.amount, else anybody can defeat
+
         token::ext(data.dest_token)
             .with_attached_deposit(1)
             .with_static_gas(Gas(10 * TGAS))
@@ -503,7 +514,7 @@ impl AssetForwarder {
                 Self::ext(env::current_account_id()).irelay_transfer_callback(
                     relay_data,
                     msg_hash,
-                    env::signer_account_id(),
+                    sender_id,
                     forwarder_router_address,
                 ),
             )
@@ -518,7 +529,6 @@ impl AssetForwarder {
         token_payer: AccountId,
         forwarder_router_address: String,
     ) -> Promise {
-        let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         match env::promise_result(0) {
             PromiseResult::NotReady => {
                 log!(
@@ -545,15 +555,13 @@ impl AssetForwarder {
                                 msg_hash,
                                 token_payer,
                                 forwarder_router_address,
-                                new_nonce,
                             ),
                     );
             }
             PromiseResult::Failed => {
-                self.execute_record.insert(&msg_hash, &false); //TODO: do i have to make it false here?
+                self.execute_record.insert(&msg_hash, &false);
                 let promise: Promise;
-                self.deposit_nonce = new_nonce.clone();
-                if relay_data.dest_token == AccountId::from_str("native").unwrap() {
+                if relay_data.dest_token == self.native_token {
                     // if native refund native
                     promise = Promise::new(token_payer)
                         .transfer(u128::from(relay_data.amount))
@@ -577,10 +585,9 @@ impl AssetForwarder {
         msg_hash: Bytes32,
         token_payer: AccountId,
         forwarder_router_address: String,
-        new_nonce: U128,
     ) {
         let mut exec_flag: bool = false;
-        let exec_data: Vec<u8>;
+        let mut exec_data: Vec<u8> = vec![];
 
         match env::promise_result(0) {
             PromiseResult::NotReady => {
@@ -594,22 +601,22 @@ impl AssetForwarder {
             PromiseResult::Successful(result) => {
                 let exec_data_result = near_sdk::serde_json::from_slice::<Vec<u8>>(&result);
                 if exec_data_result.is_err() {
-                    let format_error_string: String = format!(
-                        "i_receive: Cannot decode exec data for eventIdentifier: {:?}, src_chain_id: {:?}",
+                    log!(
+                        "handle_message_callback: Cannot decode exec data for eventIdentifier: {:?}, src_chain_id: {:?}",
                         relay_data.deposit_id.clone(),
                         relay_data.src_chain_id.clone()
                     );
-                    env::panic_str(&format_error_string);
+                } else {
+                    exec_data = exec_data_result.unwrap();
+                    exec_flag = true;
                 }
-
-                exec_data = exec_data_result.unwrap();
-                exec_flag = true;
             }
             PromiseResult::Failed => {
                 exec_data = Vec::new();
             }
         }
 
+        let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
         let irelay_fund_paid_with_message: EventLog =
             EventLog::new(FundsPaidWithMessage(vec![FundsPaidWithMessageEvent {
@@ -647,7 +654,6 @@ impl AssetForwarder {
             "i_receive: invalid request sender"
         );
 
-        let native_token: AccountId = AccountId::from_str("native").unwrap();
         let (recipient, tokens_array, amounts_array) = decode_refund_forwarder(&packet);
         require!(
             tokens_array.len() == amounts_array.len(),
@@ -673,7 +679,7 @@ impl AssetForwarder {
         Self::reset_all_forwarder_balance(self, recipient.clone());
 
         let mut promise: Promise;
-        if token_and_amounts[0].0 != native_token {
+        if token_and_amounts[0].0 != self.native_token.clone() {
             promise = token::ext(token_and_amounts[0].0.clone())
                 .with_static_gas(Gas(10 * TGAS))
                 .with_attached_deposit(1)
@@ -684,7 +690,7 @@ impl AssetForwarder {
         }
 
         for i in 1..token_and_amounts.len() {
-            if token_and_amounts[i].0 != native_token {
+            if token_and_amounts[i].0 != self.native_token.clone() {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
                         .with_static_gas(Gas(10 * TGAS))
@@ -769,7 +775,6 @@ impl AssetForwarder {
 
         Self::set_forwarder_withdraw_refund_lock(self);
 
-        let native_token: AccountId = AccountId::from_str("native").unwrap();
         let recipient: AccountId = env::predecessor_account_id();
 
         let token_and_amounts: Vec<(AccountId, U128)> =
@@ -783,7 +788,7 @@ impl AssetForwarder {
         Self::reset_all_forwarder_balance(self, recipient.clone());
 
         let mut promise: Promise;
-        if token_and_amounts[0].0 != native_token {
+        if token_and_amounts[0].0 != self.native_token.clone() {
             promise = token::ext(token_and_amounts[0].0.clone())
                 .with_attached_deposit(1)
                 .with_static_gas(Gas(10 * TGAS))
@@ -794,7 +799,7 @@ impl AssetForwarder {
         }
 
         for i in 1..token_and_amounts.len() {
-            if token_and_amounts[i].0 != native_token {
+            if token_and_amounts[i].0 != self.native_token.clone() {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
                         .with_attached_deposit(1)
@@ -831,8 +836,8 @@ impl AssetForwarder {
             "rescue_token: sender must be an admin"
         );
 
-        if token_addr == AccountId::from_str("native").unwrap() {
-            let balance: u128 = env::account_balance() - Self::total_storage_cost();
+        if token_addr == self.native_token {
+            let balance: u128 = env::account_balance() - u128::from(Self::total_storage_cost());
             return Promise::new(recipient).transfer(balance);
         }
 
@@ -842,8 +847,8 @@ impl AssetForwarder {
             .ft_transfer(recipient, amount, None)
     }
 
-    pub fn total_storage_cost() -> u128 {
-        u128::from(env::storage_usage()) * env::storage_byte_cost()
+    pub fn total_storage_cost() -> U128 {
+        U128(u128::from(env::storage_usage()) * env::storage_byte_cost())
     }
 
     fn when_not_paused(&mut self) {
