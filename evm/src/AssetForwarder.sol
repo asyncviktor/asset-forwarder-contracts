@@ -28,7 +28,7 @@ contract AssetForwarder is
     ITokenMessenger public tokenMessenger;
 
     uint256 public depositNonce;
-    mapping(bytes32 => DestDetails) destDetails;
+    mapping(bytes32 => DestDetails) public destDetails;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
@@ -289,6 +289,10 @@ contract AssetForwarder is
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
+        bool isNativeToken = isNative(relayData.destToken);
+        if (isNativeToken) {
+            relayData.destToken = address(wrappedNativeToken);
+        }
         bytes32 messageHash = keccak256(
             abi.encode(
                 relayData.amount,
@@ -306,15 +310,8 @@ contract AssetForwarder is
         if (relayData.destToken == address(wrappedNativeToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
-            IERC20(relayData.destToken).safeTransferFrom(
-                msg.sender,
-                address(this),
-                relayData.amount
-            );
-            _unwrapwrappedNativeTokenTo(
-                payable(relayData.recipient),
-                relayData.amount
-            );
+            //slither-disable-next-line arbitrary-send-eth
+            payable(relayData.recipient).transfer(relayData.amount);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -335,6 +332,10 @@ contract AssetForwarder is
         RelayDataMessage memory relayData,
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
+        bool isNativeToken = isNative(relayData.destToken);
+        if (isNativeToken) {
+            relayData.destToken = address(wrappedNativeToken);
+        }
         // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
@@ -351,25 +352,11 @@ contract AssetForwarder is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        if (relayData.destToken == address(wrappedNativeToken)) {
-            if (relayData.amount != msg.value) revert InvalidAmount();
-
-            IERC20(relayData.destToken).safeTransferFrom(
-                msg.sender,
-                address(this),
-                relayData.amount
-            );
-            _unwrapwrappedNativeTokenTo(
-                payable(relayData.recipient),
-                relayData.amount
-            );
-        } else {
-            IERC20(relayData.destToken).safeTransferFrom(
-                msg.sender,
-                relayData.recipient,
-                relayData.amount
-            );
-        }
+        IERC20(relayData.destToken).safeTransferFrom(
+            msg.sender,
+            relayData.recipient,
+            relayData.amount
+        );
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
@@ -423,19 +410,6 @@ contract AssetForwarder is
     ) private pure returns (address addr) {
         assembly {
             addr := mload(add(bys, 20))
-        }
-    }
-
-    function _unwrapwrappedNativeTokenTo(
-        address payable to,
-        uint256 amount
-    ) internal {
-        if (isContract(to)) {
-            IERC20(address(wrappedNativeToken)).safeTransfer(to, amount);
-        } else {
-            wrappedNativeToken.withdraw(amount);
-            //slither-disable-next-line arbitrary-send-eth
-            to.transfer(amount);
         }
     }
 

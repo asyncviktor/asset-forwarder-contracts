@@ -2,7 +2,7 @@
 pragma solidity ^0.8.18;
 import "../interfaces/IMessageHandler.sol";
 
-contract Interactor is IMessageHandler {
+contract Interactor {
     function handleMessage(
         address tokenSent,
         uint256 amount,
