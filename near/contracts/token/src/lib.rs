@@ -43,7 +43,13 @@ impl Token {
     /// Initializes the contract with the given total supply owned by the given `owner_id` with
     /// the given fungible token metadata.
     #[init]
-    pub fn new(name: String, symbol: String, decimals: u8) -> Self {
+    pub fn new(
+        name: String,
+        symbol: String,
+        decimals: u8,
+        supply: U128,
+        mint_to: AccountId,
+    ) -> Self {
         assert!(!env::state_exists(), "Already initialized");
 
         let ft_metadata = FungibleTokenMetadata {
@@ -65,6 +71,15 @@ impl Token {
 
         this.token
             .internal_register_account(&env::predecessor_account_id());
+        this.token.internal_register_account(&mint_to);
+
+        this.token.internal_deposit(&mint_to, supply.into());
+        (near_contract_standards::fungible_token::events::FtMint {
+            owner_id: &mint_to,
+            amount: &supply,
+            memo: Some("Initial tokens supply is minted"),
+        })
+        .emit();
 
         this
     }
@@ -87,22 +102,6 @@ impl Token {
 
     pub fn get_owner(&self) -> AccountId {
         self.owner.clone()
-    }
-
-    // TODO: remove this in production
-    pub fn owner_mint(&mut self, account: AccountId, amount: U128) -> bool {
-        if env::predecessor_account_id() != self.owner.clone() {
-            env::panic_str("only owner");
-        }
-        self.token.internal_deposit(&account, amount.into());
-        (near_contract_standards::fungible_token::events::FtMint {
-            owner_id: &account,
-            amount: &amount,
-            memo: Some("Initial tokens supply is minted"),
-        })
-        .emit();
-
-        true
     }
 
     #[payable]

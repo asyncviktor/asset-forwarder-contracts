@@ -10,7 +10,7 @@ const homedir = require("os").homedir();
 const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
-//╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk"                          ─╯
+//╰─ ts-node ./scripts/deploy.ts --args "testnet,router17hlelrccxutnpe6u0gw2tk52f6ekrwenmz9amyhhfsq2v24mhkzquuwu99"                          ─╯
 export async function deploy() {
   try {
     const store = new DeploymentStore();
@@ -60,6 +60,10 @@ export async function deploy() {
         name: cargs[0],
         symbol: cargs[1],
         decimals: Number(cargs[2]),
+        mint_to: "b964.testnet",
+        supply: new BN(1000000000)
+          .mul(new BN(10).pow(new BN(Number(cargs[2]))))
+          .toString(), //
       };
     }
 
@@ -99,12 +103,11 @@ export async function deploy() {
 
     const timestamp = Date.now();
     const contractKeyPair = nearAPI.KeyPair.fromRandom("ed25519");
-    const contractAddress = contract + "_alpha." + signerAddress;
-
+    const contractAddress = "shi_router." + signerAddress;
     await account.createAccount(
       contractAddress, // new account name
       contractKeyPair.getPublicKey(), // public key for new account
-      new BN("50000000000000000000000000") // initial balance for new account in yoctoNEAR
+      new BN("30000000000000000000000000") // initial balance for new account in yoctoNEAR
     );
     const contractAccount = await nearConnection.account(contractAddress);
     await myKeyStore.setKey(env, contractAddress, contractKeyPair);
@@ -113,6 +116,7 @@ export async function deploy() {
     const C11 = await contractAccount.deployContract(
       fs.readFileSync(`${__dirname}/../artifacts/${contract}.wasm`)
     );
+    console.log(C11);
 
     console.log(`${contract} deployment status: `, C11.status);
     console.log(`Deployed ${contract} to `, contractAddress);
