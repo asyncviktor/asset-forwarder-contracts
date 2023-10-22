@@ -19,7 +19,6 @@ interface IAssetForwarder {
         uint256 partnerId,
         uint256 amount,
         bytes32 destChainIdBytes,
-        uint256 depositId,
         uint256 usdcNonce,
         address srcToken,
         bytes32 recipient,

@@ -168,7 +168,6 @@ contract AssetForwarder is
             partnerId,
             amount,
             destChainIdBytes,
-            ++depositNonce,
             nonce,
             usdc,
             recipient,
@@ -426,10 +425,14 @@ contract AssetForwarder is
     function rescue(
         address token
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
-        IERC20(token).safeTransfer(
-            msg.sender,
-            IERC20(token).balanceOf(address(this))
-        );
+        if (isNative(token)) {
+            payable(msg.sender).transfer(address(this).balance);
+        } else {
+            IERC20(token).safeTransfer(
+                msg.sender,
+                IERC20(token).balanceOf(address(this))
+            );
+        }
     }
 
     function toggleCommunityPause() external onlyRole(DEFAULT_ADMIN_ROLE) {
