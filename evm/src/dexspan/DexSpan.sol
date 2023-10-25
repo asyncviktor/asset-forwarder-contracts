@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity 0.8.18;
 
 import "@openzeppelin/contracts/utils/math/SafeMath.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -17,7 +17,7 @@ import "./interface/IWETH.sol";
 import "./libraries/TransferHelper.sol";
 import "./libraries/Multicall.sol";
 import "./interface/IAugustusSwapper.sol";
-import "./interface/IAssetForwarder.sol";
+import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
 
 import "../interfaces/IMessageHandler.sol";
@@ -329,11 +329,10 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
         );
     }
 
-    function swapAndDepositOnVoyager(
+    function swapAndDeposit(
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
-        IERC20Upgradeable srcToken,
         uint256 destAmount,
         bytes memory message,
         bool isMessage,
@@ -348,14 +347,16 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
             swapData.isWrapper,
             address(this)
         );
-        uint256 amount = srcToken.universalBalanceOf(address(this));
-        srcToken.universalApprove(address(assetForwarder), amount);
+        uint256 len = swapData.tokens.length;
+        IERC20Upgradeable reserveToken = swapData.tokens[len - 1];
+        uint256 amount = reserveToken.universalBalanceOf(address(this));
+        reserveToken.universalApprove(address(assetForwarder), amount);
         if (isMessage) {
             assetForwarder.iDepositMessage(
                 partnerId,
                 destChainIdBytes,
                 recipient,
-                address(srcToken),
+                address(reserveToken),
                 amount,
                 destAmount,
                 message
@@ -365,7 +366,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
                 partnerId,
                 destChainIdBytes,
                 recipient,
-                address(srcToken),
+                address(reserveToken),
                 amount,
                 destAmount
             );
@@ -402,7 +403,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
         bool execFlag;
         (execFlag, execData) = address(this).call(
             abi.encodeWithSelector(
-                0xe738aa8d,
+                IMessageHandler.handleMessage.selector,
                 tokens,
                 _amount,
                 minReturn,
@@ -462,10 +463,6 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
                 dataTx[i - 1]
             );
             returnAmount = tokens[i].universalBalanceOf(address(this));
-            tokens[i - 1].universalTransfer(
-                msg.sender,
-                tokens[i - 1].universalBalanceOf(address(this))
-            );
         }
 
         if (destinationToken.isETH()) {
@@ -589,9 +586,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
             type(uint256).max
         );
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, bytes memory returnData) = address(uniswapv3router).call(
-            _data
-        );
+        (bool success, ) = address(uniswapv3router).call(_data);
         require(success, "Swap Failed");
     }
 
@@ -615,9 +610,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
             : fromToken;
         fromTokenReal.universalApprove(address(oneInchSwap), type(uint256).max);
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, bytes memory returnData) = address(oneInchSwap).call(
-            _data
-        );
+        (bool success, ) = address(oneInchSwap).call(_data);
         require(success, "Swap Failed");
     }
 
@@ -645,7 +638,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
             type(uint256).max
         );
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, bytes memory returnData) = address(paraswap).call(_data);
+        (bool success, ) = address(paraswap).call(_data);
         require(success, "Swap Failed");
     }
 
@@ -671,6 +664,10 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable toTokenReal = destToken.isETH()
             ? wnativeAddress
             : destToken;
+
+        if (fromTokenReal == toTokenReal) {
+            return amount;
+        }
         IUniswapV2Exchange exchange = exchangeInstance.getPair(
             fromTokenReal,
             toTokenReal

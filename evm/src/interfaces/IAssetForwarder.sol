@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity 0.8.18;
 
 /// @title Interface for handler contracts that support deposits and deposit executions.
 /// @author Router Protocol.
