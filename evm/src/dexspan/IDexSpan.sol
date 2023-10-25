@@ -16,6 +16,7 @@ contract IDexSpanConsts {
     uint256 internal constant FLAG_DISABLE_QUICKSWAP = 0x40000000000;
     uint256 internal constant FLAG_DISABLE_SUSHISWAP = 0x1000000;
     uint256 internal constant FLAG_DISABLE_ONEINCH = 0x100000;
+    bytes4 internal constant SWAP_MULTI_WITH_RECEPIENT_SELECTOR = 0xe738aa8d;
 }
 
 abstract contract IDexSpan is IDexSpanConsts {

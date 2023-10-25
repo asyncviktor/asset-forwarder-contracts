@@ -152,7 +152,7 @@ contract DexSpanRoot {
     }
 }
 
-contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
+contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -403,7 +403,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
         bool execFlag;
         (execFlag, execData) = address(this).call(
             abi.encodeWithSelector(
-                0xe738aa8d,
+                SWAP_MULTI_WITH_RECEPIENT_SELECTOR,
                 tokens,
                 _amount,
                 minReturn,
