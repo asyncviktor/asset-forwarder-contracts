@@ -403,7 +403,7 @@ contract DexSpan is Initializable, DexSpanRoot, AccessControl, Multicall {
         bool execFlag;
         (execFlag, execData) = address(this).call(
             abi.encodeWithSelector(
-                IMessageHandler.handleMessage.selector,
+                0xe738aa8d,
                 tokens,
                 _amount,
                 minReturn,
