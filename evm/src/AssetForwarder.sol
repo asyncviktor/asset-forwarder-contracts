@@ -154,7 +154,7 @@ contract AssetForwarder is
         if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
+        IERC20(usdc).safeIncreaseAllowance(address(this), amount);
         IERC20(usdc).safeApprove(address(tokenMessenger), amount);
 
         uint64 nonce = tokenMessenger.depositForBurn(
@@ -229,6 +229,7 @@ contract AssetForwarder is
             );
             return;
         }
+        if (feeAmount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         if (isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
@@ -291,6 +292,7 @@ contract AssetForwarder is
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
+        if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         bool isNativeToken = isNative(relayData.destToken);
         if (isNativeToken) {
             relayData.destToken = address(wrappedNativeToken);
@@ -334,6 +336,7 @@ contract AssetForwarder is
         RelayDataMessage memory relayData,
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
+        if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         bool isNativeToken = isNative(relayData.destToken);
         if (isNativeToken) {
             relayData.destToken = address(wrappedNativeToken);
