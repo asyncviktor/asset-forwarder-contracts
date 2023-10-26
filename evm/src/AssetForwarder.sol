@@ -88,6 +88,9 @@ contract AssetForwarder is
         } else if (index == 2) {
             routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         } else if (index == 3) {
+            require(
+            minPauseStakeAmount <= maxPauseStakeAmount,
+            "minPauseStakeAmount must be less than or equal to maxPauseStakeAmount");
             pauseStakeAmountMin = minPauseStakeAmount;
             pauseStakeAmountMax = maxPauseStakeAmount;
         }
