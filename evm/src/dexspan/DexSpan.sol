@@ -427,7 +427,7 @@ contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Mu
                 : _tokenSent;
             (execFlag, execData) = recipient.call(
                 abi.encodeWithSelector(
-                    IMessageHandler.handleInstruction.selector,
+                    IMessageHandler.handleMessage.selector,
                     finalToken,
                     finalAmount,
                     instruction
