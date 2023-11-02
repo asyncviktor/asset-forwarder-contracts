@@ -89,8 +89,9 @@ contract AssetForwarder is
             routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         } else if (index == 3) {
             require(
-            minPauseStakeAmount <= maxPauseStakeAmount,
-            "minPauseStakeAmount must be less than or equal to maxPauseStakeAmount");
+                minPauseStakeAmount <= maxPauseStakeAmount,
+                "minPauseStakeAmount must be less than or equal to maxPauseStakeAmount"
+            );
             pauseStakeAmountMin = minPauseStakeAmount;
             pauseStakeAmountMax = maxPauseStakeAmount;
         }
@@ -265,6 +266,7 @@ contract AssetForwarder is
         address srcToken,
         uint256 amount,
         uint256 destAmount,
+        bool isDestNative,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -290,6 +292,7 @@ contract AssetForwarder is
             srcToken,
             recipient,
             msg.sender,
+            isDestNative,
             message
         );
     }
@@ -340,10 +343,7 @@ contract AssetForwarder is
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        bool isNativeToken = isNative(relayData.destToken);
-        if (isNativeToken) {
-            relayData.destToken = address(wrappedNativeToken);
-        }
+
         // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
@@ -360,11 +360,17 @@ contract AssetForwarder is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        IERC20(relayData.destToken).safeTransferFrom(
-            msg.sender,
-            relayData.recipient,
-            relayData.amount
-        );
+        if (isNative(relayData.destToken)) {
+            if (relayData.amount != msg.value) revert InvalidAmount();
+            payable(relayData.recipient).transfer(relayData.amount);
+        } else {
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                relayData.recipient,
+                relayData.amount
+            );
+        }
+
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {

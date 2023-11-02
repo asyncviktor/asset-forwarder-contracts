@@ -35,6 +35,7 @@ interface IAssetForwarder {
         address srcToken,
         bytes recipient,
         address depositor,
+        bool isDestNative,
         bytes message
     );
     event FundsPaid(
@@ -118,6 +119,7 @@ interface IAssetForwarder {
         address srcToken,
         uint256 amount,
         uint256 destAmount,
+        bool isDestNative,
         bytes memory message
     ) external payable;
 
