@@ -12,7 +12,8 @@ interface IAssetForwarder {
         uint256 depositId,
         address srcToken,
         bytes recipient,
-        address depositor
+        address depositor,
+        bool isDestNative
     );
 
     event iUSDCDeposited(
@@ -99,7 +100,8 @@ interface IAssetForwarder {
         bytes calldata recipient,
         address srcToken,
         uint256 amount,
-        uint256 destAmount
+        uint256 destAmount,
+        bool isDestNative
     ) external payable;
 
     function iDepositInfoUpdate(

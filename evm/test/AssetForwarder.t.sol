@@ -85,7 +85,8 @@ contract AssetForwarderTest is Test {
             bytes("1231232132132132"),
             address(token),
             100000,
-            1000
+            1000,
+            false
         );
     }
 
@@ -96,7 +97,8 @@ contract AssetForwarderTest is Test {
             bytes("1231232132132132"),
             address(route),
             100000,
-            10000
+            10000,
+            false
         );
     }
 
@@ -108,7 +110,8 @@ contract AssetForwarderTest is Test {
             bytes("1231232132132132"),
             address(usdc),
             100000,
-            1000
+            1000,
+            false
         );
     }
 
@@ -120,7 +123,8 @@ contract AssetForwarderTest is Test {
             bytes("1231232132132132"),
             address(route),
             1e37,
-            10000
+            10000,
+            false
         );
     }
 
@@ -131,7 +135,8 @@ contract AssetForwarderTest is Test {
             bytes("1231232132132132"),
             address(native),
             100000,
-            1000
+            1000,
+            false
         );
     }
 

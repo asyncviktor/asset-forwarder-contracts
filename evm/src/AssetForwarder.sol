@@ -185,8 +185,11 @@ contract AssetForwarder is
         bytes calldata recipient,
         address srcToken,
         uint256 amount,
-        uint256 destAmount
+        uint256 destAmount,
+        bool isDestNative
     ) external payable nonReentrant whenNotPaused {
+        // Need to handle on forwarder and middleware side
+        // srcToken -> USDT, isDestNative -> true
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         if (amount < destAmount) revert InvalidAmount();
 
@@ -210,7 +213,8 @@ contract AssetForwarder is
             ++depositNonce,
             srcToken,
             recipient,
-            msg.sender
+            msg.sender,
+            isDestNative
         );
     }
 
@@ -296,10 +300,6 @@ contract AssetForwarder is
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        bool isNativeToken = isNative(relayData.destToken);
-        if (isNativeToken) {
-            relayData.destToken = address(wrappedNativeToken);
-        }
         bytes32 messageHash = keccak256(
             abi.encode(
                 relayData.amount,
@@ -314,7 +314,7 @@ contract AssetForwarder is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        if (relayData.destToken == address(wrappedNativeToken)) {
+        if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
