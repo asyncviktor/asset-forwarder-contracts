@@ -18,7 +18,6 @@ contract AssetForwarder is
 {
     using SafeERC20 for IERC20;
 
-    string public chainId;
     IWETH public immutable wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
@@ -39,8 +38,6 @@ contract AssetForwarder is
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
-    address private constant ZERO_ADDRESS =
-        0x0000000000000000000000000000000000000000;
     address private constant ETH_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
@@ -61,10 +58,8 @@ contract AssetForwarder is
         address _usdcAddress,
         address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId,
         uint _minGasThreshhold
     ) {
-        chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
@@ -97,12 +92,6 @@ contract AssetForwarder is
         }
     }
 
-    function updateChainId(
-        string memory _newChainId
-    ) public onlyRole(RESOURCE_SETTER) {
-        chainId = _newChainId;
-    }
-
     /// @notice Function used to set usdc token messenger address
     /// @notice Only RESOURCE_SETTER can call this function
     /// @param  _tokenMessenger address of token messenger
@@ -122,14 +111,8 @@ contract AssetForwarder is
         _unpause();
     }
 
-    function getChainId() internal view returns (uint256 id) {
-        assembly {
-            id := chainid()
-        }
-    }
-
     function isNative(address token) internal pure returns (bool) {
-        return (token == ZERO_ADDRESS || token == ETH_ADDRESS);
+        return token == ETH_ADDRESS;
     }
 
     function setDestDetails(

@@ -62,7 +62,6 @@ contract AssetForwarderTest is Test {
             address(native), // usdc
             address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
-            chainId,
             0
         );
 

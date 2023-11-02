@@ -200,6 +200,7 @@ contract DexSpan is
         bytes[] dataTx;
         bool isWrapper;
         address recipient;
+        bool isDestNative;
     }
 
     bytes32 public constant FACTORY_SETTER_ROLE =
@@ -365,7 +366,7 @@ contract DexSpan is
                 address(reserveToken),
                 amount,
                 destAmount,
-                false,
+                swapData.isDestNative,
                 message
             );
         } else {
@@ -376,7 +377,7 @@ contract DexSpan is
                 address(reserveToken),
                 amount,
                 destAmount,
-                false
+                swapData.isDestNative
             );
         }
     }
