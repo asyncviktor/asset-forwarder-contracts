@@ -11,9 +11,9 @@ interface IAssetForwarder {
         uint256 destAmount,
         uint256 depositId,
         address srcToken,
-        bytes recipient,
         address depositor,
-        bool isDestNative
+        bytes recipient,
+        bytes destToken
     );
 
     event iUSDCDeposited(
@@ -35,7 +35,7 @@ interface IAssetForwarder {
         address srcToken,
         bytes recipient,
         address depositor,
-        bool isDestNative,
+        bytes destToken,
         bytes message
     );
     event FundsPaid(
@@ -75,7 +75,6 @@ interface IAssetForwarder {
         uint256 depositId;
         address destToken;
         address recipient;
-        bytes depositor;
     }
 
     struct RelayDataMessage {
@@ -84,7 +83,6 @@ interface IAssetForwarder {
         uint256 depositId;
         address destToken;
         address recipient;
-        bytes depositor;
         bytes message;
     }
 
@@ -102,7 +100,7 @@ interface IAssetForwarder {
         address srcToken,
         uint256 amount,
         uint256 destAmount,
-        bool isDestNative
+        bytes calldata destToken
     ) external payable;
 
     function iDepositInfoUpdate(
@@ -119,7 +117,7 @@ interface IAssetForwarder {
         address srcToken,
         uint256 amount,
         uint256 destAmount,
-        bool isDestNative,
+        bytes calldata destToken,
         bytes memory message
     ) external payable;
 

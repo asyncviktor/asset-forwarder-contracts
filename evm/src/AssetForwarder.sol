@@ -170,12 +170,9 @@ contract AssetForwarder is
         address srcToken,
         uint256 amount,
         uint256 destAmount,
-        bool isDestNative
+        bytes calldata destToken
     ) external payable nonReentrant whenNotPaused {
-        // Need to handle on forwarder and middleware side
-        // srcToken -> USDT, isDestNative -> true
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        if (amount < destAmount) revert InvalidAmount();
 
         if (isNative(srcToken)) {
             if (amount != msg.value) revert InvalidAmount();
@@ -196,9 +193,9 @@ contract AssetForwarder is
             destAmount,
             ++depositNonce,
             srcToken,
-            recipient,
             msg.sender,
-            isDestNative
+            recipient,
+            destToken
         );
     }
 
@@ -249,7 +246,7 @@ contract AssetForwarder is
         address srcToken,
         uint256 amount,
         uint256 destAmount,
-        bool isDestNative,
+        bytes calldata destToken,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -275,7 +272,7 @@ contract AssetForwarder is
             srcToken,
             recipient,
             msg.sender,
-            isDestNative,
+            destToken,
             message
         );
     }
@@ -293,7 +290,6 @@ contract AssetForwarder is
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor,
                 address(this)
             )
         );
@@ -335,7 +331,6 @@ contract AssetForwarder is
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor,
                 address(this),
                 relayData.message
             )
