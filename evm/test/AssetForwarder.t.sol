@@ -85,7 +85,7 @@ contract AssetForwarderTest is Test {
             address(token),
             100000,
             1000,
-            false
+            bytes("1231232132132132")
         );
     }
 
@@ -97,7 +97,7 @@ contract AssetForwarderTest is Test {
             address(route),
             100000,
             10000,
-            false
+            bytes("1231232132132132")
         );
     }
 
@@ -110,7 +110,7 @@ contract AssetForwarderTest is Test {
             address(usdc),
             100000,
             1000,
-            false
+            bytes("1231232132132132")
         );
     }
 
@@ -123,7 +123,7 @@ contract AssetForwarderTest is Test {
             address(route),
             1e37,
             10000,
-            false
+            bytes("1231232132132132")
         );
     }
 
@@ -135,7 +135,7 @@ contract AssetForwarderTest is Test {
             address(native),
             100000,
             1000,
-            false
+            bytes("1231232132132132")
         );
     }
 
@@ -145,8 +145,7 @@ contract AssetForwarderTest is Test {
             srcChainId: bytes32("chainId"),
             depositId: 1,
             destToken: address(token),
-            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
-            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
         assetForwarder.iRelay{value: 100000}(
             relayData,
@@ -165,8 +164,7 @@ contract AssetForwarderTest is Test {
             srcChainId: bytes32("chainId"),
             depositId: 1,
             destToken: address(native),
-            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0,
-            depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0")
+            recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
         assetForwarder.iRelay{value: 100000}(
             relayData,
@@ -226,7 +224,7 @@ contract AssetForwarderTest is Test {
             address(usdc),
             100000,
             1000,
-            false,
+            bytes("121212121212"),
             bytes("chainId")
         );
     }
@@ -245,7 +243,6 @@ contract AssetForwarderTest is Test {
                 depositId: 1,
                 destToken: address(token),
                 recipient: recip,
-                depositor: bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
                 message: payload
             });
         assetForwarder.iRelayMessage{value: 100000}(
