@@ -436,7 +436,7 @@ contract DexSpan is
                 : _tokenSent;
             (execFlag, execData) = recipient.call(
                 abi.encodeWithSelector(
-                    IMessageHandler.handleInstruction.selector,
+                    IMessageHandler.handleMessage.selector,
                     finalToken,
                     finalAmount,
                     instruction

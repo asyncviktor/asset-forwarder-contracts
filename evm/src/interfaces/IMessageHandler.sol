@@ -10,10 +10,4 @@ interface IMessageHandler {
         uint256 amount,
         bytes memory message
     ) external;
-
-    function handleInstruction(
-        address token,
-        uint256 amount,
-        bytes memory instruction
-    ) external;
 }

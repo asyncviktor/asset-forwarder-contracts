@@ -31,7 +31,7 @@ var (
 
 // IMessageHandlerMetaData contains all meta data concerning the IMessageHandler contract.
 var IMessageHandlerMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[{\"internalType\":\"address\",\"name\":\"token\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"bytes\",\"name\":\"instruction\",\"type\":\"bytes\"}],\"name\":\"handleInstruction\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"},{\"inputs\":[{\"internalType\":\"address\",\"name\":\"tokenSent\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"handleMessage\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
+	ABI: "[{\"inputs\":[{\"internalType\":\"address\",\"name\":\"tokenSent\",\"type\":\"address\"},{\"internalType\":\"uint256\",\"name\":\"amount\",\"type\":\"uint256\"},{\"internalType\":\"bytes\",\"name\":\"message\",\"type\":\"bytes\"}],\"name\":\"handleMessage\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
 }
 
 // IMessageHandlerABI is the input ABI used to generate the binding from.
@@ -178,27 +178,6 @@ func (_IMessageHandler *IMessageHandlerTransactorRaw) Transfer(opts *bind.Transa
 // Transact invokes the (paid) contract method with params as input values.
 func (_IMessageHandler *IMessageHandlerTransactorRaw) Transact(opts *bind.TransactOpts, method string, params ...interface{}) (*types.Transaction, error) {
 	return _IMessageHandler.Contract.contract.Transact(opts, method, params...)
-}
-
-// HandleInstruction is a paid mutator transaction binding the contract method 0xd8fa8b65.
-//
-// Solidity: function handleInstruction(address token, uint256 amount, bytes instruction) returns()
-func (_IMessageHandler *IMessageHandlerTransactor) HandleInstruction(opts *bind.TransactOpts, token common.Address, amount *big.Int, instruction []byte) (*types.Transaction, error) {
-	return _IMessageHandler.contract.Transact(opts, "handleInstruction", token, amount, instruction)
-}
-
-// HandleInstruction is a paid mutator transaction binding the contract method 0xd8fa8b65.
-//
-// Solidity: function handleInstruction(address token, uint256 amount, bytes instruction) returns()
-func (_IMessageHandler *IMessageHandlerSession) HandleInstruction(token common.Address, amount *big.Int, instruction []byte) (*types.Transaction, error) {
-	return _IMessageHandler.Contract.HandleInstruction(&_IMessageHandler.TransactOpts, token, amount, instruction)
-}
-
-// HandleInstruction is a paid mutator transaction binding the contract method 0xd8fa8b65.
-//
-// Solidity: function handleInstruction(address token, uint256 amount, bytes instruction) returns()
-func (_IMessageHandler *IMessageHandlerTransactorSession) HandleInstruction(token common.Address, amount *big.Int, instruction []byte) (*types.Transaction, error) {
-	return _IMessageHandler.Contract.HandleInstruction(&_IMessageHandler.TransactOpts, token, amount, instruction)
 }
 
 // HandleMessage is a paid mutator transaction binding the contract method 0xd00a2d5f.
