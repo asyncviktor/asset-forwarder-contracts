@@ -18,7 +18,6 @@ contract AssetForwarder is
 {
     using SafeERC20 for IERC20;
 
-    string public chainId;
     IWETH public immutable wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
@@ -39,8 +38,6 @@ contract AssetForwarder is
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
-    address private constant ZERO_ADDRESS =
-        0x0000000000000000000000000000000000000000;
     address private constant ETH_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
@@ -61,10 +58,8 @@ contract AssetForwarder is
         address _usdcAddress,
         address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
-        string memory _chainId,
         uint _minGasThreshhold
     ) {
-        chainId = _chainId;
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
@@ -89,17 +84,12 @@ contract AssetForwarder is
             routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         } else if (index == 3) {
             require(
-            minPauseStakeAmount <= maxPauseStakeAmount,
-            "minPauseStakeAmount must be less than or equal to maxPauseStakeAmount");
+                minPauseStakeAmount <= maxPauseStakeAmount,
+                "minPauseStakeAmount must be less than or equal to maxPauseStakeAmount"
+            );
             pauseStakeAmountMin = minPauseStakeAmount;
             pauseStakeAmountMax = maxPauseStakeAmount;
         }
-    }
-
-    function updateChainId(
-        string memory _newChainId
-    ) public onlyRole(RESOURCE_SETTER) {
-        chainId = _newChainId;
     }
 
     /// @notice Function used to set usdc token messenger address
@@ -121,14 +111,8 @@ contract AssetForwarder is
         _unpause();
     }
 
-    function getChainId() internal view returns (uint256 id) {
-        assembly {
-            id := chainid()
-        }
-    }
-
     function isNative(address token) internal pure returns (bool) {
-        return (token == ZERO_ADDRESS || token == ETH_ADDRESS);
+        return token == ETH_ADDRESS;
     }
 
     function setDestDetails(
@@ -185,10 +169,10 @@ contract AssetForwarder is
         bytes calldata recipient,
         address srcToken,
         uint256 amount,
-        uint256 destAmount
+        uint256 destAmount,
+        bytes calldata destToken
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        if (amount < destAmount) revert InvalidAmount();
 
         if (isNative(srcToken)) {
             if (amount != msg.value) revert InvalidAmount();
@@ -209,8 +193,9 @@ contract AssetForwarder is
             destAmount,
             ++depositNonce,
             srcToken,
+            msg.sender,
             recipient,
-            msg.sender
+            destToken
         );
     }
 
@@ -261,6 +246,7 @@ contract AssetForwarder is
         address srcToken,
         uint256 amount,
         uint256 destAmount,
+        bytes calldata destToken,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -286,6 +272,7 @@ contract AssetForwarder is
             srcToken,
             recipient,
             msg.sender,
+            destToken,
             message
         );
     }
@@ -296,10 +283,6 @@ contract AssetForwarder is
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        bool isNativeToken = isNative(relayData.destToken);
-        if (isNativeToken) {
-            relayData.destToken = address(wrappedNativeToken);
-        }
         bytes32 messageHash = keccak256(
             abi.encode(
                 relayData.amount,
@@ -307,14 +290,13 @@ contract AssetForwarder is
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor,
                 address(this)
             )
         );
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        if (relayData.destToken == address(wrappedNativeToken)) {
+        if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
@@ -340,10 +322,7 @@ contract AssetForwarder is
         string memory forwarderRouterAddress
     ) external payable nonReentrant whenNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        bool isNativeToken = isNative(relayData.destToken);
-        if (isNativeToken) {
-            relayData.destToken = address(wrappedNativeToken);
-        }
+
         // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
@@ -352,7 +331,6 @@ contract AssetForwarder is
                 relayData.depositId,
                 relayData.destToken,
                 relayData.recipient,
-                relayData.depositor,
                 address(this),
                 relayData.message
             )
@@ -360,11 +338,17 @@ contract AssetForwarder is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        IERC20(relayData.destToken).safeTransferFrom(
-            msg.sender,
-            relayData.recipient,
-            relayData.amount
-        );
+        if (isNative(relayData.destToken)) {
+            if (relayData.amount != msg.value) revert InvalidAmount();
+            payable(relayData.recipient).transfer(relayData.amount);
+        } else {
+            IERC20(relayData.destToken).safeTransferFrom(
+                msg.sender,
+                relayData.recipient,
+                relayData.amount
+            );
+        }
+
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {

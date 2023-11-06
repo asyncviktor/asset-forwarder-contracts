@@ -19,7 +19,7 @@ fs.readdir('./out', function (err, files) {
   rimraf.sync(BUILD_PATH);
 
   // Create empty dirs
-  fs.mkdirSync(BUILD_PATH, {recursive: true});
+  fs.mkdirSync(BUILD_PATH, { recursive: true });
   if (!fs.existsSync(ABI_PATH)) {
     fs.mkdirSync(ABI_PATH);
   }
@@ -43,7 +43,10 @@ fs.readdir('./out', function (err, files) {
         if (abi.length === 0) return;
         fs.writeFileSync(ABI_PATH + basename + '.abi', JSON.stringify(abi));
         fs.writeFileSync(BIN_PATH + basename + '.bin', bytecode);
-        fs.writeFileSync(RUNTIME_PATH + basename + '.json', JSON.stringify({"abi": abi, "bytecode": bytecode}));
+        fs.writeFileSync(
+          RUNTIME_PATH + basename + '.json',
+          JSON.stringify({ abi: abi, bytecode: bytecode }),
+        );
       } catch {}
     }
   });
