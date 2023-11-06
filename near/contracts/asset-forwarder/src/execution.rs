@@ -11,7 +11,7 @@ use crate::{
         FundsPaidWithMessageEvent,
     },
     external::{interactor, token},
-    types::{Bytes32, RelayData, RelayDataMessage},
+    types::{Bytes32, ForwarderBalances, RelayData, RelayDataMessage},
     utils::{
         add_u128, decode_i_relay_args, decode_ideposit_with_message, decode_irelay_with_message,
         decode_refund_forwarder, get_account_id,
@@ -247,7 +247,7 @@ impl AssetForwarder {
             deposit_id,
             event_nonce: new_nonce,
             initiate_withdrawal,
-            depositor: env::predecessor_account_id(),
+            depositor: sender_id,
         };
         if initiate_withdrawal {
             require!(
@@ -660,24 +660,13 @@ impl AssetForwarder {
             "i_receive: array length mismatch"
         );
 
+        let mut token_and_amounts: Vec<(AccountId, U128)> = Vec::<(AccountId, U128)>::new();
         for i in 0..amounts_array.len() {
-            Self::add_forwarder_balance(
-                self,
-                recipient.clone(),
-                tokens_array[i].clone(),
-                amounts_array[i].clone(),
-            );
+            token_and_amounts.push((tokens_array[i].clone(), amounts_array[i].clone()));
         }
-
-        let token_and_amounts: Vec<(AccountId, U128)> =
-            self.get_all_forwarder_balance(recipient.clone());
-
         if token_and_amounts.len() == 0 {
             env::panic_str("refund_forwarder: no balances to withdraw");
         }
-
-        Self::reset_all_forwarder_balance(self, recipient.clone());
-
         let mut promise: Promise;
         if token_and_amounts[0].0 != self.native_token.clone() {
             promise = token::ext(token_and_amounts[0].0.clone())
@@ -765,27 +754,43 @@ impl AssetForwarder {
     }
 
     #[payable]
-    pub fn forwarder_withdraw_refund(&mut self) -> Promise {
+    pub fn forwarder_withdraw_refund(
+        &mut self,
+        token_and_amounts: Vec<(AccountId, U128)>,
+    ) -> Promise {
         self.when_not_paused();
-
+        require!(
+            token_and_amounts.len() > 0,
+            "token_and_amounts length cann't be 0"
+        );
         require!(
             !self.forwarder_withdraw_refund_lock,
             "forwarder_withdraw_refund: function locked, pls don't try to reenter"
         );
-
         Self::set_forwarder_withdraw_refund_lock(self);
-
         let recipient: AccountId = env::predecessor_account_id();
 
-        let token_and_amounts: Vec<(AccountId, U128)> =
-            self.get_all_forwarder_balance(recipient.clone());
-
-        if token_and_amounts.len() == 0 {
-            Self::set_forwarder_withdraw_refund_lock(self);
-            env::panic_str("forwarder_withdraw_refund: no balances left to withdraw");
+        for (token, amt) in token_and_amounts.clone() {
+            let key = ForwarderBalances {
+                token: token.clone(),
+                forwarder: recipient.clone(),
+            };
+            let balance = self.forwarder_balances.get(&key).unwrap_or(U128::from(0));
+            require!(
+                balance >= amt.clone(),
+                format!(
+                    "token balance < amt || Token: {} and Balance: {}",
+                    token.to_string().clone(),
+                    u128::from(balance)
+                )
+            );
+            let final_amt: U128 = U128::from(u128::from(balance) - amt.0);
+            if final_amt == U128(0) {
+                self.forwarder_balances.remove(&key);
+            } else {
+                self.forwarder_balances.insert(&key, &final_amt);
+            }
         }
-
-        Self::reset_all_forwarder_balance(self, recipient.clone());
 
         let mut promise: Promise;
         if token_and_amounts[0].0 != self.native_token.clone() {

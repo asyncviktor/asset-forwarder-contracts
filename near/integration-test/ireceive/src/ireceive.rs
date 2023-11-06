@@ -893,6 +893,7 @@ async fn test_forwarder_withdraw_refund(
 
     recipient_account
         .call(asset_forwarder.id(), "forwarder_withdraw_refund")
+        .args_json(json!({ "token_and_amounts": forwarder_balances }))
         .gas(100000000000000)
         .deposit(2)
         .transact()

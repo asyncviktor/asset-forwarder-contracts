@@ -828,7 +828,7 @@ fn test_forwarder_withdraw_refund() {
         forwarder_balances
     );
 
-    asset_forwarder.forwarder_withdraw_refund();
+    asset_forwarder.forwarder_withdraw_refund(forwarder_balances);
 
     assert_eq!(
         asset_forwarder
@@ -849,13 +849,14 @@ fn cannot_forwarder_withdraw_refund_if_paused() {
     let amount1: U128 = U128::from(100_u128);
 
     asset_forwarder.add_forwarder_balance(recipient.clone(), token1.clone(), amount1.clone());
-
-    asset_forwarder.forwarder_withdraw_refund();
+    asset_forwarder.forwarder_withdraw_refund(vec![(token1, amount1)]);
 }
 
 #[test]
-#[should_panic(expected = "forwarder_withdraw_refund: no balances left to withdraw")]
+#[should_panic(expected = "token balance < amt || Token: usdc and Balance: 0")]
 fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
-    asset_forwarder.forwarder_withdraw_refund();
+    let token1: AccountId = AccountId::from_str("usdc").unwrap();
+    let amount1: U128 = U128::from(100_u128);
+    asset_forwarder.forwarder_withdraw_refund(vec![(token1, amount1)]);
 }
