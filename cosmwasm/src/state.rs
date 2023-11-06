@@ -1,0 +1,15 @@
+use cw_storage_plus::{Item, Map};
+pub type Bytes = Vec<u8>;
+
+pub const NONCE: Item<u64> = Item::new("nonce");
+
+pub const GATEWAY_CONTRACT: Item<String> = Item::new("gateway_contract");
+pub const WRAPPED_NATIVE_TOKEN_ADDRESS: Item<String> = Item::new("wrapped_native_token_address");
+pub const ROUTER_MIDDLEWARE_BASE: Item<String> = Item::new("router_middleware_base");
+
+pub const CHAIN_ID: Item<String> = Item::new("chain_id");
+pub const PAUSE: Map<&str, bool> = Map::new("pause_config");
+
+pub const EXECUTE_RECORD: Map<Bytes, bool> = Map::new("message_executed");
+
+
