@@ -10,7 +10,7 @@ const homedir = require("os").homedir();
 const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
-//╰─ ts-node ./scripts/deploy.ts --args "testnet,router17hlelrccxutnpe6u0gw2tk52f6ekrwenmz9amyhhfsq2v24mhkzquuwu99"                          ─╯
+//╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk,gateway-alpha-1.routerprotocolalpha.testnet"                          ─╯
 export async function deploy() {
   try {
     const store = new DeploymentStore();
@@ -107,7 +107,7 @@ export async function deploy() {
     await account.createAccount(
       contractAddress, // new account name
       contractKeyPair.getPublicKey(), // public key for new account
-      new BN("30000000000000000000000000") // initial balance for new account in yoctoNEAR
+      new BN("50000000000000000000000000") // initial balance for new account in yoctoNEAR
     );
     const contractAccount = await nearConnection.account(contractAddress);
     await myKeyStore.setKey(env, contractAddress, contractKeyPair);

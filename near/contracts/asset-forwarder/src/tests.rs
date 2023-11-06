@@ -43,7 +43,6 @@ fn get_msg_hash(relay_data: RelayData, contract_address: AccountId) -> Bytes32 {
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let depositor_token: Token = Token::Bytes(relay_data.depositor);
     let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
 
     let encoded_data: Vec<u8> = encode(&[
@@ -52,7 +51,6 @@ fn get_msg_hash(relay_data: RelayData, contract_address: AccountId) -> Bytes32 {
         deposit_id_token.clone(),
         dest_token_token.clone(),
         recipient_token.clone(),
-        depositor_token.clone(),
         contract_address_token.clone(),
     ]);
 
@@ -68,7 +66,6 @@ fn get_msg_hash_irelay_message(
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let depositor_token: Token = Token::Bytes(relay_data.depositor);
     let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
     let msg_token: Token = Token::Bytes(relay_data.message);
 
@@ -78,7 +75,6 @@ fn get_msg_hash_irelay_message(
         deposit_id_token,
         dest_token_token,
         recipient_token,
-        depositor_token,
         contract_address_token,
         msg_token,
     ]);
@@ -92,6 +88,7 @@ fn get_isend_payload(
     recipient: Vec<u8>,
     src_token: AccountId,
     dest_amount: U128,
+    dst_token: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(1u32));
     let partner_id_token: Token = Token::Uint(U256::from(u128::from(partner_id.clone())));
@@ -99,6 +96,7 @@ fn get_isend_payload(
     let recipient_token: Token = Token::Bytes(recipient);
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
+    let dst_token_token: Token = Token::Bytes(dst_token);
 
     encode(&[
         request_type_token,
@@ -107,6 +105,7 @@ fn get_isend_payload(
         recipient_token,
         src_token_token,
         dest_amount_token,
+        dst_token_token,
     ])
 }
 
@@ -116,6 +115,7 @@ fn get_isend_payload_with_message(
     recipient: Vec<u8>,
     src_token: AccountId,
     dest_amount: U128,
+    dst_token: Vec<u8>,
     message: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(2u32));
@@ -125,6 +125,7 @@ fn get_isend_payload_with_message(
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
     let message_token: Token = Token::Bytes(message);
+    let dst_token_token: Token = Token::Bytes(dst_token);
 
     encode(&[
         request_type_token,
@@ -133,6 +134,7 @@ fn get_isend_payload_with_message(
         recipient_token,
         src_token_token,
         dest_amount_token,
+        dst_token_token,
         message_token,
     ])
 }
@@ -144,13 +146,11 @@ fn get_irelay_payload(relay_data: RelayData, forwarder_router_address: String) -
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token: Token = Token::String(relay_data.dest_token.clone().to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-    let depositor_token: Token = Token::Bytes(relay_data.depositor);
     let relay_data_token: Token = Token::Tuple(vec![
         src_chain_id_token,
         deposit_id_token,
         dest_token,
         recipient_token,
-        depositor_token,
     ]);
 
     let forwarder_router_address_token: Token = Token::String(forwarder_router_address);
@@ -172,7 +172,6 @@ fn get_irelay_message_payload(
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token: Token = Token::String(relay_data.dest_token.clone().to_string());
     let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-    let depositor_token: Token = Token::Bytes(relay_data.depositor);
     let message_token: Token = Token::Bytes(relay_data.message);
 
     let relay_data_token: Token = Token::Tuple(vec![
@@ -180,7 +179,6 @@ fn get_irelay_message_payload(
         deposit_id_token,
         dest_token,
         recipient_token,
-        depositor_token,
         message_token,
     ]);
 
@@ -262,6 +260,7 @@ fn test_near_deposit() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let partner_id: U128 = U128::from(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
 
@@ -275,8 +274,8 @@ fn test_near_deposit() {
         recipient,
         native_token.clone(),
         dest_amount,
+        dest_token,
     );
-
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 
     // let deposit_nonce: U128 = asset_forwarder.get_deposit_nonce();
@@ -289,6 +288,7 @@ fn cannot_deposit_native_on_paused_contract() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     asset_forwarder.pause();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let partner_id: U128 = U128::from(1u128);
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -304,6 +304,7 @@ fn cannot_deposit_native_on_paused_contract() {
         recipient,
         native_token.clone(),
         dest_amount,
+        dest_token,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -314,6 +315,8 @@ fn cannot_deposit_native_on_paused_contract() {
 fn cannot_deposit_native_with_invalid_amount() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
+
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -331,6 +334,7 @@ fn cannot_deposit_native_with_invalid_amount() {
         recipient,
         native_token.clone(),
         dest_amount,
+        dest_token,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -341,6 +345,7 @@ fn test_token_deposit() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -354,6 +359,7 @@ fn test_token_deposit() {
         recipient,
         native_token.clone(),
         dest_amount,
+        dest_token,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -367,6 +373,7 @@ fn test_token_deposit_with_message() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -381,6 +388,7 @@ fn test_token_deposit_with_message() {
         recipient,
         native_token.clone(),
         dest_amount,
+        dest_token,
         message,
     );
 
@@ -394,7 +402,6 @@ fn test_i_relay() {
 
     let deposit_id: U128 = U128(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
-    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let forwarder_router_address: String = String::from("fowarder_address");
     let alt_token: AccountId = env::predecessor_account_id(); //AccountId::from_str("alt-native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -405,7 +412,6 @@ fn test_i_relay() {
         deposit_id,
         dest_token: alt_token.clone(),
         recipient,
-        depositor,
     };
 
     let msg_hash = get_msg_hash(relay_data.clone(), env::current_account_id());
@@ -428,7 +434,6 @@ fn cannot_relay_again() {
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
-    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let forwarder_router_address: String = String::from("fowarder_address");
     let alt_token: AccountId = env::predecessor_account_id(); //AccountId::from_str("alt-native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -439,7 +444,6 @@ fn cannot_relay_again() {
         deposit_id,
         dest_token: alt_token.clone(),
         recipient,
-        depositor,
     };
     let msg = get_irelay_payload(relay_data.clone(), forwarder_router_address);
 
@@ -464,7 +468,6 @@ fn test_i_relay_native() {
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
-    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let forwarder_router_address: String = String::from("fowarder_address");
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -475,7 +478,6 @@ fn test_i_relay_native() {
         deposit_id,
         dest_token: native_token.clone(),
         recipient,
-        depositor,
     };
     let msg_hash: Bytes32 = get_msg_hash(relay_data.clone(), env::current_account_id());
     let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
@@ -499,7 +501,6 @@ fn test_i_relay_native_with_message() {
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
-    let depositor: Vec<u8> = "depositor".as_bytes().to_vec();
     let forwarder_router_address: String = String::from("fowarder_address");
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
@@ -511,7 +512,6 @@ fn test_i_relay_native_with_message() {
         deposit_id,
         dest_token: native_token.clone(),
         recipient,
-        depositor,
         message,
     };
     let msg_hash: Bytes32 =

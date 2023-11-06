@@ -19,7 +19,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
                 ParamType::Uint(128),      //deposit_id
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
-                ParamType::Bytes,          //depositor
             ]),
             ParamType::String,
         ],
@@ -81,13 +80,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
     }
     let recipient: Vec<u8> = recipient.unwrap();
 
-    let depositor: Option<Vec<u8>> = data[4].clone().into_bytes();
-    if depositor.is_none() {
-        let format_str: String = format!("i_relay: could not decode depositor in relay data");
-        env::panic_str(&format_str);
-    }
-    let depositor: Vec<u8> = depositor.unwrap();
-
     let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
     let relay_data: RelayData = RelayData {
         amount,
@@ -95,7 +87,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
         deposit_id,
         dest_token,
         recipient,
-        depositor,
     };
 
     return (relay_data, forwarder_router_address);
@@ -113,7 +104,6 @@ pub(crate) fn decode_irelay_with_message(
                 ParamType::Uint(128),      //deposit_id
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
-                ParamType::Bytes,          //depositor
                 ParamType::Bytes,          //message
             ]),
             ParamType::String,
@@ -180,14 +170,7 @@ pub(crate) fn decode_irelay_with_message(
     }
     let recipient: Vec<u8> = recipient.unwrap();
 
-    let depositor: Option<Vec<u8>> = data[4].clone().into_bytes();
-    if depositor.is_none() {
-        let format_str: String =
-            format!("irelay_with_message: could not decode depositor in relay data");
-        env::panic_str(&format_str);
-    }
-    let depositor: Vec<u8> = depositor.unwrap();
-    let message: Option<Vec<u8>> = data[5].clone().into_bytes();
+    let message: Option<Vec<u8>> = data[4].clone().into_bytes();
     if message.is_none() {
         let format_str: String =
             format!("irelay_with_message: could not decode message in relay data");
@@ -201,7 +184,6 @@ pub(crate) fn decode_irelay_with_message(
         deposit_id,
         dest_token,
         recipient,
-        depositor,
         message,
     };
 
@@ -218,12 +200,13 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
             ParamType::Bytes,          // recipient
             ParamType::String,         // src_token
             ParamType::Uint(256),      // dest_amount
+            ParamType::Bytes,          // dest_token
         ],
         &payload,
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token and dest_amount. Error in decoding: {:?}", decoded_data.unwrap_err());
+        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token, dest_amount and dest_token. Error in decoding: {:?}", decoded_data.unwrap_err());
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();
@@ -252,6 +235,13 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
     let src_token = src_token.unwrap();
     let dest_amount = U128(decoded_data[5].clone().into_uint().unwrap().as_u128());
 
+    let dest_token = decoded_data[6].clone().into_bytes();
+    if dest_token.is_none() {
+        let format_str: String = format!("deposit: error in getting dest_token");
+        env::panic_str(&format_str);
+    }
+    let dest_token: Vec<u8> = dest_token.unwrap();
+
     return IDepositArgs {
         partner_id,
         dest_chain_id_bytes,
@@ -259,6 +249,7 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
         src_token,
         amount,
         dest_amount,
+        dest_token,
     };
 }
 
@@ -272,6 +263,7 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
             ParamType::Bytes,          // recipient
             ParamType::String,         // src_token
             ParamType::Uint(256),      // dest_amount
+            ParamType::Bytes,          // dest_token
             ParamType::Bytes,          // message
         ],
         &payload,
@@ -306,7 +298,15 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
     }
     let src_token = src_token.unwrap();
     let dest_amount = U128(decoded_data[5].clone().into_uint().unwrap().as_u128());
-    let message = decoded_data[6].clone().into_bytes().unwrap();
+
+    let dest_token = decoded_data[6].clone().into_bytes();
+    if dest_token.is_none() {
+        let format_str: String = format!("deposit: error in getting dest_token");
+        env::panic_str(&format_str);
+    }
+    let dest_token: Vec<u8> = dest_token.unwrap();
+
+    let message = decoded_data[7].clone().into_bytes().unwrap();
 
     return IDepositMessageArgs {
         partner_id,
@@ -315,6 +315,7 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
         src_token,
         amount,
         dest_amount,
+        dest_token,
         message,
     };
 }

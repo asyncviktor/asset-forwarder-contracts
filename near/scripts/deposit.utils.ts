@@ -3,6 +3,7 @@ import * as nearAPI from "near-api-js";
 import { register_if_not_registered } from "./deposit.relay";
 const ethers = require("ethers");
 
+const dest_token = "0x1C609537a32630c054202e2B089B9Da268667C5D";
 export async function isend(
   account: nearAPI.Account,
   contract: string,
@@ -69,6 +70,7 @@ export async function isend(
       "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
       token, //token
       dest_amount,
+      dest_token,
     ]
   );
 
@@ -141,6 +143,7 @@ export async function isend_with_message(
       "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
       token, //token
       dest_amount,
+      dest_token,
       "0x3433313133000000000000000000000000000000000000000000000000000000", //meassge
     ]
   );

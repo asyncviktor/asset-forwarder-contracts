@@ -58,18 +58,19 @@ impl AssetForwarder {
         match request_type {
             1 => {
                 // iDeposit
-                let isend_args = decode_ideposit(amount, payload);
-                if isend_args.src_token == self.native_token {
+                let ideposit_args = decode_ideposit(amount, payload);
+                if ideposit_args.src_token == self.native_token {
                     sender_id = env::predecessor_account_id();
                 }
                 Self::i_deposit(
                     self,
-                    isend_args.partner_id,
-                    isend_args.dest_chain_id_bytes,
-                    isend_args.recipient,
-                    isend_args.src_token,
-                    isend_args.amount,
-                    isend_args.dest_amount,
+                    ideposit_args.partner_id,
+                    ideposit_args.dest_chain_id_bytes,
+                    ideposit_args.recipient,
+                    ideposit_args.src_token,
+                    ideposit_args.amount,
+                    ideposit_args.dest_amount,
+                    ideposit_args.dest_token,
                     sender_id,
                 )
             }
@@ -87,6 +88,7 @@ impl AssetForwarder {
                     ideposit_args.src_token,
                     ideposit_args.amount,
                     ideposit_args.dest_amount,
+                    ideposit_args.dest_token,
                     ideposit_args.message,
                     sender_id,
                 )
@@ -136,6 +138,7 @@ impl AssetForwarder {
         src_token: AccountId,
         amount: U128,
         dest_amount: U128,
+        dest_token: Vec<u8>,
         sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         require!(
@@ -155,6 +158,7 @@ impl AssetForwarder {
                 src_token: src_token.clone(),
                 recipient,
                 depositor: sender_id,
+                dest_token,
             }]));
         if src_token == self.native_token {
             require!(
@@ -183,6 +187,7 @@ impl AssetForwarder {
         src_token: AccountId,
         amount: U128,
         dest_amount: U128,
+        dest_token: Vec<u8>,
         message: Vec<u8>,
         sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
@@ -205,6 +210,7 @@ impl AssetForwarder {
                     src_token: src_token.clone(),
                     recipient,
                     depositor: sender_id,
+                    dest_token,
                     message,
                 },
             ]));
@@ -299,7 +305,6 @@ impl AssetForwarder {
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(data.deposit_id)));
         let dest_token: Token = Token::String(data.dest_token.clone().to_string());
         let recipient_token: Token = Token::Bytes(data.recipient.clone());
-        let depositor_token: Token = Token::Bytes(data.depositor);
         let contract_address: Token = Token::Bytes(env::current_account_id().as_bytes().to_vec());
 
         let encoded_data: Vec<u8> = encode(&[
@@ -308,7 +313,6 @@ impl AssetForwarder {
             deposit_id_token,
             dest_token,
             recipient_token,
-            depositor_token,
             contract_address,
         ]);
 
@@ -448,7 +452,6 @@ impl AssetForwarder {
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(data.deposit_id)));
         let dest_token: Token = Token::String(data.dest_token.clone().to_string());
         let recipient_token: Token = Token::Bytes(data.recipient.clone());
-        let depositor_token: Token = Token::Bytes(data.depositor);
         let message_token: Token = Token::Bytes(data.message);
         let contract_address: Token = Token::Bytes(env::current_account_id().as_bytes().to_vec());
 
@@ -458,7 +461,6 @@ impl AssetForwarder {
             deposit_id_token,
             dest_token,
             recipient_token,
-            depositor_token,
             contract_address,
             message_token,
         ]);

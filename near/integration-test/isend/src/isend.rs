@@ -197,6 +197,8 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
     .await?;
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
+
     let partner_id = U128(1);
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
@@ -212,6 +214,7 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         recipient,
         token.id().clone(),
         dest_amount,
+        dest_token,
     );
 
     root_account
@@ -292,6 +295,7 @@ async fn cannot_deposit_if_contract_is_paused(
     pause_contract(worker, &asset_forwarder).await?;
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
 
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
@@ -308,6 +312,7 @@ async fn cannot_deposit_if_contract_is_paused(
         recipient,
         token.id().clone(),
         dest_amount,
+        dest_token,
     );
 
     root_account
@@ -387,6 +392,7 @@ async fn cannot_deposit_if_amount_too_large(
     .await?;
 
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
 
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
@@ -403,6 +409,7 @@ async fn cannot_deposit_if_amount_too_large(
         recipient,
         token.id().clone(),
         dest_amount,
+        dest_token,
     );
 
     root_account
@@ -564,6 +571,8 @@ async fn cannot_deposit_if_invalid_tx_type(
     .await?;
 
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
+
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
     let asset_forwarder_ft_balance_before: serde_json::Value =
@@ -579,6 +588,7 @@ async fn cannot_deposit_if_invalid_tx_type(
         recipient,
         token.id().clone(),
         dest_amount,
+        dest_token,
     );
 
     let tx = root_account
@@ -637,6 +647,7 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
     let root_account: Account = worker.root_account().unwrap();
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
 
     let asset_forwarder_near_balance_before: u128 =
         get_near_balance(asset_forwarder.as_account()).await?;
@@ -652,6 +663,7 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         recipient,
         AccountId::from_str("native").unwrap(),
         dest_amount,
+        dest_token,
     );
 
     root_account
@@ -699,6 +711,7 @@ async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(
     let root_account: Account = worker.root_account().unwrap();
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
 
     let asset_forwarder_near_balance_before: u128 =
         get_near_balance(asset_forwarder.as_account()).await?;
@@ -715,6 +728,7 @@ async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(
         recipient,
         AccountId::from_str("native").unwrap(),
         dest_amount,
+        dest_token,
         message,
     );
 
@@ -786,6 +800,7 @@ async fn test_deposit_token_with_message(
     .await?;
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
+    let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let partner_id = U128(1);
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
@@ -801,6 +816,7 @@ async fn test_deposit_token_with_message(
         recipient,
         token.id().clone(),
         dest_amount,
+        dest_token,
         vec![1, 2, 3, 4, 55],
     );
 
@@ -1159,6 +1175,7 @@ fn get_isend_payload(
     recipient: Vec<u8>,
     src_token: AccountId,
     dest_amount: U128,
+    dest_token: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
     let partner_id_token: Token = Token::Uint(U256::from(u128::from(partner_id.clone())));
@@ -1166,6 +1183,7 @@ fn get_isend_payload(
     let recipient_token: Token = Token::Bytes(recipient);
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
+    let dest_token_token: Token = Token::Bytes(dest_token);
 
     encode(&[
         request_type_token,
@@ -1174,6 +1192,7 @@ fn get_isend_payload(
         recipient_token,
         src_token_token,
         dest_amount_token,
+        dest_token_token,
     ])
 }
 
@@ -1184,6 +1203,7 @@ fn get_isend_with_message_payload(
     recipient: Vec<u8>,
     src_token: AccountId,
     dest_amount: U128,
+    dest_token: Vec<u8>,
     message: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
@@ -1192,6 +1212,7 @@ fn get_isend_with_message_payload(
     let recipient_token: Token = Token::Bytes(recipient);
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
+    let dest_token_token: Token = Token::Bytes(dest_token);
     let message_token: Token = Token::Bytes(message);
 
     encode(&[
@@ -1201,6 +1222,7 @@ fn get_isend_with_message_payload(
         recipient_token,
         src_token_token,
         dest_amount_token,
+        dest_token_token,
         message_token,
     ])
 }

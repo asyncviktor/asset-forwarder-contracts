@@ -16,7 +16,6 @@ pub struct RelayData {
     pub deposit_id: U128,
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
-    pub depositor: Vec<u8>,
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -28,7 +27,6 @@ pub struct RelayDataMessage {
     pub deposit_id: U128,
     pub dest_token: AccountId,
     pub recipient: Vec<u8>,
-    pub depositor: Vec<u8>,
     pub message: Vec<u8>,
 }
 
@@ -42,6 +40,7 @@ pub struct IDepositArgs {
     pub src_token: AccountId,
     pub amount: U128,
     pub dest_amount: U128,
+    pub dest_token: Vec<u8>,
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -54,6 +53,7 @@ pub struct IDepositMessageArgs {
     pub src_token: AccountId,
     pub amount: U128,
     pub dest_amount: U128,
+    pub dest_token: Vec<u8>,
     pub message: Vec<u8>,
 }
 
