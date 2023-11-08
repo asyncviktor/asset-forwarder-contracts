@@ -153,7 +153,6 @@ abstract contract IDexSpanView is IDexSpanConsts {
 }
 
 contract DexSpanView is
-    Initializable,
     IDexSpanView,
     DexSpanRoot,
     AccessControl

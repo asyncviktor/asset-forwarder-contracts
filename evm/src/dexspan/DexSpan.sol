@@ -153,7 +153,6 @@ contract DexSpanRoot {
 }
 
 contract DexSpan is
-    Initializable,
     IDexSpanConsts,
     DexSpanRoot,
     AccessControl,
