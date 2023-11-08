@@ -141,8 +141,8 @@ contract AssetForwarder is
         if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        IERC20(usdc).safeIncreaseAllowance(address(this), amount);
-        IERC20(usdc).safeApprove(address(tokenMessenger), amount);
+        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
+        IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
 
         uint64 nonce = tokenMessenger.depositForBurn(
             amount,
