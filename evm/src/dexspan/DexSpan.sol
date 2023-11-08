@@ -73,9 +73,6 @@ contract DexSpanRoot {
         IERC20Upgradeable(0x0000000000000000000000000000000000000000);
 
     int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
-    address internal constant skimAddress =
-        0xb599a1e294Ec6608d68987fC9A2d4d155eEd9160;
-
     IWETH public wnativeAddress;
     IERC20Upgradeable public nativeAddress;
 
@@ -164,6 +161,7 @@ contract DexSpan is
     using UniswapV2ExchangeLib for IUniswapV2Exchange;
     IAssetForwarder public assetForwarder;
     address public assetBridge;
+    address public univ2SkimAddress;
 
     // IWETH public wnativeAddress;
 
@@ -210,12 +208,14 @@ contract DexSpan is
     constructor(
         address _assetForwarderAddress,
         address _native,
-        address _wrappedNative
+        address _wrappedNative,
+        address _univ2SkimAddress
     ) {
         _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
         assetForwarder = IAssetForwarder(_assetForwarderAddress);
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
+        univ2SkimAddress = _univ2SkimAddress;
     }
 
     function setAssetForwarder(
@@ -690,7 +690,7 @@ contract DexSpan is
         if (needSync) {
             exchange.sync();
         } else if (needSkim) {
-            exchange.skim(skimAddress);
+            exchange.skim(univ2SkimAddress);
         }
 
         fromTokenReal.universalTransfer(address(exchange), amount);

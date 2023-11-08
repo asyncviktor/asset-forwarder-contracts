@@ -42,8 +42,6 @@ contract DexSpanRoot {
         IERC20Upgradeable(0x0000000000000000000000000000000000000000);
 
     int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
-    address internal constant skimAddress =
-        0xb599a1e294Ec6608d68987fC9A2d4d155eEd9160;
 
     IWETH public wnativeAddress;
     IERC20Upgradeable public nativeAddress;
