@@ -62,6 +62,7 @@ pub struct FundsDepositedEvent {
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: AccountId,
+    pub dest_token: Vec<u8>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -88,6 +89,7 @@ pub struct FundsDepositedWithMessageEvent {
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
     pub depositor: AccountId,
+    pub dest_token: Vec<u8>,
     pub message: Vec<u8>,
 }
 

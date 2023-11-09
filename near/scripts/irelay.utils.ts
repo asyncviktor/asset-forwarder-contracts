@@ -9,7 +9,6 @@ type RelayData = {
   deposit_id: number;
   dest_token: string;
   recipient: string;
-  depositor: string;
 };
 
 type RelayDataWithMessage = {
@@ -18,7 +17,6 @@ type RelayDataWithMessage = {
   deposit_id: number;
   dest_token: string;
   recipient: string;
-  depositor: string;
   message: string;
 };
 
@@ -72,7 +70,6 @@ export async function irelay(
     deposit_id: 0,
     dest_token: token,
     recipient: ethers.toUtf8Bytes("powxconsensus.testnet"),
-    depositor: "0x1C609537a32630c054202e2B089B9Da268667C5D",
   };
   const msg = get_irelay_payload(relayData, forwarderAddress);
 
@@ -154,7 +151,6 @@ export async function irelay_with_message(
     deposit_id: 0,
     dest_token: token,
     recipient: ethers.toUtf8Bytes(recipient),
-    depositor: "0x1C609537a32630c054202e2B089B9Da268667C5D",
     message: new ethers.AbiCoder().encode(
       ["string"],
       ["hello message handler"]
@@ -191,7 +187,6 @@ function get_irelay_payload(relayData: RelayData, forwarderAddress: string) {
         relayData.deposit_id,
         relayData.dest_token,
         relayData.recipient,
-        relayData.depositor,
       ],
       forwarderAddress,
     ]
@@ -212,7 +207,6 @@ function get_irelay_with_message_payload(
         relayData.deposit_id,
         relayData.dest_token,
         relayData.recipient,
-        relayData.depositor,
         relayData.message,
       ],
       forwarderAddress,
@@ -230,7 +224,6 @@ function get_msg_hash(relayData: RelayData, contractAddress: string) {
       relayData.deposit_id,
       relayData.dest_token,
       relayData.recipient,
-      relayData.depositor,
       contractAddress,
     ]
   );
@@ -259,7 +252,6 @@ function get_msg_hash_with_message(
       relayData.deposit_id,
       relayData.dest_token,
       relayData.recipient,
-      relayData.depositor,
       contractAddress,
       relayData.message,
     ]

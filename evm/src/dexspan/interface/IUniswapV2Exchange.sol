@@ -38,15 +38,7 @@ library UniswapV2ExchangeLib {
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
         uint256 amountIn
-    )
-        internal
-        view
-        returns (
-            uint256 result,
-            bool needSync,
-            bool needSkim
-        )
-    {
+    ) internal view returns (uint256 result, bool needSync, bool needSkim) {
         uint256 reserveIn = fromToken.universalBalanceOf(address(exchange));
         uint256 reserveOut = destToken.universalBalanceOf(address(exchange));
         (uint112 reserve0, uint112 reserve1, ) = exchange.getReserves();
@@ -57,8 +49,13 @@ library UniswapV2ExchangeLib {
         needSkim = !needSync && (reserveIn > reserve0 || reserveOut > reserve1);
 
         uint256 amountInWithFee = amountIn.mul(997);
-        uint256 numerator = amountInWithFee.mul(MathUpgradeable.min(reserveOut, reserve1));
-        uint256 denominator = MathUpgradeable.min(reserveIn, reserve0).mul(1000).add(amountInWithFee);
+        uint256 numerator = amountInWithFee.mul(
+            MathUpgradeable.min(reserveOut, reserve1)
+        );
+        uint256 denominator = MathUpgradeable
+            .min(reserveIn, reserve0)
+            .mul(1000)
+            .add(amountInWithFee);
         result = (denominator == 0) ? 0 : numerator.div(denominator);
     }
 }

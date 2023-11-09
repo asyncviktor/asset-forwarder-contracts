@@ -26,7 +26,11 @@ abstract contract IDexSpan is IDexSpanConsts {
         uint256 amount,
         uint256 parts,
         uint256 flags // See constants in IOneSplit.sol
-    ) public view virtual returns (uint256 returnAmount, uint256[] memory distribution);
+    )
+        public
+        view
+        virtual
+        returns (uint256 returnAmount, uint256[] memory distribution);
 
     function getExpectedReturnWithGasMulti(
         IERC20Upgradeable[] memory tokens,
@@ -61,11 +65,17 @@ abstract contract IDexSpan is IDexSpanConsts {
             uint256[] memory distribution
         );
 
-    function setHandlerAddress(address _handlerAddress) external virtual returns (bool);
+    function setHandlerAddress(
+        address _handlerAddress
+    ) external virtual returns (bool);
 
-    function setReserveAddress(address _reserveAddress) external virtual returns (bool);
+    function setReserveAddress(
+        address _reserveAddress
+    ) external virtual returns (bool);
 
-    function setBridgeAddress(address _bridgeAddress) external virtual returns (bool);
+    function setBridgeAddress(
+        address _bridgeAddress
+    ) external virtual returns (bool);
 
     function withdraw(
         address tokenAddress,

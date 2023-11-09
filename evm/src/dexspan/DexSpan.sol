@@ -152,7 +152,13 @@ contract DexSpanRoot {
     }
 }
 
-contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
+contract DexSpan is
+    Initializable,
+    IDexSpanConsts,
+    DexSpanRoot,
+    AccessControl,
+    Multicall
+{
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -194,6 +200,7 @@ contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Mu
         bytes[] dataTx;
         bool isWrapper;
         address recipient;
+        bytes destToken;
     }
 
     bytes32 public constant FACTORY_SETTER_ROLE =
@@ -359,6 +366,7 @@ contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Mu
                 address(reserveToken),
                 amount,
                 destAmount,
+                swapData.destToken,
                 message
             );
         } else {
@@ -368,7 +376,8 @@ contract DexSpan is Initializable,IDexSpanConsts, DexSpanRoot, AccessControl, Mu
                 recipient,
                 address(reserveToken),
                 amount,
-                destAmount
+                destAmount,
+                swapData.destToken
             );
         }
     }

@@ -12,11 +12,15 @@ abstract contract Multicall is Initializable {
 
     function __Multicall_init_unchained() internal onlyInitializing {}
 
-    function multicall(bytes[] calldata data) public payable returns (bytes[] memory results) {
+    function multicall(
+        bytes[] calldata data
+    ) public payable returns (bytes[] memory results) {
         results = new bytes[](data.length);
 
         for (uint256 i; i < data.length; ) {
-            (bool success, bytes memory result) = address(this).delegatecall(data[i]);
+            (bool success, bytes memory result) = address(this).delegatecall(
+                data[i]
+            );
 
             if (!success) {
                 // Next 5 lines from https://ethereum.stackexchange.com/a/83577
