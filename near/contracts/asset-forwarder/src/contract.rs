@@ -33,20 +33,8 @@ pub struct AssetForwarder {
     pub roles: UnorderedMap<Vec<u8>, RoleData>,
     // bool suggesting if the contract is paused
     pub paused: bool,
-    // deposit lock for reentrancy check
-    pub deposit_lock: bool,
-    // relay lock for reentrancy check
-    pub relay_lock: bool,
-    // deposit info lock for reentrancy check
-    pub deposit_info_lock: bool,
-    // deposit with message lock for reentrancy check
-    pub deposit_with_message_lock: bool,
-    // relay_with_message_lock for reentrancy check
-    pub relay_with_message_lock: bool,
     // forwarder + token => balance
     pub forwarder_balances: UnorderedMap<ForwarderBalances, U128>,
-    // forwarder withdraw refund lock
-    pub forwarder_withdraw_refund_lock: bool,
 }
 
 #[near_bindgen]
@@ -64,13 +52,7 @@ impl AssetForwarder {
             execute_record: UnorderedMap::new(b'p'),
             roles: UnorderedMap::new(b'r'),
             paused: false,
-            deposit_lock: false,
-            relay_lock: false,
             forwarder_balances: UnorderedMap::new(b'b'),
-            forwarder_withdraw_refund_lock: false,
-            deposit_with_message_lock: false,
-            deposit_info_lock: false,
-            relay_with_message_lock: false,
         };
 
         let members: Vec<AccountId> = vec![env::predecessor_account_id()];
@@ -113,13 +95,7 @@ impl AssetForwarder {
             native_token: old_state.native_token,
             roles: old_state.roles,
             paused: old_state.paused,
-            deposit_lock: old_state.deposit_lock,
-            relay_lock: old_state.relay_lock,
             forwarder_balances: old_state.forwarder_balances,
-            forwarder_withdraw_refund_lock: old_state.forwarder_withdraw_refund_lock,
-            deposit_with_message_lock: old_state.deposit_with_message_lock,
-            deposit_info_lock: old_state.deposit_info_lock,
-            relay_with_message_lock: old_state.relay_with_message_lock,
         };
         contract
     }

@@ -4,6 +4,7 @@ use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER, RESOURCE_SETTER},
     contract::AssetForwarder,
     types::{Bytes32, RelayData, RelayDataMessage},
+    utils::get_account_id,
 };
 use near_sdk::{
     env, json_types::U128, test_utils::VMContextBuilder, testing_env, AccountId, Balance,
@@ -427,41 +428,6 @@ fn test_i_relay() {
 }
 
 #[test]
-#[should_panic(expected = "i_relay: msg already executed")]
-fn cannot_relay_again() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
-
-    let amount: U128 = U128::from(1000000_u128);
-    let deposit_id: U128 = U128(1u128);
-    let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
-    let forwarder_router_address: String = String::from("fowarder_address");
-    let alt_token: AccountId = env::predecessor_account_id(); //AccountId::from_str("alt-native").unwrap();
-    let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
-
-    let relay_data = RelayData {
-        amount,
-        src_chain_id: chain_id_bytes,
-        deposit_id,
-        dest_token: alt_token.clone(),
-        recipient,
-    };
-    let msg = get_irelay_payload(relay_data.clone(), forwarder_router_address);
-
-    let msg_hash: Bytes32 = get_msg_hash(relay_data.clone(), env::current_account_id());
-    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash.clone());
-    assert_eq!(exec_status, false);
-
-    set_context(&env::predecessor_account_id().to_string(), 0);
-    asset_forwarder.ft_on_transfer(alt_token.clone(), amount.clone(), hex::encode(msg.clone()));
-
-    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
-    assert_eq!(exec_status, true);
-
-    asset_forwarder.set_relay_lock();
-    asset_forwarder.ft_on_transfer(alt_token, amount.clone(), hex::encode(msg.clone()));
-}
-
-#[test]
 fn test_i_relay_native() {
     let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
 
@@ -489,9 +455,6 @@ fn test_i_relay_native() {
     );
     let msg = get_irelay_payload(relay_data, forwarder_router_address);
     asset_forwarder.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
-
-    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
-    assert_eq!(exec_status, true);
 }
 
 #[test]
@@ -525,9 +488,6 @@ fn test_i_relay_native_with_message() {
     );
     let msg = get_irelay_message_payload(relay_data, forwarder_router_address);
     asset_forwarder.ft_on_transfer(native_token, amount.clone(), hex::encode(msg.clone()));
-
-    let exec_status: bool = asset_forwarder.get_execute_record(msg_hash);
-    assert_eq!(exec_status, true);
 }
 
 #[test]
