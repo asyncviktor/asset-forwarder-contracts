@@ -149,12 +149,7 @@ contract DexSpanRoot {
     }
 }
 
-contract DexSpan is
-    IDexSpanConsts,
-    DexSpanRoot,
-    AccessControl,
-    Multicall
-{
+contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -184,6 +179,11 @@ contract DexSpan is
         bytes _data,
         uint256 flags
     );
+    event SetAssetForwarder(address assetForwarder, address admin);
+    event SetAssetBridge(address assetBridge, address admin);
+    event SetFlagToFactory(uint flag, address factoryAddress);
+    event SetFactorySetter(address factorySetter);
+    event SetWNativeAddresses(address _wrappedNative);
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -222,12 +222,14 @@ contract DexSpan is
         address _forwarder
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
         assetForwarder = IAssetForwarder(_forwarder);
+        emit SetAssetForwarder(_forwarder, msg.sender);
     }
 
     function setAssetBridge(
         address _assetBridge
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
         assetBridge = _assetBridge;
+        emit SetAssetBridge(_assetBridge, msg.sender);
     }
 
     function setFlagToFactoryAddress(
@@ -236,6 +238,7 @@ contract DexSpan is
     ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
         require(_flagCode != 0, "Flag can't be 0");
         flagToAddress[_flagCode] = address(_factoryAddress);
+        emit SetFlagToFactory(_flagCode,_factoryAddress);
         return true;
     }
 
@@ -243,6 +246,7 @@ contract DexSpan is
         address _factorySetter
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
+        emit SetFactorySetter(_factorySetter);
     }
 
     function setWNativeAddresses(
@@ -253,6 +257,7 @@ contract DexSpan is
         require(_wrappedNative != address(0), "Wrapped address can't be empty");
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
+        emit SetWNativeAddresses(_wrappedNative);
         return true;
     }
 
@@ -589,10 +594,7 @@ contract DexSpan is
             ? wnativeAddress
             : fromToken;
 
-        fromTokenReal.universalApprove(
-            address(uniswapv3router),
-            amount
-        );
+        fromTokenReal.universalApprove(address(uniswapv3router), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
         require(success, "Swap Failed");
@@ -616,7 +618,7 @@ contract DexSpan is
         IERC20Upgradeable fromTokenReal = fromToken.isETH()
             ? wnativeAddress
             : fromToken;
-        fromTokenReal.universalApprove(address(oneInchSwap),amount);
+        fromTokenReal.universalApprove(address(oneInchSwap), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(oneInchSwap).call(_data);
         require(success, "Swap Failed");
