@@ -184,6 +184,8 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     event SetFlagToFactory(uint flag, address factoryAddress);
     event SetFactorySetter(address factorySetter);
     event SetWNativeAddresses(address _wrappedNative);
+
+    error InavlidPool();
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -238,7 +240,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
         require(_flagCode != 0, "Flag can't be 0");
         flagToAddress[_flagCode] = address(_factoryAddress);
-        emit SetFlagToFactory(_flagCode,_factoryAddress);
+        emit SetFlagToFactory(_flagCode, _factoryAddress);
         return true;
     }
 
@@ -664,7 +666,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
         address dexAddress = flagToAddress[flagCode];
         require(dexAddress != address(0), "RA: Exchange not found");
-        IUniswapV2Factory exchangeInstance = IUniswapV2Factory(
+        IUniswapV2Factory factory = IUniswapV2Factory(
             address(dexAddress)
         );
 
@@ -678,31 +680,32 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         if (fromTokenReal == toTokenReal) {
             return amount;
         }
-        IUniswapV2Exchange exchange = exchangeInstance.getPair(
+        IUniswapV2Exchange pool = factory.getPair(
             fromTokenReal,
             toTokenReal
         );
+        if (address(pool) == address(0)) revert InavlidPool();
         bool needSync;
         bool needSkim;
-        (returnAmount, needSync, needSkim) = exchange.getReturn(
+        (returnAmount, needSync, needSkim) = pool.getReturn(
             fromTokenReal,
             toTokenReal,
             amount
         );
         if (needSync) {
-            exchange.sync();
+            pool.sync();
         } else if (needSkim) {
-            exchange.skim(univ2SkimAddress);
+            pool.skim(univ2SkimAddress);
         }
 
-        fromTokenReal.universalTransfer(address(exchange), amount);
+        fromTokenReal.universalTransfer(address(pool), amount);
         if (
             uint256(uint160(address(fromTokenReal))) <
             uint256(uint160(address(toTokenReal)))
         ) {
-            exchange.swap(0, returnAmount, address(this), "");
+            pool.swap(0, returnAmount, address(this), "");
         } else {
-            exchange.swap(returnAmount, 0, address(this), "");
+            pool.swap(returnAmount, 0, address(this), "");
         }
     }
 
