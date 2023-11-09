@@ -591,7 +591,7 @@ contract DexSpan is
 
         fromTokenReal.universalApprove(
             address(uniswapv3router),
-            type(uint256).max
+            amount
         );
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
@@ -616,7 +616,7 @@ contract DexSpan is
         IERC20Upgradeable fromTokenReal = fromToken.isETH()
             ? wnativeAddress
             : fromToken;
-        fromTokenReal.universalApprove(address(oneInchSwap), type(uint256).max);
+        fromTokenReal.universalApprove(address(oneInchSwap),amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(oneInchSwap).call(_data);
         require(success, "Swap Failed");
@@ -643,7 +643,7 @@ contract DexSpan is
 
         fromTokenReal.universalApprove(
             IAugustusSwapper(paraswap).getTokenTransferProxy(),
-            type(uint256).max
+            amount
         );
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(paraswap).call(_data);
