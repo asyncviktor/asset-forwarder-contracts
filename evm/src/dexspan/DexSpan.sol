@@ -213,7 +213,11 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _wrappedNative,
         address _univ2SkimAddress
     ) {
-        _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
+        require(_assetForwarderAddress!=address(0),"Invalid AssetForwarder");
+        require(_native!=address(0),"Invalid Native Address");
+        require(_wrappedNative!=address(0),"Invalid WrappedNative Address");
+        require(_univ2SkimAddress!=address(0),"Invalid Univ2Skim Address");
+        _setupRole(DEFAULT_ADMIN_ROLE,msg.sender);
         assetForwarder = IAssetForwarder(_assetForwarderAddress);
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
@@ -223,6 +227,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setAssetForwarder(
         address _forwarder
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(_forwarder!=address(0),"Invalid AssetForwarder");
         assetForwarder = IAssetForwarder(_forwarder);
         emit SetAssetForwarder(_forwarder, msg.sender);
     }
@@ -230,6 +235,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setAssetBridge(
         address _assetBridge
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(_assetBridge!=address(0),"Invalid AssetBridge");
         assetBridge = _assetBridge;
         emit SetAssetBridge(_assetBridge, msg.sender);
     }
@@ -239,6 +245,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _factoryAddress
     ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
         require(_flagCode != 0, "Flag can't be 0");
+        require(_factoryAddress!=address(0),"Invalid Factory Address");
         flagToAddress[_flagCode] = address(_factoryAddress);
         emit SetFlagToFactory(_flagCode, _factoryAddress);
         return true;
@@ -247,6 +254,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFactorySetter(
         address _factorySetter
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(_factorySetter!=address(0),"Invalid factory setter address");
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
     }
