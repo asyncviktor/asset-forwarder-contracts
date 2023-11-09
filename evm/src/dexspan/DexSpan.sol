@@ -461,6 +461,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address recipient
     ) internal returns (uint256 returnAmount) {
         require(recipient != address(0), "Recipient Address cannot be null");
+        require(tokens.length == flags.length && tokens.length == dataTx.length,"Data Length Mismatch");
         if (!isWrapper) {
             tokens[0].universalTransferFrom(msg.sender, address(this), amount);
         }
