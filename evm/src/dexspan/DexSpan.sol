@@ -183,7 +183,8 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     event SetAssetBridge(address assetBridge, address admin);
     event SetFlagToFactory(uint flag, address factoryAddress);
     event SetFactorySetter(address factorySetter);
-    event SetWNativeAddresses(address _wrappedNative);
+    event SetWNativeAddresses(address wrappedNative);
+    event TransferOwnership(address newOwner);
 
     error InavlidPool();
     struct DexesArgs {
@@ -213,21 +214,28 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _wrappedNative,
         address _univ2SkimAddress
     ) {
-        require(_assetForwarderAddress!=address(0),"Invalid AssetForwarder");
-        require(_native!=address(0),"Invalid Native Address");
-        require(_wrappedNative!=address(0),"Invalid WrappedNative Address");
-        require(_univ2SkimAddress!=address(0),"Invalid Univ2Skim Address");
-        _setupRole(DEFAULT_ADMIN_ROLE,msg.sender);
+        require(_assetForwarderAddress != address(0), "Invalid AssetForwarder");
+        require(_native != address(0), "Invalid Native Address");
+        require(_wrappedNative != address(0), "Invalid WrappedNative Address");
+        require(_univ2SkimAddress != address(0), "Invalid Univ2Skim Address");
+        _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
         assetForwarder = IAssetForwarder(_assetForwarderAddress);
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
         univ2SkimAddress = _univ2SkimAddress;
     }
 
+    function transferOwnership(
+        address _newOwner
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _setupRole(DEFAULT_ADMIN_ROLE, _newOwner);
+        emit TransferOwnership(_newOwner);
+    }
+
     function setAssetForwarder(
         address _forwarder
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(_forwarder!=address(0),"Invalid AssetForwarder");
+        require(_forwarder != address(0), "Invalid AssetForwarder");
         assetForwarder = IAssetForwarder(_forwarder);
         emit SetAssetForwarder(_forwarder, msg.sender);
     }
@@ -235,7 +243,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setAssetBridge(
         address _assetBridge
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(_assetBridge!=address(0),"Invalid AssetBridge");
+        require(_assetBridge != address(0), "Invalid AssetBridge");
         assetBridge = _assetBridge;
         emit SetAssetBridge(_assetBridge, msg.sender);
     }
@@ -245,7 +253,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _factoryAddress
     ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
         require(_flagCode != 0, "Flag can't be 0");
-        require(_factoryAddress!=address(0),"Invalid Factory Address");
+        require(_factoryAddress != address(0), "Invalid Factory Address");
         flagToAddress[_flagCode] = address(_factoryAddress);
         emit SetFlagToFactory(_flagCode, _factoryAddress);
         return true;
@@ -254,7 +262,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFactorySetter(
         address _factorySetter
     ) public onlyRole(DEFAULT_ADMIN_ROLE) {
-        require(_factorySetter!=address(0),"Invalid factory setter address");
+        require(_factorySetter != address(0), "Invalid factory setter address");
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
     }
@@ -469,7 +477,10 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address recipient
     ) internal returns (uint256 returnAmount) {
         require(recipient != address(0), "Recipient Address cannot be null");
-        require(tokens.length == flags.length && tokens.length == dataTx.length,"Data Length Mismatch");
+        require(
+            tokens.length == flags.length && tokens.length == dataTx.length,
+            "Data Length Mismatch"
+        );
         if (!isWrapper) {
             tokens[0].universalTransferFrom(msg.sender, address(this), amount);
         }
@@ -675,9 +686,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
         address dexAddress = flagToAddress[flagCode];
         require(dexAddress != address(0), "RA: Exchange not found");
-        IUniswapV2Factory factory = IUniswapV2Factory(
-            address(dexAddress)
-        );
+        IUniswapV2Factory factory = IUniswapV2Factory(address(dexAddress));
 
         IERC20Upgradeable fromTokenReal = fromToken.isETH()
             ? wnativeAddress
@@ -689,10 +698,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         if (fromTokenReal == toTokenReal) {
             return amount;
         }
-        IUniswapV2Exchange pool = factory.getPair(
-            fromTokenReal,
-            toTokenReal
-        );
+        IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
         if (address(pool) == address(0)) revert InavlidPool();
         bool needSync;
         bool needSkim;
