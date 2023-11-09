@@ -10,10 +10,11 @@ use crate::msg::{
     ExecuteMsg, InstantiateMsg, QueryMsg,
 };
 use crate::state::{
-    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE,
+    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_ID,
 };
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
+
 #[entry_point]
 pub fn instantiate(
     deps: DepsMut,
@@ -34,6 +35,8 @@ pub fn instantiate(
     let router_middleware_base = deps.api.addr_validate(&msg.router_middleware_base)?;
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_base.to_string())?;
 
+    DEPOSIT_ID.save(deps.storage, &1)?;
+    
     Ok(Response::new().add_attribute("action", "Asset Forwarder instantiated"))
 }
 

@@ -1,4 +1,6 @@
 use cw_storage_plus::{Item, Map};
+use cosmwasm_std::IbcEndpoint;
+
 pub type Bytes = Vec<u8>;
 
 pub const NONCE: Item<u64> = Item::new("nonce");
@@ -11,5 +13,7 @@ pub const CHAIN_ID: Item<String> = Item::new("chain_id");
 pub const PAUSE: Map<&str, bool> = Map::new("pause_config");
 
 pub const EXECUTE_RECORD: Map<Bytes, bool> = Map::new("message_executed");
+pub const ALLOWED_COUNTERPARTY_ENDPOINT: Item<IbcEndpoint> = Item::new("allowed_counterparty_endpoint");
+pub const CHANNEL_ID: Item<String> = Item::new("ibc_channel_id");
 
-
+pub const DEPOSIT_ID: Item<u64> = Item::new("deposit_id");

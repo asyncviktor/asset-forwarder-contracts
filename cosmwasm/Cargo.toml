@@ -44,5 +44,7 @@ router-wasm-bindings = { version = "0.3.0", default-features = false, features =
   "ethabi",
 ] }
 sha3 = "0.7.2"
+astroport = "2.8"
+
 [dev-dependencies]
 cosmwasm-vm = { version="1.1.0", default-features = false, features = ["iterator", "stargate"] }
