@@ -589,7 +589,6 @@ impl AssetForwarder {
         env::log_str(&irelay_fund_paid_with_message.to_string());
     }
 
-    #[payable]
     pub fn i_receive(
         &mut self,
         request_sender: String,
@@ -706,7 +705,6 @@ impl AssetForwarder {
         }
     }
 
-    #[payable]
     pub fn forwarder_withdraw_refund(
         &mut self,
         token_and_amounts: Vec<(AccountId, U128)>,
