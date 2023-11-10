@@ -4,7 +4,6 @@ use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER, RESOURCE_SETTER},
     contract::AssetForwarder,
     types::{Bytes32, RelayData, RelayDataMessage},
-    utils::get_account_id,
 };
 use near_sdk::{
     env, json_types::U128, test_utils::VMContextBuilder, testing_env, AccountId, Balance,
@@ -19,11 +18,12 @@ pub const CHAIN_ID_VEC: [u8; 32] = [
     2,
 ];
 
-fn init_asset_forwarder() -> AssetForwarder {
+fn init_asset_forwarder(members: Vec<AccountId>) -> AssetForwarder {
     let asset_forwarder: AssetForwarder = AssetForwarder::new(
         CHAIN_ID.to_string(),
         ROUTER_MIDDLEWARE_BASE.to_string(),
         AccountId::from_str(GATEWAY).unwrap(),
+        members,
     );
 
     asset_forwarder
@@ -193,7 +193,7 @@ fn get_irelay_message_payload(
 
 #[test]
 fn test_basic_getters() {
-    let asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let asset_forwarder: AssetForwarder = init_asset_forwarder(vec![env::predecessor_account_id()]);
     let chain_id: String = asset_forwarder.get_chain_id();
     let middleware: Bytes32 = asset_forwarder.get_router_middleware_base();
     let gateway: AccountId = asset_forwarder.get_gateway();
@@ -222,7 +222,8 @@ fn test_basic_getters() {
 
 #[test]
 fn test_basic_setters() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let chain_id_new: &str = "chain_id";
     let router_middleware_new: &str = "router_middleware";
     let gateway_new: &str = "gateway_new";
@@ -258,7 +259,8 @@ fn test_basic_setters() {
 
 #[test]
 fn test_near_deposit() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let partner_id: U128 = U128::from(1u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
@@ -286,7 +288,8 @@ fn test_near_deposit() {
 #[test]
 #[should_panic(expected = "asset-forwarder: contract is paused")]
 fn cannot_deposit_native_on_paused_contract() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     asset_forwarder.pause();
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
@@ -314,7 +317,8 @@ fn cannot_deposit_native_on_paused_contract() {
 #[test]
 #[should_panic(expected = "i_deposit: invalid amount")]
 fn cannot_deposit_native_with_invalid_amount() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
 
@@ -343,7 +347,8 @@ fn cannot_deposit_native_with_invalid_amount() {
 
 #[test]
 fn test_token_deposit() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
@@ -371,7 +376,8 @@ fn test_token_deposit() {
 
 #[test]
 fn test_token_deposit_with_message() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let amount: U128 = U128::from(1000000_u128);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
@@ -398,7 +404,8 @@ fn test_token_deposit_with_message() {
 
 #[test]
 fn test_i_relay() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let amount: U128 = U128::from(1000000_u128);
 
     let deposit_id: U128 = U128(1u128);
@@ -429,7 +436,8 @@ fn test_i_relay() {
 
 #[test]
 fn test_i_relay_native() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
@@ -459,7 +467,8 @@ fn test_i_relay_native() {
 
 #[test]
 fn test_i_relay_native_with_message() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let amount: U128 = U128::from(1000000_u128);
     let deposit_id: U128 = U128(1u128);
@@ -493,7 +502,8 @@ fn test_i_relay_native_with_message() {
 #[test]
 #[should_panic(expected = "i_receive: only gateway")]
 fn cannot_i_receive_only_gateway() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
@@ -537,7 +547,8 @@ fn cannot_i_receive_only_gateway() {
 #[test]
 #[should_panic(expected = "i_receive: invalid request sender")]
 fn cannot_i_receive_invalid_request_sender() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let tx_type: u64 = 1;
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
@@ -581,7 +592,8 @@ fn cannot_i_receive_invalid_request_sender() {
 
 #[test]
 fn test_refund_forwarder() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("usdt"), String::from("usdc")];
@@ -623,7 +635,8 @@ fn test_refund_forwarder() {
 #[test]
 #[should_panic(expected = "refund_forwarder: no balances to withdraw")]
 fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![];
@@ -657,7 +670,8 @@ fn cannot_refund_forwarder_if_no_balances_to_withdraw() {
 #[test]
 #[should_panic(expected = "")]
 fn cannot_refund_forwarder_array_length_mismatch() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addrs: Vec<String> = vec![String::from("recipient"), String::from("usdc")];
     let amounts: Vec<u128> = vec![100_u128];
@@ -689,7 +703,8 @@ fn cannot_refund_forwarder_array_length_mismatch() {
 
 #[test]
 fn test_handle_expired_tx() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addr: String = String::from("usdc");
@@ -710,7 +725,8 @@ fn test_handle_expired_tx() {
 #[test]
 #[should_panic(expected = "")]
 fn cannot_handle_expired_tx_invalid_payload() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let recipient: Vec<u8> = String::from("recipient").as_bytes().to_vec();
     let token_addr: String = String::from("usdc");
@@ -731,7 +747,8 @@ fn cannot_handle_expired_tx_invalid_payload() {
 
 #[test]
 fn test_rescue_funds() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
@@ -749,7 +766,8 @@ fn test_rescue_funds() {
 #[test]
 #[should_panic(expected = "rescue_token: sender must be an admin")]
 fn cannot_rescue_funds_invalid_sender() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
@@ -767,7 +785,8 @@ fn cannot_rescue_funds_invalid_sender() {
 
 #[test]
 fn test_forwarder_withdraw_refund() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
 
     let recipient: AccountId = env::predecessor_account_id();
     let token1: AccountId = AccountId::from_str("usdc").unwrap();
@@ -801,7 +820,8 @@ fn test_forwarder_withdraw_refund() {
 #[test]
 #[should_panic(expected = "asset-forwarder: contract is paused")]
 fn cannot_forwarder_withdraw_refund_if_paused() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     asset_forwarder.pause();
 
     let recipient: AccountId = env::predecessor_account_id();
@@ -815,7 +835,8 @@ fn cannot_forwarder_withdraw_refund_if_paused() {
 #[test]
 #[should_panic(expected = "token balance < amt || Token: usdc and Balance: 0")]
 fn cannot_forwarder_withdraw_refund_if_no_balance_left() {
-    let mut asset_forwarder: AssetForwarder = init_asset_forwarder();
+    let mut asset_forwarder: AssetForwarder =
+        init_asset_forwarder(vec![env::predecessor_account_id()]);
     let token1: AccountId = AccountId::from_str("usdc").unwrap();
     let amount1: U128 = U128::from(100_u128);
     asset_forwarder.forwarder_withdraw_refund(vec![(token1, amount1)]);

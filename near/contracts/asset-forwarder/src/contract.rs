@@ -39,8 +39,14 @@ pub struct AssetForwarder {
 
 #[near_bindgen]
 impl AssetForwarder {
+    #[private]
     #[init]
-    pub fn new(chain_id: String, router_middleware_base: String, gateway: AccountId) -> Self {
+    pub fn new(
+        chain_id: String,
+        router_middleware_base: String,
+        gateway: AccountId,
+        members: Vec<AccountId>,
+    ) -> Self {
         let mut contract: AssetForwarder = Self {
             chain_id,
             router_middleware_base: env::keccak256(router_middleware_base.as_bytes())
@@ -55,7 +61,6 @@ impl AssetForwarder {
             forwarder_balances: UnorderedMap::new(b'b'),
         };
 
-        let members: Vec<AccountId> = vec![env::predecessor_account_id()];
         let admin_role_data: RoleData = RoleData {
             members: members.clone(),
             admin_role: ADMIN_ROLE.to_vec(),

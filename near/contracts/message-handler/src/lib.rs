@@ -26,6 +26,7 @@ pub struct MessageHandler {
 impl MessageHandler {
     /// Initializes the contract with the given total supply owned by the given `owner_id` with
     /// the given fungible token metadata.
+    #[private]
     #[init]
     pub fn new(gateway: AccountId) -> Self {
         assert!(!env::state_exists(), "Already initialized");

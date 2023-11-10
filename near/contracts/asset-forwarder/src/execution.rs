@@ -790,7 +790,8 @@ impl AssetForwarder {
 
         if token_addr == self.native_token {
             let balance: u128 = env::account_balance() - u128::from(Self::total_storage_cost());
-            return Promise::new(recipient).transfer(balance);
+            require!(balance >= u128::from(amount), "balance < amount");
+            return Promise::new(recipient).transfer(u128::from(amount));
         }
 
         token::ext(token_addr)

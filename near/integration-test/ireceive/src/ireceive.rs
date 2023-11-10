@@ -1040,12 +1040,13 @@ async fn deploy_asset_forwarder(
         .await?
         .result;
 
-    let asset_forwarder_initialization = root_account
+    let asset_forwarder_initialization = asset_forwarder_account
         .call(asset_forwarder.id(), "new")
         .args_json(json!({
                 "chain_id": CHAIN_ID,
                 "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
                 "gateway": gateway,
+                "members":vec![root_account.id()]
         }))
         .transact()
         .await?;
@@ -1071,14 +1072,15 @@ async fn deploy_token(
     let token_account: Account = worker.dev_create_account().await?;
     let token: Contract = token_account.deploy(&token_wasm).await?.result;
 
-    let initialization = root_account
+    let initialization = token_account
         .call(token.id(), "new")
         .args_json(json!({
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
                 "mint_to":mint_to,
-                "supply":supply
+                "supply":supply,
+                "owner":root_account.id()
         }))
         .transact()
         .await?;

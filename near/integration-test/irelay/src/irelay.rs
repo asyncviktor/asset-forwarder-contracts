@@ -784,12 +784,13 @@ async fn deploy_asset_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<Cont
         .await?
         .result;
 
-    let asset_forwarder_initialization = root_account
+    let asset_forwarder_initialization = asset_forwarder_account
         .call(asset_forwarder.id(), "new")
         .args_json(json!({
                 "chain_id": CHAIN_ID,
                 "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
                 "gateway": GATEWAY,
+                "members":vec![root_account.id()]
         }))
         .transact()
         .await?;
@@ -808,10 +809,13 @@ async fn deploy_message_handler(
     let root_account: Account = worker.root_account().unwrap();
     let message_handler_wasm: Vec<u8> = std::fs::read(MESSAGE_HANDLER_WASM_FILEPATH)?;
 
-    let token_account: Account = worker.dev_create_account().await?;
-    let message_handler: Contract = token_account.deploy(&message_handler_wasm).await?.result;
+    let message_handler_account: Account = worker.dev_create_account().await?;
+    let message_handler: Contract = message_handler_account
+        .deploy(&message_handler_wasm)
+        .await?
+        .result;
 
-    let initialization = root_account
+    let initialization = message_handler_account
         .call(message_handler.id(), "new")
         .args_json(json!({ "gateway": "gateway" }))
         .transact()
@@ -838,14 +842,15 @@ async fn deploy_token(
     let token_account: Account = worker.dev_create_account().await?;
     let token: Contract = token_account.deploy(&token_wasm).await?.result;
 
-    let initialization = root_account
+    let initialization = token_account
         .call(token.id(), "new")
         .args_json(json!({
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
                 "mint_to":mint_to,
-                "supply":supply
+                "supply":supply,
+                "owner":root_account.id()
         }))
         .transact()
         .await?;

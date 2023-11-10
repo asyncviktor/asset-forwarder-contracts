@@ -54,24 +54,6 @@ impl AssetForwarder {
         self.paused = false;
     }
 
-    pub(crate) fn reset_all_forwarder_balance(&mut self, forwarder: AccountId) {
-        let prefix: &[u8] = forwarder.as_bytes();
-        let mut keys: Vec<ForwarderBalances> = vec![];
-
-        let mut iter = self.forwarder_balances.iter();
-
-        while let Some((key, _value)) = iter.next() {
-            // Check if the key starts with the given `forwarder` prefix
-            if key.forwarder.as_bytes().starts_with(&prefix) {
-                keys.push(key);
-            }
-        }
-
-        for i in 0..keys.len() {
-            self.forwarder_balances.remove(&keys[i]);
-        }
-    }
-
     pub(crate) fn add_forwarder_balance(
         &mut self,
         forwarder: AccountId,
