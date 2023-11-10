@@ -187,6 +187,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     event TransferOwnership(address newOwner);
 
     error InavlidPool();
+    error RestrictNativeToken();
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -482,6 +483,9 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             "Data Length Mismatch"
         );
         if (!isWrapper) {
+            if(!tokens[0].isETH() && msg.value !=0){
+                revert RestrictNativeToken();
+            }
             tokens[0].universalTransferFrom(msg.sender, address(this), amount);
         }
         returnAmount = tokens[0].universalBalanceOf(address(this));
