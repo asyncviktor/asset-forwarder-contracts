@@ -235,7 +235,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
     function setAssetForwarder(
         address _forwarder
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(_forwarder != address(0), "Invalid AssetForwarder");
         assetForwarder = IAssetForwarder(_forwarder);
         emit SetAssetForwarder(_forwarder, msg.sender);
@@ -243,7 +243,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
     function setAssetBridge(
         address _assetBridge
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(_assetBridge != address(0), "Invalid AssetBridge");
         assetBridge = _assetBridge;
         emit SetAssetBridge(_assetBridge, msg.sender);
@@ -252,7 +252,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFlagToFactoryAddress(
         uint256 _flagCode,
         address _factoryAddress
-    ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
+    ) external onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
         require(_flagCode != 0, "Flag can't be 0");
         require(_factoryAddress != address(0), "Invalid Factory Address");
         flagToAddress[_flagCode] = address(_factoryAddress);
@@ -262,7 +262,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
     function setFactorySetter(
         address _factorySetter
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         require(_factorySetter != address(0), "Invalid factory setter address");
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
@@ -271,7 +271,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setWNativeAddresses(
         address _native,
         address _wrappedNative
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) returns (bool) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) returns (bool) {
         require(_native != address(0), "Address can't be empty");
         require(_wrappedNative != address(0), "Wrapped address can't be empty");
         nativeAddress = IERC20Upgradeable(_native);
@@ -284,7 +284,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _tokenSent,
         uint256 _amount,
         bytes memory message
-    ) public {
+    ) external {
         require(msg.sender == address(assetForwarder), "Caller:Not Forwardr");
         messageHandler(_tokenSent, _amount, message);
     }
@@ -293,7 +293,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _tokenSent,
         uint256 _amount,
         bytes memory message
-    ) public {
+    ) external {
         require(msg.sender == assetBridge, "Caller:Not AssetBridge");
         messageHandler(_tokenSent, _amount, message);
     }
