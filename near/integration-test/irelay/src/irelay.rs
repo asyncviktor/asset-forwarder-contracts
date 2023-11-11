@@ -804,11 +804,9 @@ async fn deploy_asset_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<Cont
 
 async fn deploy_message_handler(
     worker: &Worker<Sandbox>,
-    // gateway: &AccountId,
+    gateway: &AccountId,
 ) -> anyhow::Result<Contract> {
-    let root_account: Account = worker.root_account().unwrap();
     let message_handler_wasm: Vec<u8> = std::fs::read(MESSAGE_HANDLER_WASM_FILEPATH)?;
-
     let message_handler_account: Account = worker.dev_create_account().await?;
     let message_handler: Contract = message_handler_account
         .deploy(&message_handler_wasm)
@@ -817,7 +815,7 @@ async fn deploy_message_handler(
 
     let initialization = message_handler_account
         .call(message_handler.id(), "new")
-        .args_json(json!({ "gateway": "gateway" }))
+        .args_json(json!({ "gateway": gateway }))
         .transact()
         .await?;
 
@@ -1027,7 +1025,6 @@ fn bytes32(vec_u8: Vec<u8>) -> Result<[u8; 32], String> {
 async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
     let root_account_id: &AccountId = root_account.id();
-    let message_handler = deploy_message_handler(worker).await?;
     let initial_balance: u128 = 10_u128.pow(24);
     let token: Contract = deploy_token(
         worker,
@@ -1039,6 +1036,8 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
     )
     .await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
+    let message_handler = deploy_message_handler(worker, asset_forwarder.id()).await?;
+
     register_all_involved_accounts_for_token(
         worker,
         &token,
@@ -1078,7 +1077,7 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
             "amount": amount.to_string(),
             "msg": hex::encode(msg)
         }))
-        .gas(100000000000000)
+        .gas(100 * 1_000_000_000_000)
         .deposit(1)
         .transact()
         .await?
@@ -1101,8 +1100,8 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
 async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Error> {
     let root_account: Account = worker.root_account().unwrap();
-    let message_handler = deploy_message_handler(worker).await?;
     let asset_forwarder: Contract = deploy_asset_forwarder(worker).await?;
+    let message_handler = deploy_message_handler(worker, asset_forwarder.id()).await?;
 
     let user_native_balance_before: u128 = get_near_balance(&root_account).await?;
     let asset_forwarder_native_balance_before: u128 =
@@ -1134,7 +1133,7 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
             "amount": amount.to_string(),
             "msg": hex::encode(msg.clone())
         }))
-        .gas(100000000000000)
+        .gas(100 * 1_000_000_000_000)
         .deposit(amount)
         .transact()
         .await?

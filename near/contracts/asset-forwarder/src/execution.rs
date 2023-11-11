@@ -1,5 +1,9 @@
 use crate::{
-    constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, TGAS},
+    constants::{
+        ADMIN_ROLE, GAS_FOR_FT_TRANSFER, GAS_FOR_HANDLE_MESSAGE_CALLBACK, GAS_FOR_IRELAY_CALLBACK,
+        GAS_FOR_IRELAY_TRANSFER_CALLBACK, GAS_FOR_IRELAY_TRANSFER_CALLBACK_FN,
+        GAS_FOR_IRELAY_WITHOUT_MESSAGE, GAS_FOR_IRELAY_WITH_MESSAGE, MAX_TRANSFER_SIZE,
+    },
     contract::*,
     events::{
         DepositInfoUpdateEvent, EventLog,
@@ -110,6 +114,10 @@ impl AssetForwarder {
             }
             4 => {
                 // iRelay
+                require!(
+                    env::prepaid_gas() >= GAS_FOR_IRELAY_WITHOUT_MESSAGE,
+                    "More gas is required"
+                );
                 let (relay_data, forwarder_router_address) = decode_i_relay_args(amount, payload);
                 if relay_data.dest_token == self.native_token {
                     sender_id = env::predecessor_account_id();
@@ -118,6 +126,14 @@ impl AssetForwarder {
             }
             5 => {
                 // iRelayMessage
+                require!(
+                    env::prepaid_gas() >= GAS_FOR_IRELAY_WITH_MESSAGE,
+                    format!(
+                        "More gas is required, Passed: {} || Required: {}",
+                        env::prepaid_gas().0,
+                        GAS_FOR_IRELAY_WITH_MESSAGE.0
+                    )
+                );
                 let (relay_data, forwarder_router_address) =
                     decode_irelay_with_message(amount, payload);
                 if relay_data.dest_token == self.native_token {
@@ -310,15 +326,19 @@ impl AssetForwarder {
             );
             return Promise::new(recipient)
                 .transfer(u128::from(data.amount))
-                .then(Self::ext(env::current_account_id()).i_relay_callback(
-                    relay_data.deposit_id,
-                    relay_data.src_chain_id,
-                    relay_data.dest_token,
-                    relay_data.amount,
-                    msg_hash,
-                    sender_id,
-                    forwarder_router_address,
-                ))
+                .then(
+                    Self::ext(env::current_account_id())
+                        .with_static_gas(GAS_FOR_IRELAY_CALLBACK)
+                        .i_relay_callback(
+                            relay_data.deposit_id,
+                            relay_data.src_chain_id,
+                            relay_data.dest_token,
+                            relay_data.amount,
+                            msg_hash,
+                            sender_id,
+                            forwarder_router_address,
+                        ),
+                )
                 .into();
         }
 
@@ -330,17 +350,21 @@ impl AssetForwarder {
 
         token::ext(data.dest_token)
             .with_attached_deposit(1)
-            .with_static_gas(Gas(10 * TGAS))
+            .with_static_gas(GAS_FOR_FT_TRANSFER)
             .ft_transfer(recipient, data.amount, None)
-            .then(Self::ext(env::current_account_id()).i_relay_callback(
-                relay_data.deposit_id,
-                relay_data.src_chain_id,
-                relay_data.dest_token,
-                relay_data.amount,
-                msg_hash,
-                sender_id,
-                forwarder_router_address,
-            ))
+            .then(
+                Self::ext(env::current_account_id())
+                    .with_static_gas(GAS_FOR_IRELAY_CALLBACK)
+                    .i_relay_callback(
+                        relay_data.deposit_id,
+                        relay_data.src_chain_id,
+                        relay_data.dest_token,
+                        relay_data.amount,
+                        msg_hash,
+                        sender_id,
+                        forwarder_router_address,
+                    ),
+            )
             .into()
     }
 
@@ -391,6 +415,7 @@ impl AssetForwarder {
                 } else {
                     promise = token::ext(dest_token)
                         .with_attached_deposit(1)
+                        .with_static_gas(GAS_FOR_FT_TRANSFER)
                         .ft_transfer(token_payer, dest_amount, None)
                         .into();
                 }
@@ -439,21 +464,25 @@ impl AssetForwarder {
             env::panic_str("i_relay_with_message: msg already executed");
         }
         let recipient: AccountId = get_account_id(data.recipient);
+
         // if dst token is native token which is near
         if data.dest_token.clone() == self.native_token {
             require!(
                 data.amount == U128::from(env::attached_deposit()),
                 "i_relay_with_message: invalid amount"
             );
+
             return Promise::new(recipient)
                 .transfer(u128::from(data.amount))
                 .then(
-                    Self::ext(env::current_account_id()).irelay_transfer_callback(
-                        relay_data,
-                        msg_hash,
-                        sender_id,
-                        forwarder_router_address,
-                    ),
+                    Self::ext(env::current_account_id())
+                        .with_static_gas(GAS_FOR_IRELAY_TRANSFER_CALLBACK)
+                        .irelay_transfer_callback(
+                            relay_data,
+                            msg_hash,
+                            sender_id,
+                            forwarder_router_address,
+                        ),
                 )
                 .into();
         }
@@ -466,15 +495,17 @@ impl AssetForwarder {
 
         token::ext(data.dest_token)
             .with_attached_deposit(1)
-            .with_static_gas(Gas(10 * TGAS))
+            .with_static_gas(GAS_FOR_FT_TRANSFER)
             .ft_transfer(recipient, data.amount, None)
             .then(
-                Self::ext(env::current_account_id()).irelay_transfer_callback(
-                    relay_data,
-                    msg_hash,
-                    sender_id,
-                    forwarder_router_address,
-                ),
+                Self::ext(env::current_account_id())
+                    .with_static_gas(GAS_FOR_IRELAY_TRANSFER_CALLBACK)
+                    .irelay_transfer_callback(
+                        relay_data,
+                        msg_hash,
+                        sender_id,
+                        forwarder_router_address,
+                    ),
             )
             .into()
     }
@@ -497,8 +528,15 @@ impl AssetForwarder {
             }
             PromiseResult::Successful(_) => {
                 let recipient: AccountId = get_account_id(relay_data.recipient.clone());
+                let receiver_gas = env::prepaid_gas()
+                    .0
+                    .checked_sub(
+                        GAS_FOR_HANDLE_MESSAGE_CALLBACK.0 + GAS_FOR_IRELAY_TRANSFER_CALLBACK_FN.0,
+                    )
+                    .unwrap_or_else(|| env::panic_str("Prepaid gas overflow"));
+
                 return interactor::ext(recipient)
-                    .with_static_gas(Gas(5 * TGAS))
+                    .with_static_gas(Gas(receiver_gas))
                     .handle_message(
                         relay_data.dest_token.clone(),
                         relay_data.amount.clone(),
@@ -506,7 +544,7 @@ impl AssetForwarder {
                     )
                     .then(
                         Self::ext(env::current_account_id())
-                            .with_static_gas(Gas(5 * TGAS))
+                            .with_static_gas(GAS_FOR_HANDLE_MESSAGE_CALLBACK)
                             .handle_message_callback(
                                 relay_data,
                                 msg_hash,
@@ -525,6 +563,7 @@ impl AssetForwarder {
                 } else {
                     promise = token::ext(relay_data.dest_token)
                         .with_attached_deposit(1)
+                        .with_static_gas(GAS_FOR_FT_TRANSFER)
                         .ft_transfer(token_payer, relay_data.amount, None)
                         .into();
                 }
@@ -622,7 +661,7 @@ impl AssetForwarder {
         let mut promise: Promise;
         if token_and_amounts[0].0 != self.native_token.clone() {
             promise = token::ext(token_and_amounts[0].0.clone())
-                .with_static_gas(Gas(10 * TGAS))
+                .with_static_gas(GAS_FOR_FT_TRANSFER)
                 .with_attached_deposit(1)
                 .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
         } else {
@@ -634,7 +673,7 @@ impl AssetForwarder {
             if token_and_amounts[i].0 != self.native_token.clone() {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
-                        .with_static_gas(Gas(10 * TGAS))
+                        .with_static_gas(GAS_FOR_FT_TRANSFER)
                         .with_attached_deposit(1)
                         .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
                 )
@@ -742,7 +781,7 @@ impl AssetForwarder {
         if token_and_amounts[0].0 != self.native_token.clone() {
             promise = token::ext(token_and_amounts[0].0.clone())
                 .with_attached_deposit(1)
-                .with_static_gas(Gas(10 * TGAS))
+                .with_static_gas(GAS_FOR_FT_TRANSFER)
                 .ft_transfer(recipient.clone(), token_and_amounts[0].1.clone(), None);
         } else {
             promise = Promise::new(recipient.clone())
@@ -754,7 +793,7 @@ impl AssetForwarder {
                 promise = promise.and(
                     token::ext(token_and_amounts[i].0.clone())
                         .with_attached_deposit(1)
-                        .with_static_gas(Gas(10 * TGAS))
+                        .with_static_gas(GAS_FOR_FT_TRANSFER)
                         .ft_transfer(recipient.clone(), token_and_amounts[i].1.clone(), None),
                 )
             } else {
@@ -794,7 +833,7 @@ impl AssetForwarder {
 
         token::ext(token_addr)
             .with_attached_deposit(1)
-            .with_static_gas(Gas(10 * TGAS))
+            .with_static_gas(GAS_FOR_FT_TRANSFER)
             .ft_transfer(recipient, amount, None)
     }
 

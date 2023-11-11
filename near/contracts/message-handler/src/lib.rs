@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use near_sdk::borsh::{self, BorshDeserialize, BorshSerialize};
 use near_sdk::json_types::U128;
 
-use near_sdk::{env, ext_contract, near_bindgen, require, AccountId, PanicOnDefault};
+use near_sdk::{env, ext_contract, near_bindgen, require, AccountId, Gas, PanicOnDefault};
 use router_wasm_bindings::ethabi::{decode, ParamType, Token as RToken};
 
 pub const CONTRACT_VERSION: &str = "1.0.0";
@@ -13,6 +13,9 @@ pub const CONTRACT_NAME: &str = "message-handler";
 trait Token {
     fn ft_transfer(&self, receiver_id: AccountId, amount: U128, memo: Option<String>);
 }
+
+const GAS_FOR_HANDLE_MESSAGE: Gas = Gas(10_000_000_000_000);
+
 #[near_bindgen]
 #[derive(BorshDeserialize, BorshSerialize, PanicOnDefault)]
 pub struct MessageHandler {
@@ -71,6 +74,15 @@ impl MessageHandler {
             env::predecessor_account_id() == self.gateway,
             "only gateway"
         );
+        require!(
+            env::prepaid_gas() >= GAS_FOR_HANDLE_MESSAGE,
+            format!(
+                "handle_message: more gas is required, passed: {} || min required: {}",
+                env::prepaid_gas().0,
+                GAS_FOR_HANDLE_MESSAGE.0
+            )
+        );
+
         let decoded: Vec<RToken> = decode(&[ParamType::String], &message)
             .expect("message_handler: could not decode message");
         self.recent_message = decoded[0].to_string();
