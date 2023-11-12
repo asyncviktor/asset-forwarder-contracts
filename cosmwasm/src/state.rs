@@ -17,3 +17,5 @@ pub const ALLOWED_COUNTERPARTY_ENDPOINT: Item<IbcEndpoint> = Item::new("allowed_
 pub const CHANNEL_ID: Item<String> = Item::new("ibc_channel_id");
 
 pub const DEPOSIT_ID: Item<u64> = Item::new("deposit_id");
+
+pub const CHANNEL_INFO : Item<IbcEndpoint> = Item::new("channel_info");

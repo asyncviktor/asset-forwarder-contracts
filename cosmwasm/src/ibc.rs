@@ -5,7 +5,7 @@ use cosmwasm_std::{
 };
 
 use crate::state::{
-    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_ID,
+    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_ID, CHANNEL_INFO,
 };
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
@@ -13,13 +13,13 @@ pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 #[entry_point]
 /// enforces ordering and versioing constraints
 pub fn ibc_channel_open(
-    _deps: DepsMut,
+    deps: DepsMut,
     _env: Env,
     msg: IbcChannelOpenMsg,
 ) -> StdResult<IbcChannelOpenResponse> {
     let channel: &cosmwasm_std::IbcChannel = msg.channel();
 
-    // CHANNEL_INFO.save(deps.storage, &channel.counterparty_endpoint)?;
+    CHANNEL_INFO.save(deps.storage, &channel.counterparty_endpoint)?;
 
     if channel.order != IbcOrder::Unordered {
         return Err(StdError::generic_err("Only supports ordered channels"));
@@ -50,7 +50,7 @@ pub fn ibc_channel_connect(
 ) -> StdResult<IbcBasicResponse> {
     let channel = msg.channel();
 
-    let allowed_counterparty_endpoint = ALLOWED_COUNTERPARTY_ENDPOINT.load(deps.storage).unwrap();
+    let allowed_counterparty_endpoint = ALLOWED_COUNTERPARTY_ENDPOINT.load(deps.storage)?;
     if channel.counterparty_endpoint.channel_id != allowed_counterparty_endpoint.channel_id || channel.counterparty_endpoint.port_id != allowed_counterparty_endpoint.port_id {
         return Err(StdError::generic_err("Only allow the connection from the specific counterparty endpoint"));
     }

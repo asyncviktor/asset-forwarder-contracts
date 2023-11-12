@@ -2,11 +2,10 @@
 use std::vec;
 
 use cosmwasm_std::{
-    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, to_json_binary, CosmosMsg, Binary, IbcMsg, BankMsg, wasm_execute,
+    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, to_json_binary, CosmosMsg, Binary, IbcMsg, BankMsg, wasm_execute, IbcEndpoint,
 };
 
 use crate::error::ContractError;
-use router_wasm_bindings::types::NATIVE_DENOM;
 
 use crate::modifiers::{
     is_chain_unpaused_modifier,
@@ -16,7 +15,10 @@ use crate::msg::{
     ExecuteMsg, RelayData, RelayInputData, EventPacket, RelayInputDataMessage, RelayDataMessage, HandlerMsg,
 };
 
-use crate::state::{EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_ID, CHANNEL_ID};
+use crate::state::{
+    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_ID, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT,
+};
+
 use router_wasm_bindings::ethabi::{decode, ParamType, Token};
 use astroport::native_coin_wrapper::ExecuteMsg::Wrap;
 
@@ -24,8 +26,9 @@ use cw20::Cw20ExecuteMsg;
 use sha3::Digest;
 
 pub const PACKET_LIFETIME: u64 = 60 * 60;
-pub const MAX_TRANSFER_SIZE: u128 = 10^36;
+pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
 pub const NATIVE: &str = "native";
+pub const NATIVE_DENOM: &str = "uosmo";
 
 pub fn handle_exec_msg(
     deps: DepsMut,
@@ -117,6 +120,14 @@ pub fn handle_exec_msg(
             deposit_id,
             initiate_withdrawal,
         ),
+        ExecuteMsg::UpdateCounterpartyEndpoint { 
+            endpoint 
+        } => update_counterparty_endpoint(
+            deps,
+            env,
+            info,
+            endpoint,
+        ),
 		ExecuteMsg::UpdateOwnership(action) => update_ownership(deps, env, info, action),
 	}
 }
@@ -186,7 +197,6 @@ pub fn deposit_funds(
 
     // send an event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
-    let router_middelware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
     let deposit_id = DEPOSIT_ID.load(deps.storage)?;
     DEPOSIT_ID.save(deps.storage, &(deposit_id + 1))?;
@@ -195,7 +205,7 @@ pub fn deposit_funds(
     let packet_msg = EventPacket::FundDepositEventPacket {
         src_chain_id,
         src_timestamp: env.block.time.seconds(),
-        contract: router_middelware_contract,
+        contract: env.contract.address.to_string(),
         deposit_id,
         block_height: env.block.height,
         dest_chain_id: dest_chain_id.clone(),
@@ -304,7 +314,6 @@ pub fn deposit_funds_with_message(
 
     // send an event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
-    let router_middelware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
     let deposit_id = DEPOSIT_ID.load(deps.storage)?;
     DEPOSIT_ID.save(deps.storage, &(deposit_id + 1))?;
@@ -313,7 +322,7 @@ pub fn deposit_funds_with_message(
     let packet_msg = EventPacket::FundDepositEventPacket {
         src_chain_id,
         src_timestamp: env.block.time.seconds(),
-        contract: router_middelware_contract,
+        contract: env.contract.address.to_string(),
         deposit_id,
         block_height: env.block.height,
         dest_chain_id: dest_chain_id.clone(),
@@ -392,10 +401,11 @@ pub fn relay(
     let key = hasher.result().to_vec();
 
     // Check is message is already executed
-    let executed = EXECUTE_RECORD.load(deps.storage, key.clone())?;
-    if executed {
+    let executed = EXECUTE_RECORD.may_load(deps.storage, key.clone())?;
+    if executed == Some(true) {
         return Err(ContractError::Custom { err: "this message has already been executed".to_string() })
     }
+
     EXECUTE_RECORD.save(deps.storage, key.clone(), &true)?;
 
     // pay the funds
@@ -448,7 +458,6 @@ pub fn relay(
 
      // send fund paid event to router chain
      let src_chain_id = CHAIN_ID.load(deps.storage)?;
-     let router_middelware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
      let deposit_id = DEPOSIT_ID.load(deps.storage)?;
      DEPOSIT_ID.save(deps.storage, &(deposit_id + 1))?;
@@ -456,7 +465,7 @@ pub fn relay(
      let packet_msg = EventPacket::FundPaidEventPacket { 
         src_chain_id, 
         src_timestamp: env.block.time.seconds(), 
-        contract: router_middelware_contract, 
+        contract: env.contract.address.to_string(), 
         event_nonce: deposit_id, 
         block_height: env.block.height, 
         message_hash: Binary(key.clone()), 
@@ -483,7 +492,7 @@ pub fn relay(
 
     Ok(Response::new().add_messages(msgs)
         .add_event(Event::new("FundsPaid"))
-        .add_attribute("message_hash", String::from_utf8(key).unwrap())
+        .add_attribute("message_hash", String::from_utf8_lossy(key.as_slice()))
         .add_attribute("forwarder_router_address", forwarder_router_address)
         .add_attribute("forwarder", info.sender.to_string())
         .add_attribute("deposit_nonce", deposit_id.to_string()))
@@ -589,7 +598,6 @@ pub fn relay_with_message(
 
     // send fund paid event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
-    let router_middelware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
     let deposit_id = DEPOSIT_ID.load(deps.storage)?;
     DEPOSIT_ID.save(deps.storage, &(deposit_id + 1))?;
@@ -597,7 +605,7 @@ pub fn relay_with_message(
     let packet_msg = EventPacket::FundPaidEventPacket { 
         src_chain_id, 
         src_timestamp: env.block.time.seconds(), 
-        contract: router_middelware_contract, 
+        contract: env.contract.address.to_string(), 
         event_nonce: deposit_id, 
         block_height: env.block.height, 
         message_hash: Binary(key.clone()), 
@@ -746,14 +754,13 @@ fn deposit_info_update(
 
     // send deposit info update event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
-    let router_middelware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
     let deposit_nonce = DEPOSIT_ID.load(deps.storage)?;
     DEPOSIT_ID.save(deps.storage, &(deposit_nonce + 1))?;
 
     let packet_msg = EventPacket::DepositInfoUpdateEventPacket{
         src_chain_id,
-        contract: router_middelware_contract,
+        contract: env.contract.address.to_string(),
         src_token: src_token.clone(), 
         fee_amount, 
         deposit_id, 
@@ -785,6 +792,24 @@ fn deposit_info_update(
         .add_attribute("deposit_nonce", deposit_nonce.to_string())
         .add_attribute("initiate_withdrawal", initiate_withdrawal.to_string())
         .add_attribute("depositor", info.sender.to_string()))
+}
+
+// update the allowed counterparty endpoint
+fn update_counterparty_endpoint(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    endpoint: IbcEndpoint,
+) -> Result<Response, ContractError> {
+    cw_ownable::assert_owner(deps.storage, &info.sender)?;
+
+    ALLOWED_COUNTERPARTY_ENDPOINT.save(deps.storage, &endpoint)?;
+
+    Ok(Response::new()
+        .add_attribute("action", "update_allowed_counterparty_endpoint")
+        .add_attribute("channel_id", endpoint.channel_id)
+        .add_attribute("port_id", endpoint.port_id)
+    )
 }
 
 fn update_ownership(

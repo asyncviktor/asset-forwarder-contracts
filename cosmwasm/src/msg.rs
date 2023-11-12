@@ -1,5 +1,5 @@
 use cosmwasm_schema::{cw_serde, QueryResponses};
-use cosmwasm_std::{Uint128, Binary};
+use cosmwasm_std::{Uint128, Binary, IbcEndpoint};
 use cw_ownable::{cw_ownable_execute, cw_ownable_query};
 
 pub type Bytes = Vec<u8>;
@@ -12,6 +12,7 @@ pub struct InstantiateMsg {
     pub wrapped_native_token_address: String,
     pub gateway_contract: String,
     pub router_middleware_base: String,
+    pub allowed_counterparty_endpoint: IbcEndpoint,
 }
 
 #[cw_ownable_execute]
@@ -52,7 +53,10 @@ pub enum ExecuteMsg {
         fee_amount: Uint128,
         deposit_id: Uint128,
         initiate_withdrawal: bool,
-    }
+    },
+    UpdateCounterpartyEndpoint {
+        endpoint: IbcEndpoint
+    },
 }
 
 #[cw_serde]
@@ -103,18 +107,10 @@ pub enum EventPacket {
 #[cw_serde]
 #[derive(QueryResponses)]
 pub enum QueryMsg {
-    // #[returns(String)]
-    // Vault {},
-    // #[returns(IbcEndpoint)]
-    // AllowedCounterpartyEndpoint {},
-    // #[returns(Coin)]
-    // BridgeFees {},
-    // #[returns(bool)]
-    // PauseParam {},
-    // #[returns(IbcEndpoint)]
-    // Channel {},
-    // #[returns(String)]
-    // ASM {},
+    #[returns(IbcEndpoint)]
+    AllowedCounterpartyEndpoint {},
+    #[returns(IbcEndpoint)]
+    Channel {},
 }
 
 #[cw_serde]
@@ -138,9 +134,8 @@ pub struct RelayInputData {
     pub dest_token: String,
     pub amount: Uint128,
     pub src_chain_id: String,
-    pub deposit_id: String,
+    pub deposit_id: Uint128,
     pub recipient: String,
-    pub depositor: String,
 }
 
 #[cw_serde]
@@ -148,9 +143,8 @@ pub struct RelayInputDataMessage {
     pub dest_token: String,
     pub amount: Uint128,
     pub src_chain_id: String,
-    pub deposit_id: String,
+    pub deposit_id: Uint128,
     pub recipient: String,
-    pub depositor: String,
     pub message: Binary,
 }
 
@@ -165,10 +159,9 @@ impl RelayData {
         let mut bytes: Bytes = vec![];
         bytes.append(&mut self.relay_input_data.amount.u128().to_be_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.src_chain_id.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.deposit_id.as_bytes().to_vec());
+        bytes.append(&mut self.relay_input_data.deposit_id.u128().to_be_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.dest_token.as_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.recipient.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.depositor.as_bytes().to_vec());
         bytes.append(&mut self.contract_addr.as_bytes().to_vec());
 
         return bytes;
@@ -186,10 +179,9 @@ impl RelayDataMessage {
         let mut bytes: Bytes = vec![];
         bytes.append(&mut self.relay_input_data.amount.u128().to_be_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.src_chain_id.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.deposit_id.as_bytes().to_vec());
+        bytes.append(&mut self.relay_input_data.deposit_id.u128().to_be_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.dest_token.as_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.recipient.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.depositor.as_bytes().to_vec());
         bytes.append(&mut self.contract_addr.as_bytes().to_vec());
         bytes.append(&mut self.relay_input_data.message.clone().into());
 

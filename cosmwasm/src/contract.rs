@@ -10,7 +10,7 @@ use crate::msg::{
     ExecuteMsg, InstantiateMsg, QueryMsg,
 };
 use crate::state::{
-    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_ID,
+    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_ID, ALLOWED_COUNTERPARTY_ENDPOINT,
 };
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
@@ -26,14 +26,16 @@ pub fn instantiate(
 
     CHAIN_ID.save(deps.storage, &msg.chain_id)?;
 
+    // Set the counterparty endpoint from which the packet is allowed
+    ALLOWED_COUNTERPARTY_ENDPOINT.save(deps.storage, &msg.allowed_counterparty_endpoint)?;
+
     let wrapped_native_token_addr = deps.api.addr_validate(&msg.wrapped_native_token_address)?;
     WRAPPED_NATIVE_TOKEN_ADDRESS.save(deps.storage, &wrapped_native_token_addr.to_string())?;
 
     let gateway_contract = deps.api.addr_validate(&msg.gateway_contract)?;
     GATEWAY_CONTRACT.save(deps.storage, &gateway_contract.to_string())?;
 
-    let router_middleware_base = deps.api.addr_validate(&msg.router_middleware_base)?;
-    ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_base.to_string())?;
+    ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
     DEPOSIT_ID.save(deps.storage, &1)?;
     
