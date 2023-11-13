@@ -70,8 +70,7 @@ contract DexSpanRoot {
 
     uint256 internal constant DEXES_COUNT = 4;
     uint256 internal constant DEXES_COUNT_UPDATED = 1;
-    IERC20Upgradeable internal constant ZERO_ADDRESS =
-        IERC20Upgradeable(0x0000000000000000000000000000000000000000);
+    IERC20Upgradeable internal ZERO_ADDRESS;
 
     int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
     IWETH public wnativeAddress;
@@ -90,12 +89,12 @@ contract DexSpanRoot {
         int256[][] memory answer = new int256[][](n); // int[n][s+1]
         uint256[][] memory parent = new uint256[][](n); // int[n][s+1]
 
-        for (uint256 i = 0; i < n; i++) {
+        for (uint256 i; i < n; i++) {
             answer[i] = new int256[](s + 1);
             parent[i] = new uint256[](s + 1);
         }
 
-        for (uint256 j = 0; j <= s; j++) {
+        for (uint256 j; j <= s; j++) {
             answer[0][j] = amounts[0][j];
             for (uint256 i = 1; i < n; i++) {
                 answer[i][j] = -1e72;
@@ -104,7 +103,7 @@ contract DexSpanRoot {
         }
 
         for (uint256 i = 1; i < n; i++) {
-            for (uint256 j = 0; j <= s; j++) {
+            for (uint256 j; j <= s; j++) {
                 answer[i][j] = answer[i - 1][j];
                 parent[i][j] = j;
 
