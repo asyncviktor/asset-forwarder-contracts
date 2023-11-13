@@ -378,12 +378,11 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             swapData.isWrapper,
             address(this)
         );
-        uint256 len = swapData.tokens.length;
-        IERC20Upgradeable reserveToken = swapData.tokens[len - 1];
+        IERC20Upgradeable reserveToken = swapData.tokens[swapData.tokens.length-1];
         uint256 amount = reserveToken.universalBalanceOf(address(this));
         reserveToken.universalApprove(address(assetForwarder), amount);
         if (isMessage) {
-            assetForwarder.iDepositMessage(
+            assetForwarder.iDepositMessage{value:reserveToken.isETH()?amount:0}(
                 partnerId,
                 destChainIdBytes,
                 recipient,
@@ -394,7 +393,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
                 message
             );
         } else {
-            assetForwarder.iDeposit(
+            assetForwarder.iDeposit{value:reserveToken.isETH()?amount:0}(
                 partnerId,
                 destChainIdBytes,
                 recipient,
