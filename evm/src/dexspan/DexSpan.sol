@@ -130,7 +130,6 @@ contract DexSpanRoot {
             ? int256(0)
             : answer[n - 1][s];
     }
-
 }
 
 contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
@@ -245,7 +244,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFlagToFactoryAddress(
         uint256 _flagCode,
         address _factoryAddress
-    ) external onlyRole(FACTORY_SETTER_ROLE){
+    ) external onlyRole(FACTORY_SETTER_ROLE) {
         if (_flagCode == 0) revert ZeroFlag();
         if (_factoryAddress == address(0)) revert ZeroAddress();
         flagToAddress[_flagCode] = address(_factoryAddress);
@@ -255,8 +254,8 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFactorySetter(
         address _factorySetter
     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if(hasRole(DEFAULT_ADMIN_ROLE,msg.sender)) revert InavlidCaller();
-        if(hasRole(FACTORY_SETTER_ROLE,msg.sender)) revert InavlidCaller();
+        if (hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) revert InavlidCaller();
+        if (hasRole(FACTORY_SETTER_ROLE, msg.sender)) revert InavlidCaller();
         if (_factorySetter == address(0)) revert ZeroAddress();
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
@@ -265,7 +264,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setWNativeAddresses(
         address _native,
         address _wrappedNative
-    ) external onlyRole(DEFAULT_ADMIN_ROLE){
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (_native == address(0)) revert ZeroAddress();
         if (_wrappedNative == address(0)) revert ZeroAddress();
         nativeAddress = IERC20Upgradeable(_native);
@@ -734,5 +733,4 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             pool.swap(returnAmount, 0, address(this), "");
         }
     }
-
 }
