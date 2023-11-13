@@ -579,12 +579,16 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             )
         )
     {
-        if (flag < 0x07D1 && flag > 0x03E9) {
+        // 1001 - 2001
+        if (flag < 0x07D1 && flag >= 0x03E9) {
             return _swapOnOneInch;
+        // 1 - 1001
         } else if (flag < 0x03E9 && flag >= 0x0001) {
             return _swapOnUniswapV2;
-        } else if (flag < 0x0BB9 && flag > 0x07D1) {
+        // 2001 - 3001
+        } else if (flag < 0x0BB9 && flag >= 0x07D1) {
             return _swapOnParaswap;
+        // 3001 - 4001
         } else if (flag < 0x0FA1 && flag >= 0x0BB9) {
             return _swapOnUniswapV3;
         }
