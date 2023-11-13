@@ -139,6 +139,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     IAssetForwarder public assetForwarder;
     address public assetBridge;
     address public univ2SkimAddress;
+    address public newOwner;
 
     // IWETH public wnativeAddress;
 
@@ -154,7 +155,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256[] flags,
         uint256 widgetID
     );
-     event SwapWithRecipient(
+    event SwapWithRecipient(
         string indexed funcName,
         IERC20Upgradeable[] tokenPath,
         uint256 amount,
@@ -177,6 +178,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     event SetFactorySetter(address factorySetter);
     event SetWNativeAddresses(address wrappedNative);
     event TransferOwnership(address newOwner);
+    event ClaimOwnership(address newOwner);
 
     error InavlidPool();
     error InavlidCaller();
@@ -230,8 +232,16 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address _newOwner
     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (_newOwner == address(0)) revert ZeroAddress();
-        _setupRole(DEFAULT_ADMIN_ROLE, _newOwner);
+        newOwner = _newOwner;
         emit TransferOwnership(_newOwner);
+    }
+
+    function claimOwnership() external {
+        if (newOwner != msg.sender) {
+            revert InavlidCaller();
+        }
+        _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        emit ClaimOwnership(msg.sender);
     }
 
     function setAssetForwarder(
@@ -378,11 +388,15 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             swapData.isWrapper,
             address(this)
         );
-        IERC20Upgradeable reserveToken = swapData.tokens[swapData.tokens.length-1];
+        IERC20Upgradeable reserveToken = swapData.tokens[
+            swapData.tokens.length - 1
+        ];
         uint256 amount = reserveToken.universalBalanceOf(address(this));
         reserveToken.universalApprove(address(assetForwarder), amount);
         if (isMessage) {
-            assetForwarder.iDepositMessage{value:reserveToken.isETH()?amount:0}(
+            assetForwarder.iDepositMessage{
+                value: reserveToken.isETH() ? amount : 0
+            }(
                 partnerId,
                 destChainIdBytes,
                 recipient,
@@ -393,7 +407,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
                 message
             );
         } else {
-            assetForwarder.iDeposit{value:reserveToken.isETH()?amount:0}(
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
                 partnerId,
                 destChainIdBytes,
                 recipient,
@@ -518,8 +532,8 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
                 recipient
             );
 
-            uint receivedTokens=userBalanceNew - userBalanceOld;
-            if ( receivedTokens <= minReturn) {
+            uint receivedTokens = userBalanceNew - userBalanceOld;
+            if (receivedTokens <= minReturn) {
                 revert AmountTooLow();
             }
             returnAmount = receivedTokens;
@@ -582,13 +596,13 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         // 1001 - 2001
         if (flag < 0x07D1 && flag >= 0x03E9) {
             return _swapOnOneInch;
-        // 1 - 1001
+            // 1 - 1001
         } else if (flag < 0x03E9 && flag >= 0x0001) {
             return _swapOnUniswapV2;
-        // 2001 - 3001
+            // 2001 - 3001
         } else if (flag < 0x0BB9 && flag >= 0x07D1) {
             return _swapOnParaswap;
-        // 3001 - 4001
+            // 3001 - 4001
         } else if (flag < 0x0FA1 && flag >= 0x0BB9) {
             return _swapOnUniswapV3;
         }
