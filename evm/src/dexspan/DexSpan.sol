@@ -499,6 +499,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
                 tokens[i - 1],
                 tokens[i],
                 returnAmount,
+                minReturn,
                 flags[i - 1],
                 dataTx[i - 1]
             );
@@ -508,9 +509,6 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         if (destinationToken.isETH()) {
             returnAmount = wnativeAddress.balanceOf(address(this));
             wnativeAddress.withdraw(returnAmount);
-        }
-        if (returnAmount <= minReturn) {
-            revert AmountTooLow();
         }
 
         if (recipient != address(this)) {
@@ -534,10 +532,11 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
         uint256 amount,
+        uint256 minReturn,
         uint256 flags,
         bytes memory _data
     ) internal {
-        _swap(fromToken, destToken, amount, 0, flags, _data);
+        _swap(fromToken, destToken, amount, minReturn, flags, _data);
     }
 
     function _swap(
