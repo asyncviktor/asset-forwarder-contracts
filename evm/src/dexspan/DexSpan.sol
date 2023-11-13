@@ -6,6 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts/utils/Multicall.sol";
 import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
@@ -15,7 +16,7 @@ import "./IDexSpan.sol";
 import "./UniversalERC20.sol";
 import "./interface/IWETH.sol";
 import "./libraries/TransferHelper.sol";
-import "./libraries/Multicall.sol";
+// import "./libraries/Multicall.sol";
 import "./interface/IAugustusSwapper.sol";
 import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
@@ -131,22 +132,6 @@ contract DexSpanRoot {
             : answer[n - 1][s];
     }
 
-    function _linearInterpolation(
-        uint256 value,
-        uint256 parts
-    ) internal pure returns (uint256[] memory rets) {
-        rets = new uint256[](parts);
-        for (uint256 i = 0; i < parts; i++) {
-            rets[i] = value.mul(i + 1).div(parts);
-        }
-    }
-
-    function _tokensEqual(
-        IERC20Upgradeable tokenA,
-        IERC20Upgradeable tokenB
-    ) internal pure returns (bool) {
-        return ((tokenA.isETH() && tokenB.isETH()) || tokenA == tokenB);
-    }
 }
 
 contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
@@ -261,12 +246,11 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFlagToFactoryAddress(
         uint256 _flagCode,
         address _factoryAddress
-    ) external onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
+    ) external onlyRole(FACTORY_SETTER_ROLE){
         if (_flagCode == 0) revert ZeroFlag();
         if (_factoryAddress == address(0)) revert ZeroAddress();
         flagToAddress[_flagCode] = address(_factoryAddress);
         emit SetFlagToFactory(_flagCode, _factoryAddress);
-        return true;
     }
 
     function setFactorySetter(
@@ -282,13 +266,12 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setWNativeAddresses(
         address _native,
         address _wrappedNative
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) returns (bool) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE){
         if (_native == address(0)) revert ZeroAddress();
         if (_wrappedNative == address(0)) revert ZeroAddress();
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
         emit SetWNativeAddresses(_wrappedNative);
-        return true;
     }
 
     function handleMessage(
