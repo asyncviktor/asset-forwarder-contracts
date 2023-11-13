@@ -10,7 +10,6 @@ import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
 import "./interface/IEthHandler.sol";
-import "./interface/IBridge.sol";
 import "./IDexSpan.sol";
 import "./UniversalERC20.sol";
 import "./interface/IWETH.sol";
