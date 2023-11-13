@@ -187,6 +187,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     event TransferOwnership(address newOwner);
 
     error InavlidPool();
+    error InavlidCaller();
     error ZeroAddress();
     error ZeroFlag();
     error InvalidCaller();
@@ -271,6 +272,8 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFactorySetter(
         address _factorySetter
     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if(hasRole(DEFAULT_ADMIN_ROLE,msg.sender)) revert InavlidCaller();
+        if(hasRole(FACTORY_SETTER_ROLE,msg.sender)) revert InavlidCaller();
         if (_factorySetter == address(0)) revert ZeroAddress();
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
