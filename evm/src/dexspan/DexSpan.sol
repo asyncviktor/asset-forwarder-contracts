@@ -512,10 +512,11 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
                 recipient
             );
 
-            if (userBalanceNew - userBalanceOld <= minReturn) {
+            uint receivedTokens=userBalanceNew - userBalanceOld;
+            if ( receivedTokens <= minReturn) {
                 revert AmountTooLow();
             }
-            returnAmount = userBalanceNew - userBalanceOld;
+            returnAmount = receivedTokens;
         }
     }
 
