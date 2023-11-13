@@ -155,6 +155,16 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256[] flags,
         uint256 widgetID
     );
+     event SwapWithRecipient(
+        string indexed funcName,
+        IERC20Upgradeable[] tokenPath,
+        uint256 amount,
+        address indexed sender,
+        address indexed receiver,
+        uint256 finalAmt,
+        uint256[] flags,
+        uint256 widgetID
+    );
     event SwapOnSameChain(
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
@@ -339,7 +349,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             isWrapper,
             recipient
         );
-        emit Swap(
+        emit SwapWithRecipient(
             "swapMultiWithRecipient",
             tokens,
             amount,
