@@ -296,18 +296,10 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256 _amount,
         bytes memory message
     ) external {
-        if (msg.sender != address(assetForwarder)) revert InvalidCaller();
+        if (msg.sender != address(assetForwarder) && msg.sender != address(assetBridge)) revert InvalidCaller();
         messageHandler(_tokenSent, _amount, message);
     }
 
-    function handleAssetBridgeMessage(
-        address _tokenSent,
-        uint256 _amount,
-        bytes memory message
-    ) external {
-        if (msg.sender != address(assetBridge)) revert InvalidCaller();
-        messageHandler(_tokenSent, _amount, message);
-    }
 
     function swapInSameChain(
         IERC20Upgradeable[] memory tokens,
