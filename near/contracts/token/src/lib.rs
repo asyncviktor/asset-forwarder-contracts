@@ -23,8 +23,7 @@ use near_sdk::borsh::{self, BorshDeserialize, BorshSerialize};
 use near_sdk::collections::LazyOption;
 use near_sdk::json_types::U128;
 use near_sdk::{
-    assert_one_yocto, env, log, near_bindgen, AccountId, Balance, PanicOnDefault, Promise,
-    PromiseOrValue,
+    env, log, near_bindgen, AccountId, Balance, PanicOnDefault, Promise, PromiseOrValue,
 };
 
 pub const CONTRACT_VERSION: &str = "1.0.0";
@@ -42,6 +41,7 @@ pub struct Token {
 impl Token {
     /// Initializes the contract with the given total supply owned by the given `owner_id` with
     /// the given fungible token metadata.
+    #[private]
     #[init]
     pub fn new(
         name: String,
@@ -49,6 +49,7 @@ impl Token {
         decimals: u8,
         supply: U128,
         mint_to: AccountId,
+        owner: AccountId,
     ) -> Self {
         assert!(!env::state_exists(), "Already initialized");
 
@@ -64,7 +65,7 @@ impl Token {
 
         ft_metadata.assert_valid();
         let mut this: Token = Self {
-            owner: env::predecessor_account_id(),
+            owner,
             token: FungibleToken::new(b"a".to_vec()),
             metadata: LazyOption::new(b"m".to_vec(), Some(&ft_metadata)),
         };

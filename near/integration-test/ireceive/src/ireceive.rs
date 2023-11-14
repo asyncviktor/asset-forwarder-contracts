@@ -353,7 +353,6 @@ async fn test_refund_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<(), a
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?.unwrap();
 
@@ -522,7 +521,6 @@ async fn test_refund_forwarder_when_balance_is_low(
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?.unwrap();
 
@@ -636,7 +634,6 @@ async fn cannot_refund_forwarder_if_no_balance_to_withdraw(
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?;
 
@@ -750,7 +747,6 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?;
 
@@ -850,7 +846,6 @@ async fn test_forwarder_withdraw_refund(
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?.unwrap();
 
@@ -895,7 +890,6 @@ async fn test_forwarder_withdraw_refund(
         .call(asset_forwarder.id(), "forwarder_withdraw_refund")
         .args_json(json!({ "token_and_amounts": forwarder_balances }))
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?
         .unwrap();
@@ -967,7 +961,6 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
     let res = recipient_account
         .call(asset_forwarder.id(), "forwarder_withdraw_refund")
         .gas(100000000000000)
-        .deposit(2)
         .transact()
         .await?;
 
@@ -1040,12 +1033,13 @@ async fn deploy_asset_forwarder(
         .await?
         .result;
 
-    let asset_forwarder_initialization = root_account
+    let asset_forwarder_initialization = asset_forwarder_account
         .call(asset_forwarder.id(), "new")
         .args_json(json!({
                 "chain_id": CHAIN_ID,
                 "router_middleware_base": ROUTER_MIDDLEWARE_BASE,
                 "gateway": gateway,
+                "members":vec![root_account.id()]
         }))
         .transact()
         .await?;
@@ -1071,14 +1065,15 @@ async fn deploy_token(
     let token_account: Account = worker.dev_create_account().await?;
     let token: Contract = token_account.deploy(&token_wasm).await?.result;
 
-    let initialization = root_account
+    let initialization = token_account
         .call(token.id(), "new")
         .args_json(json!({
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
                 "mint_to":mint_to,
-                "supply":supply
+                "supply":supply,
+                "owner":root_account.id()
         }))
         .transact()
         .await?;

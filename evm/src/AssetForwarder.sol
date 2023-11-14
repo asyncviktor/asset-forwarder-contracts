@@ -250,7 +250,6 @@ contract AssetForwarder is
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
         if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        if (amount < destAmount) revert InvalidAmount();
 
         if (isNative(srcToken)) {
             if (amount != msg.value) revert InvalidAmount();

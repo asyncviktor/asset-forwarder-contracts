@@ -49,6 +49,7 @@ export async function deploy() {
         chain_id: cargs[0],
         router_middleware_base: cargs[1],
         gateway: cargs[2],
+        members: [signerAddress],
       };
     }
 
@@ -60,10 +61,11 @@ export async function deploy() {
         name: cargs[0],
         symbol: cargs[1],
         decimals: Number(cargs[2]),
-        mint_to: "b964.testnet",
+        mint_to: signerAddress,
         supply: new BN(1000000000)
           .mul(new BN(10).pow(new BN(Number(cargs[2]))))
-          .toString(), //
+          .toString(),
+        owner: signerAddress,
       };
     }
 
@@ -124,7 +126,7 @@ export async function deploy() {
     await store.store(env, cargs[0], contract, "", contractAddress);
 
     const contractInstance: any = new nearAPI.Contract(
-      account,
+      contractAccount,
       contractAddress,
       {
         changeMethods: ["new"], // your smart-contract has a function `my_smart_contract_function`
