@@ -6,16 +6,16 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
+import "@openzeppelin/contracts/utils/Multicall.sol";
 import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
 import "./interface/IEthHandler.sol";
-import "./interface/IBridge.sol";
 import "./IDexSpan.sol";
 import "./UniversalERC20.sol";
 import "./interface/IWETH.sol";
 import "./libraries/TransferHelper.sol";
-import "./libraries/Multicall.sol";
+// import "./libraries/Multicall.sol";
 import "./interface/IAugustusSwapper.sol";
 import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
@@ -69,13 +69,9 @@ contract DexSpanRoot {
 
     uint256 internal constant DEXES_COUNT = 4;
     uint256 internal constant DEXES_COUNT_UPDATED = 1;
-    IERC20Upgradeable internal constant ZERO_ADDRESS =
-        IERC20Upgradeable(0x0000000000000000000000000000000000000000);
+    IERC20Upgradeable internal ZERO_ADDRESS;
 
     int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
-    address internal constant skimAddress =
-        0xb599a1e294Ec6608d68987fC9A2d4d155eEd9160;
-
     IWETH public wnativeAddress;
     IERC20Upgradeable public nativeAddress;
 
@@ -92,12 +88,12 @@ contract DexSpanRoot {
         int256[][] memory answer = new int256[][](n); // int[n][s+1]
         uint256[][] memory parent = new uint256[][](n); // int[n][s+1]
 
-        for (uint256 i = 0; i < n; i++) {
+        for (uint256 i; i < n; i++) {
             answer[i] = new int256[](s + 1);
             parent[i] = new uint256[](s + 1);
         }
 
-        for (uint256 j = 0; j <= s; j++) {
+        for (uint256 j; j <= s; j++) {
             answer[0][j] = amounts[0][j];
             for (uint256 i = 1; i < n; i++) {
                 answer[i][j] = -1e72;
@@ -106,7 +102,7 @@ contract DexSpanRoot {
         }
 
         for (uint256 i = 1; i < n; i++) {
-            for (uint256 j = 0; j <= s; j++) {
+            for (uint256 j; j <= s; j++) {
                 answer[i][j] = answer[i - 1][j];
                 parent[i][j] = j;
 
@@ -133,44 +129,33 @@ contract DexSpanRoot {
             ? int256(0)
             : answer[n - 1][s];
     }
-
-    function _linearInterpolation(
-        uint256 value,
-        uint256 parts
-    ) internal pure returns (uint256[] memory rets) {
-        rets = new uint256[](parts);
-        for (uint256 i = 0; i < parts; i++) {
-            rets[i] = value.mul(i + 1).div(parts);
-        }
-    }
-
-    function _tokensEqual(
-        IERC20Upgradeable tokenA,
-        IERC20Upgradeable tokenB
-    ) internal pure returns (bool) {
-        return ((tokenA.isETH() && tokenB.isETH()) || tokenA == tokenB);
-    }
 }
 
-contract DexSpan is
-    Initializable,
-    IDexSpanConsts,
-    DexSpanRoot,
-    AccessControl,
-    Multicall
-{
+contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
     using UniswapV2ExchangeLib for IUniswapV2Exchange;
     IAssetForwarder public assetForwarder;
     address public assetBridge;
+    address public univ2SkimAddress;
+    address public newOwner;
 
     // IWETH public wnativeAddress;
 
     mapping(uint256 => address) public flagToAddress;
 
     event Swap(
+        string indexed funcName,
+        IERC20Upgradeable[] tokenPath,
+        uint256 amount,
+        address indexed sender,
+        address indexed receiver,
+        uint256 finalAmt,
+        uint256[] flags,
+        uint256 widgetID
+    );
+    event SwapWithRecipient(
         string indexed funcName,
         IERC20Upgradeable[] tokenPath,
         uint256 amount,
@@ -187,6 +172,24 @@ contract DexSpan is
         bytes _data,
         uint256 flags
     );
+    event SetAssetForwarder(address assetForwarder, address admin);
+    event SetAssetBridge(address assetBridge, address admin);
+    event SetFlagToFactory(uint flag, address factoryAddress);
+    event SetFactorySetter(address factorySetter);
+    event SetWNativeAddresses(address wrappedNative);
+    event TransferOwnership(address newOwner);
+    event ClaimOwnership(address newOwner);
+
+    error InavlidPool();
+    error InavlidCaller();
+    error ZeroAddress();
+    error ZeroFlag();
+    error InvalidCaller();
+    error RestrictNativeToken();
+    error WrongTokenSent();
+    error WrongDataLength();
+    error AmountTooLow();
+    error ExcecutionFailed();
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -211,69 +214,92 @@ contract DexSpan is
     constructor(
         address _assetForwarderAddress,
         address _native,
-        address _wrappedNative
+        address _wrappedNative,
+        address _univ2SkimAddress
     ) {
-        _setupRole(DEFAULT_ADMIN_ROLE, _msgSender());
+        if (_assetForwarderAddress == address(0)) revert ZeroAddress();
+        if (_native == address(0)) revert ZeroAddress();
+        if (_wrappedNative == address(0)) revert ZeroAddress();
+        if (_univ2SkimAddress == address(0)) revert ZeroAddress();
+        _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
         assetForwarder = IAssetForwarder(_assetForwarderAddress);
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
+        univ2SkimAddress = _univ2SkimAddress;
+    }
+
+    function transferOwnership(
+        address _newOwner
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_newOwner == address(0)) revert ZeroAddress();
+        newOwner = _newOwner;
+        emit TransferOwnership(_newOwner);
+    }
+
+    function claimOwnership() external {
+        if (newOwner != msg.sender) {
+            revert InavlidCaller();
+        }
+        _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        emit ClaimOwnership(msg.sender);
     }
 
     function setAssetForwarder(
         address _forwarder
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_forwarder == address(0)) revert ZeroAddress();
         assetForwarder = IAssetForwarder(_forwarder);
+        emit SetAssetForwarder(_forwarder, msg.sender);
     }
 
     function setAssetBridge(
         address _assetBridge
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_assetBridge == address(0)) revert ZeroAddress();
         assetBridge = _assetBridge;
+        emit SetAssetBridge(_assetBridge, msg.sender);
     }
 
     function setFlagToFactoryAddress(
         uint256 _flagCode,
         address _factoryAddress
-    ) public onlyRole(FACTORY_SETTER_ROLE) returns (bool) {
-        require(_flagCode != 0, "Flag can't be 0");
+    ) external onlyRole(FACTORY_SETTER_ROLE) {
+        if (_flagCode == 0) revert ZeroFlag();
+        if (_factoryAddress == address(0)) revert ZeroAddress();
         flagToAddress[_flagCode] = address(_factoryAddress);
-        return true;
+        emit SetFlagToFactory(_flagCode, _factoryAddress);
     }
 
     function setFactorySetter(
         address _factorySetter
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) revert InavlidCaller();
+        if (hasRole(FACTORY_SETTER_ROLE, msg.sender)) revert InavlidCaller();
+        if (_factorySetter == address(0)) revert ZeroAddress();
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
+        emit SetFactorySetter(_factorySetter);
     }
 
     function setWNativeAddresses(
         address _native,
         address _wrappedNative
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) returns (bool) {
-        require(_native != address(0), "Address can't be empty");
-        require(_wrappedNative != address(0), "Wrapped address can't be empty");
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_native == address(0)) revert ZeroAddress();
+        if (_wrappedNative == address(0)) revert ZeroAddress();
         nativeAddress = IERC20Upgradeable(_native);
         wnativeAddress = IWETH(_wrappedNative);
-        return true;
+        emit SetWNativeAddresses(_wrappedNative);
     }
 
     function handleMessage(
         address _tokenSent,
         uint256 _amount,
         bytes memory message
-    ) public {
-        require(msg.sender == address(assetForwarder), "Caller:Not Forwardr");
+    ) external {
+        if (msg.sender != address(assetForwarder) && msg.sender != address(assetBridge)) revert InvalidCaller();
         messageHandler(_tokenSent, _amount, message);
     }
 
-    function handleAssetBridgeMessage(
-        address _tokenSent,
-        uint256 _amount,
-        bytes memory message
-    ) public {
-        require(msg.sender == assetBridge, "Caller:Not AssetBridge");
-        messageHandler(_tokenSent, _amount, message);
-    }
 
     function swapInSameChain(
         IERC20Upgradeable[] memory tokens,
@@ -324,7 +350,7 @@ contract DexSpan is
             isWrapper,
             recipient
         );
-        emit Swap(
+        emit SwapWithRecipient(
             "swapMultiWithRecipient",
             tokens,
             amount,
@@ -354,12 +380,15 @@ contract DexSpan is
             swapData.isWrapper,
             address(this)
         );
-        uint256 len = swapData.tokens.length;
-        IERC20Upgradeable reserveToken = swapData.tokens[len - 1];
+        IERC20Upgradeable reserveToken = swapData.tokens[
+            swapData.tokens.length - 1
+        ];
         uint256 amount = reserveToken.universalBalanceOf(address(this));
         reserveToken.universalApprove(address(assetForwarder), amount);
         if (isMessage) {
-            assetForwarder.iDepositMessage(
+            assetForwarder.iDepositMessage{
+                value: reserveToken.isETH() ? amount : 0
+            }(
                 partnerId,
                 destChainIdBytes,
                 recipient,
@@ -370,7 +399,7 @@ contract DexSpan is
                 message
             );
         } else {
-            assetForwarder.iDeposit(
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
                 partnerId,
                 destChainIdBytes,
                 recipient,
@@ -407,7 +436,7 @@ contract DexSpan is
                     bytes
                 )
             );
-        require(_tokenSent == address(tokens[0]), "Token:Mismatch");
+        if (_tokenSent != address(tokens[0])) revert InvalidCaller();
         bytes memory execData;
         bool execFlag;
         (execFlag, execData) = address(this).call(
@@ -454,8 +483,14 @@ contract DexSpan is
         bool isWrapper,
         address recipient
     ) internal returns (uint256 returnAmount) {
-        require(recipient != address(0), "Recipient Address cannot be null");
+        if (recipient == address(0)) revert ZeroAddress();
+        if (tokens.length != flags.length && tokens.length != dataTx.length) {
+            revert WrongDataLength();
+        }
         if (!isWrapper) {
+            if (!tokens[0].isETH() && msg.value != 0) {
+                revert RestrictNativeToken();
+            }
             tokens[0].universalTransferFrom(msg.sender, address(this), amount);
         }
         returnAmount = tokens[0].universalBalanceOf(address(this));
@@ -468,6 +503,7 @@ contract DexSpan is
                 tokens[i - 1],
                 tokens[i],
                 returnAmount,
+                minReturn,
                 flags[i - 1],
                 dataTx[i - 1]
             );
@@ -479,11 +515,6 @@ contract DexSpan is
             wnativeAddress.withdraw(returnAmount);
         }
 
-        require(
-            returnAmount >= minReturn,
-            "RA: actual return amount is less than minReturn"
-        );
-
         if (recipient != address(this)) {
             uint256 userBalanceOld = destinationToken.universalBalanceOf(
                 recipient
@@ -492,8 +523,12 @@ contract DexSpan is
             uint256 userBalanceNew = destinationToken.universalBalanceOf(
                 recipient
             );
-            require(userBalanceNew - userBalanceOld >= minReturn, "ERROR:1003");
-            returnAmount = userBalanceNew - userBalanceOld;
+
+            uint receivedTokens = userBalanceNew - userBalanceOld;
+            if (receivedTokens <= minReturn) {
+                revert AmountTooLow();
+            }
+            returnAmount = receivedTokens;
         }
     }
 
@@ -501,10 +536,11 @@ contract DexSpan is
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
         uint256 amount,
+        uint256 minReturn,
         uint256 flags,
         bytes memory _data
     ) internal {
-        _swap(fromToken, destToken, amount, 0, flags, _data);
+        _swap(fromToken, destToken, amount, minReturn, flags, _data);
     }
 
     function _swap(
@@ -528,9 +564,10 @@ contract DexSpan is
 
         uint256 remainingAmount = fromToken.universalBalanceOf(address(this));
         reserve(fromToken, destToken, remainingAmount, _data, flags);
-
         returnAmount = destToken.universalBalanceOf(address(this));
-        require(returnAmount >= minReturn, "Return amount was not enough");
+        if (returnAmount <= minReturn) {
+            revert AmountTooLow();
+        }
     }
 
     function _getReserveExchange(
@@ -548,12 +585,16 @@ contract DexSpan is
             )
         )
     {
-        if (flag < 0x07D1 && flag > 0x03E9) {
+        // 1001 - 2001
+        if (flag < 0x07D1 && flag >= 0x03E9) {
             return _swapOnOneInch;
+            // 1 - 1001
         } else if (flag < 0x03E9 && flag >= 0x0001) {
             return _swapOnUniswapV2;
-        } else if (flag < 0x0BB9 && flag > 0x07D1) {
+            // 2001 - 3001
+        } else if (flag < 0x0BB9 && flag >= 0x07D1) {
             return _swapOnParaswap;
+            // 3001 - 4001
         } else if (flag < 0x0FA1 && flag >= 0x0BB9) {
             return _swapOnUniswapV3;
         }
@@ -577,11 +618,13 @@ contract DexSpan is
         bytes memory _data,
         uint256 flagCode
     ) internal {
-        require(_data.length > 0, "RA: Data is empty");
-
+        if (_data.length > 0) {
+            revert WrongDataLength();
+        }
         address uniswapv3router = flagToAddress[flagCode];
-        require(uniswapv3router != address(0), "RA: Exchange not found");
-
+        if (uniswapv3router == address(0)) {
+            revert ZeroAddress();
+        }
         if (fromToken.isETH()) {
             wnativeAddress.deposit{value: amount}();
         }
@@ -590,10 +633,7 @@ contract DexSpan is
             ? wnativeAddress
             : fromToken;
 
-        fromTokenReal.universalApprove(
-            address(uniswapv3router),
-            type(uint256).max
-        );
+        fromTokenReal.universalApprove(address(uniswapv3router), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
         require(success, "Swap Failed");
@@ -607,9 +647,13 @@ contract DexSpan is
         uint256 flagCode
     ) internal {
         require(_data.length > 0, "data should not be empty");
-
+        if (_data.length > 0) {
+            revert WrongDataLength();
+        }
         address oneInchSwap = flagToAddress[flagCode];
-        require(oneInchSwap != address(0), "RA: Exchange not found");
+        if (oneInchSwap == address(0)) {
+            revert ZeroAddress();
+        }
 
         if (fromToken.isETH()) {
             wnativeAddress.deposit{value: amount}();
@@ -617,10 +661,12 @@ contract DexSpan is
         IERC20Upgradeable fromTokenReal = fromToken.isETH()
             ? wnativeAddress
             : fromToken;
-        fromTokenReal.universalApprove(address(oneInchSwap), type(uint256).max);
+        fromTokenReal.universalApprove(address(oneInchSwap), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(oneInchSwap).call(_data);
-        require(success, "Swap Failed");
+        if (!success) {
+            revert ExcecutionFailed();
+        }
     }
 
     function _swapOnParaswap(
@@ -630,10 +676,13 @@ contract DexSpan is
         bytes memory _data,
         uint256 flagCode
     ) internal {
-        require(_data.length > 0, "RA: Data is empty");
-
+        if (_data.length > 0) {
+            revert WrongDataLength();
+        }
         address paraswap = flagToAddress[flagCode];
-        require(paraswap != address(0), "RA: Exchange not found");
+        if (paraswap == address(0)) {
+            revert ZeroAddress();
+        }
 
         if (fromToken.isETH()) {
             wnativeAddress.deposit{value: amount}();
@@ -644,11 +693,13 @@ contract DexSpan is
 
         fromTokenReal.universalApprove(
             IAugustusSwapper(paraswap).getTokenTransferProxy(),
-            type(uint256).max
+            amount
         );
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(paraswap).call(_data);
-        require(success, "Swap Failed");
+        if (!success) {
+            revert ExcecutionFailed();
+        }
     }
 
     function _swapOnExchangeInternal(
@@ -663,9 +714,7 @@ contract DexSpan is
 
         address dexAddress = flagToAddress[flagCode];
         require(dexAddress != address(0), "RA: Exchange not found");
-        IUniswapV2Factory exchangeInstance = IUniswapV2Factory(
-            address(dexAddress)
-        );
+        IUniswapV2Factory factory = IUniswapV2Factory(address(dexAddress));
 
         IERC20Upgradeable fromTokenReal = fromToken.isETH()
             ? wnativeAddress
@@ -677,39 +726,29 @@ contract DexSpan is
         if (fromTokenReal == toTokenReal) {
             return amount;
         }
-        IUniswapV2Exchange exchange = exchangeInstance.getPair(
-            fromTokenReal,
-            toTokenReal
-        );
+        IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
+        if (address(pool) == address(0)) revert InavlidPool();
         bool needSync;
         bool needSkim;
-        (returnAmount, needSync, needSkim) = exchange.getReturn(
+        (returnAmount, needSync, needSkim) = pool.getReturn(
             fromTokenReal,
             toTokenReal,
             amount
         );
         if (needSync) {
-            exchange.sync();
+            pool.sync();
         } else if (needSkim) {
-            exchange.skim(skimAddress);
+            pool.skim(univ2SkimAddress);
         }
 
-        fromTokenReal.universalTransfer(address(exchange), amount);
+        fromTokenReal.universalTransfer(address(pool), amount);
         if (
             uint256(uint160(address(fromTokenReal))) <
             uint256(uint160(address(toTokenReal)))
         ) {
-            exchange.swap(0, returnAmount, address(this), "");
+            pool.swap(0, returnAmount, address(this), "");
         } else {
-            exchange.swap(returnAmount, 0, address(this), "");
+            pool.swap(returnAmount, 0, address(this), "");
         }
-    }
-
-    function isContract(address addr) internal view returns (bool) {
-        uint256 size;
-        assembly {
-            size := extcodesize(addr)
-        }
-        return size > 0;
     }
 }
