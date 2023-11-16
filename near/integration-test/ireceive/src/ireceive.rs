@@ -150,7 +150,7 @@ async fn cannot_i_receive_only_gateway(
     let res = another_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?;
 
@@ -194,7 +194,7 @@ async fn cannot_i_receive_when_paused(
     let res = another_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?;
 
@@ -239,7 +239,7 @@ async fn cannot_i_receive_invalid_request_sender(
     let res = root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": "abcd", "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?;
 
@@ -352,7 +352,7 @@ async fn test_refund_forwarder(worker: &Worker<Sandbox>) -> anyhow::Result<(), a
     root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?.unwrap();
 
@@ -520,7 +520,7 @@ async fn test_refund_forwarder_when_balance_is_low(
     root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?.unwrap();
 
@@ -633,7 +633,7 @@ async fn cannot_refund_forwarder_if_no_balance_to_withdraw(
     let res = root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?;
 
@@ -746,7 +746,7 @@ async fn cannot_refund_forwarder_if_array_len_mismatch(
     let res = root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?;
 
@@ -845,7 +845,7 @@ async fn test_forwarder_withdraw_refund(
     root_account
         .call(asset_forwarder.id(), "i_receive")
         .args_json(json!({ "request_sender": ROUTER_MIDDLEWARE_BASE, "packet": encoded_data, "src_chain_id": "router_9605-1" }))
-        .gas(100000000000000)
+        .gas(300*1_000_000_000_000)
         .transact()
         .await?.unwrap();
 
@@ -889,7 +889,7 @@ async fn test_forwarder_withdraw_refund(
     recipient_account
         .call(asset_forwarder.id(), "forwarder_withdraw_refund")
         .args_json(json!({ "token_and_amounts": forwarder_balances }))
-        .gas(100000000000000)
+        .gas(300 * 1_000_000_000_000)
         .transact()
         .await?
         .unwrap();
@@ -960,7 +960,7 @@ async fn cannot_forwarder_withdraw_refund_if_no_balances_left(
 
     let res = recipient_account
         .call(asset_forwarder.id(), "forwarder_withdraw_refund")
-        .gas(100000000000000)
+        .gas(300 * 1_000_000_000_000)
         .transact()
         .await?;
 
