@@ -2,7 +2,7 @@ use crate::{
     constants::{
         ADMIN_ROLE, GAS_FOR_FT_TRANSFER, GAS_FOR_HANDLE_MESSAGE_CALLBACK, GAS_FOR_IRELAY_CALLBACK,
         GAS_FOR_IRELAY_TRANSFER_CALLBACK, GAS_FOR_IRELAY_TRANSFER_CALLBACK_FN,
-        GAS_FOR_IRELAY_WITHOUT_MESSAGE, GAS_FOR_IRELAY_WITH_MESSAGE, MAX_TRANSFER_SIZE,
+        GAS_FOR_IRELAY_WITHOUT_MESSAGE, GAS_FOR_IRELAY_WITH_MESSAGE, MAX_TRANSFER_SIZE, TGAS,
     },
     contract::*,
     events::{
@@ -650,6 +650,16 @@ impl AssetForwarder {
             tokens_array.len() == amounts_array.len(),
             "i_receive: array length mismatch"
         );
+        let (total_gas, callback_gas) =
+            self.get_gas_for_ireceive_and_callback(tokens_array.len() as u64);
+        require!(
+            env::prepaid_gas() >= total_gas,
+            format!(
+                "More gas is required, Passed: {} || Required: {}",
+                env::prepaid_gas().0,
+                total_gas.0
+            )
+        );
 
         let mut token_and_amounts: Vec<(AccountId, U128)> = Vec::<(AccountId, U128)>::new();
         for i in 0..amounts_array.len() {
@@ -688,6 +698,7 @@ impl AssetForwarder {
         promise
             .then(
                 Self::ext(env::current_account_id())
+                    .with_static_gas(callback_gas)
                     .i_receive_callback(recipient, token_and_amounts),
             )
             .into()
@@ -699,26 +710,22 @@ impl AssetForwarder {
         forwarder: AccountId,
         token_and_amounts: Vec<(AccountId, U128)>,
     ) {
-        let count: u64 = env::promise_results_count();
-        if count != token_and_amounts.len() as u64 {
-            log!("Length of promise results does not match with length of tokens and amounts");
-        }
-
-        log!("Token and amounts: {:?}", token_and_amounts.clone());
-
+        let count = token_and_amounts.len() as u64;
+        require!(
+            env::promise_results_count() == count,
+            "Length of promise results does not match with length of tokens and amounts"
+        );
         for i in 0..count {
             match env::promise_result(i) {
                 PromiseResult::NotReady => {
                     let idx: usize = i as usize;
                     log!("Unreachable code for: refund_forwarder",);
-
                     Self::add_forwarder_balance(
                         self,
                         forwarder.clone(),
                         token_and_amounts[idx].clone().0,
                         token_and_amounts[idx].clone().1,
                     );
-
                     unreachable!();
                 }
                 PromiseResult::Successful(_res) => {
@@ -749,10 +756,18 @@ impl AssetForwarder {
         token_and_amounts: Vec<(AccountId, U128)>,
     ) -> Promise {
         self.when_not_paused();
+        let length = token_and_amounts.len();
+        let (total_gas, callback_gas) = self.get_gas_for_ireceive_and_callback(length as u64);
         require!(
-            token_and_amounts.len() > 0,
-            "token_and_amounts length cann't be 0"
+            env::prepaid_gas() >= total_gas,
+            format!(
+                "More gas is required, Passed: {} || Required: {}",
+                env::prepaid_gas().0,
+                total_gas.0
+            )
         );
+        require!(length > 0, "token_and_amounts length should be >0 && <= 20");
+
         let recipient: AccountId = env::predecessor_account_id();
 
         for (token, amt) in token_and_amounts.clone() {
@@ -807,6 +822,7 @@ impl AssetForwarder {
         promise
             .then(
                 Self::ext(env::current_account_id())
+                    .with_static_gas(callback_gas)
                     .i_receive_callback(recipient, token_and_amounts),
             )
             .into()
@@ -843,6 +859,16 @@ impl AssetForwarder {
 
     fn when_not_paused(&mut self) {
         require!(!self.paused, "asset-forwarder: contract is paused");
+    }
+
+    fn get_gas_for_ireceive_and_callback(&self, ft_transfer_len: u64) -> (Gas, Gas) {
+        let gas_for_ireceive_callback = ft_transfer_len * (5 * TGAS);
+        return (
+            Gas(ft_transfer_len * GAS_FOR_FT_TRANSFER.0
+                + gas_for_ireceive_callback
+                + GAS_FOR_FT_TRANSFER.0), // added extra 10*TGAS for fn execution
+            Gas(gas_for_ireceive_callback),
+        );
     }
 
     fn only_gateway(&mut self) {
