@@ -58,7 +58,7 @@ yarn test:integration-test:ireceive
 
 ## Deploy Asset Forwarder:
 
-╰─ ts-node ./scripts/deploy.ts --args "chain_id,middleware_contract,gateway_address"
+╰─ ts-node ./scripts/deploy.ts --args "chain_id,middleware_contract,gateway_address" --net
 
 ```sh
 e.g: ╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk,near.gateway.testnet"
@@ -66,7 +66,7 @@ e.g: ╰─ ts-node ./scripts/deploy.ts --args "testnet,router14hj2tavq8fpesdwxx
 
 ## Deploy Token:
 
-╰─ ts-node ./scripts/deploy.ts --contract "token" --args "name,symbol,decimal"
+╰─ ts-node ./scripts/deploy.ts --contract "token" --args "name,symbol,decimal" --net
 
 ```sh
 e.g: ╰─ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18"
@@ -74,11 +74,22 @@ e.g: ╰─ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,1
 
 ## Deploy Message Handler:
 
-╰─ ts-node ./scripts/deploy.ts --contract "message_handler" --args "forwarder_address"
+╰─ ts-node ./scripts/deploy.ts --contract "message_handler" --args "forwarder_address" --net
 
 ```sh
 e.g: ╰─ ts-node ./scripts/deploy.ts --contract "message_handler" --args "asset_forwarder1694710665700.powxconsensus.testnet"
 ```
+
+## Migrate Contract:
+
+╰─ ts-node ./scripts/deploy.ts --contract "contract_name" --address "forwarder_address" --net "testnet or mainnet"
+
+```sh
+e.g: ╰─ ts-node ./scripts/migrate.ts --contract "asset_forwarder" --address "asset_forwarder_1700636588749.powxconsensus.testnet"
+```
+
+Note:
+To deploy or migrate, make sure to specify the NEAR_NETWORK in the .env file as testnet or mainnet, or pass it as `--net` in the CLI.
 
 ## Contract Overview
 

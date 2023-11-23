@@ -579,7 +579,7 @@ impl AssetForwarder {
         msg_hash: Bytes32,
         token_payer: AccountId,
         forwarder_router_address: String,
-    ) {
+    ) -> PromiseOrValue<U128> {
         let mut exec_flag: bool = false;
         let mut exec_data: Vec<u8> = vec![];
 
@@ -626,6 +626,7 @@ impl AssetForwarder {
             }]));
 
         env::log_str(&irelay_fund_paid_with_message.to_string());
+        return PromiseOrValue::Value(U128(0u128));
     }
 
     pub fn i_receive(
