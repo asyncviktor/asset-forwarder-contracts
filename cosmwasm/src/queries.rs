@@ -2,8 +2,9 @@ use cosmwasm_std::{Binary, Addr, StdResult, Deps, to_json_binary, IbcEndpoint};
 
 use crate::msg::QueryMsg;
 use crate::state::{
-    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_INFO,
+    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_INFO, EXECUTE_RECORD,
 };
+use hex;
 
 pub fn handle_query_msg(
     deps: Deps,
@@ -13,6 +14,9 @@ pub fn handle_query_msg(
         QueryMsg::Ownership {} => to_json_binary(&ownership(deps)?),
         QueryMsg::AllowedCounterpartyEndpoint {} => to_json_binary(&get_allowed_counterparty_endpoint(deps)?),
         QueryMsg::Channel {} => to_json_binary(&get_channel_info(deps)?),
+        QueryMsg::IsExecuted {
+            message_hash
+        } => to_json_binary(&is_executed(deps, message_hash)?),
     }
 }
 
@@ -28,5 +32,18 @@ fn get_allowed_counterparty_endpoint(deps: Deps) -> StdResult<IbcEndpoint> {
 fn get_channel_info(deps: Deps) -> StdResult<IbcEndpoint> {
     let channel_info = CHANNEL_INFO.load(deps.storage)?;
     Ok(channel_info)
+}
+
+fn is_executed(
+    deps: Deps,
+    message_hash: Binary,
+) -> StdResult<bool> {
+    let message_hash_hex_str: String = hex::encode(message_hash);
+    let executed = EXECUTE_RECORD.may_load(deps.storage, &message_hash_hex_str)?;
+    if executed == Some(true) {
+        return Ok(true)
+    }
+
+    Ok(false)
 }
 

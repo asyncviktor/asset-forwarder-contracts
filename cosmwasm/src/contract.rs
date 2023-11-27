@@ -17,7 +17,7 @@ use crate::state::{
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 const CONTRACT_NAME: &str = "asset-forwarder-contracts";
-const CONTRACT_VERSION: &str = "0.0.4";
+const CONTRACT_VERSION: &str = "0.0.5";
 
 #[entry_point]
 pub fn instantiate(

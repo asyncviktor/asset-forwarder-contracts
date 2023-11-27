@@ -124,6 +124,10 @@ pub enum QueryMsg {
     AllowedCounterpartyEndpoint {},
     #[returns(IbcEndpoint)]
     Channel {},
+    #[returns(bool)]
+    IsExecuted {
+        message_hash: Binary,
+    },
 }
 
 #[cw_serde]
