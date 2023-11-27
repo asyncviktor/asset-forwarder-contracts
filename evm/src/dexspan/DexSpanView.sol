@@ -10,7 +10,6 @@ import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
 import "./interface/IEthHandler.sol";
-import "./interface/IBridge.sol";
 import "./IDexSpan.sol";
 import "./UniversalERC20.sol";
 import "./interface/IWETH.sol";
@@ -38,12 +37,9 @@ contract DexSpanRoot {
 
     uint256 internal constant DEXES_COUNT = 4;
     uint256 internal constant DEXES_COUNT_UPDATED = 1;
-    IERC20Upgradeable internal constant ZERO_ADDRESS =
-        IERC20Upgradeable(0x0000000000000000000000000000000000000000);
+    IERC20Upgradeable internal ZERO_ADDRESS;
 
     int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
-    address internal constant skimAddress =
-        0xb599a1e294Ec6608d68987fC9A2d4d155eEd9160;
 
     IWETH public wnativeAddress;
     IERC20Upgradeable public nativeAddress;
@@ -61,12 +57,12 @@ contract DexSpanRoot {
         int256[][] memory answer = new int256[][](n); // int[n][s+1]
         uint256[][] memory parent = new uint256[][](n); // int[n][s+1]
 
-        for (uint256 i = 0; i < n; i++) {
+        for (uint256 i; i < n; i++) {
             answer[i] = new int256[](s + 1);
             parent[i] = new uint256[](s + 1);
         }
 
-        for (uint256 j = 0; j <= s; j++) {
+        for (uint256 j; j <= s; j++) {
             answer[0][j] = amounts[0][j];
             for (uint256 i = 1; i < n; i++) {
                 answer[i][j] = -1e72;
@@ -75,7 +71,7 @@ contract DexSpanRoot {
         }
 
         for (uint256 i = 1; i < n; i++) {
-            for (uint256 j = 0; j <= s; j++) {
+            for (uint256 j; j <= s; j++) {
                 answer[i][j] = answer[i - 1][j];
                 parent[i][j] = j;
 
@@ -153,7 +149,6 @@ abstract contract IDexSpanView is IDexSpanConsts {
 }
 
 contract DexSpanView is
-    Initializable,
     IDexSpanView,
     DexSpanRoot,
     AccessControl
@@ -220,7 +215,7 @@ contract DexSpanView is
         int256[][] memory matrix = new int256[][](DEXES_COUNT_UPDATED);
         uint256[DEXES_COUNT_UPDATED] memory gases;
         bool atLeastOnePositive = false;
-        for (uint256 i = 0; i < DEXES_COUNT_UPDATED; i++) {
+        for (uint256 i; i < DEXES_COUNT_UPDATED; i++) {
             uint256[] memory rets;
             (rets, gases[i]) = reserves[i](fromToken, destToken, amount, parts);
 
@@ -229,7 +224,7 @@ contract DexSpanView is
                 gases[i].mul(destTokenEthPriceTimesGasPrice).div(1e18)
             );
             matrix[i] = new int256[](parts + 1);
-            for (uint256 j = 0; j < rets.length; j++) {
+            for (uint256 j; j < rets.length; j++) {
                 matrix[i][j + 1] = int256(rets[j]) - gas;
                 atLeastOnePositive =
                     atLeastOnePositive ||
@@ -238,7 +233,7 @@ contract DexSpanView is
         }
 
         if (!atLeastOnePositive) {
-            for (uint256 i = 0; i < DEXES_COUNT_UPDATED; i++) {
+            for (uint256 i; i < DEXES_COUNT_UPDATED; i++) {
                 for (uint256 j = 1; j < parts + 1; j++) {
                     if (matrix[i][j] == 0) {
                         matrix[i][j] = VERY_NEGATIVE_VALUE;
@@ -288,7 +283,7 @@ contract DexSpanView is
             true //empty
         ];
 
-        for (uint256 i = 0; i < DEXES_COUNT_UPDATED; i++) {
+        for (uint256 i; i < DEXES_COUNT_UPDATED; i++) {
             if (args.distribution[i] > 0) {
                 if (
                     args.distribution[i] == args.parts ||

@@ -30,12 +30,7 @@ export async function irelay(
     "f061c8fd009c4e94017b85de2b6ba4a3e843a32f07ec4f5fc49006efeda93c7c";
   let amount = 1000000000;
   const tokenInstance = new nearAPI.Contract(account, token, {
-    changeMethods: [
-      "ft_transfer_call",
-      "owner_mint",
-      "register",
-      "is_registered",
-    ],
+    changeMethods: ["ft_transfer_call", "owner_mint", "storage_deposit"],
     viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
@@ -68,11 +63,10 @@ export async function irelay(
     src_chain_id:
       "0x3433313133000000000000000000000000000000000000000000000000000000",
     deposit_id: 0,
-    dest_token: token,
+    dest_token: ethers.toUtf8Bytes(token),
     recipient: ethers.toUtf8Bytes("powxconsensus.testnet"),
   };
   const msg = get_irelay_payload(relayData, forwarderAddress);
-
   await register_if_not_registered(tokenInstance, [recipient, contract]);
 
   // const msg_hash = get_msg_hash(relayData, ethers.toUtf8Bytes(contract));
@@ -111,12 +105,7 @@ export async function irelay_with_message(
   //request type 5
   let amount = 1000000000;
   const tokenInstance = new nearAPI.Contract(account, token, {
-    changeMethods: [
-      "ft_transfer_call",
-      "owner_mint",
-      "register",
-      "is_registered",
-    ],
+    changeMethods: ["ft_transfer_call", "owner_mint", "storage_deposit"],
     viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
@@ -149,7 +138,7 @@ export async function irelay_with_message(
     src_chain_id:
       "0x3433313133000000000000000000000000000000000000000000000000000000",
     deposit_id: 0,
-    dest_token: token,
+    dest_token: ethers.toUtf8Bytes(token),
     recipient: ethers.toUtf8Bytes(recipient),
     message: new ethers.AbiCoder().encode(
       ["string"],
@@ -179,7 +168,7 @@ export async function irelay_with_message(
 function get_irelay_payload(relayData: RelayData, forwarderAddress: string) {
   const abiCoder = new ethers.AbiCoder();
   return abiCoder.encode(
-    ["uint256", "tuple(bytes32,uint256,string,bytes,bytes)", "string"],
+    ["uint256", "tuple(bytes32,uint256,bytes,bytes)", "string"],
     [
       4,
       [
@@ -199,7 +188,7 @@ function get_irelay_with_message_payload(
 ) {
   const abiCoder = new ethers.AbiCoder();
   return abiCoder.encode(
-    ["uint256", "tuple(bytes32,uint256,string,bytes,bytes,bytes)", "string"],
+    ["uint256", "tuple(bytes32,uint256,bytes,bytes,bytes)", "string"],
     [
       5,
       [
@@ -217,7 +206,7 @@ function get_irelay_with_message_payload(
 function get_msg_hash(relayData: RelayData, contractAddress: string) {
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint256", "bytes32", "uint256", "string", "bytes", "bytes", "bytes"],
+    ["uint256", "bytes32", "uint256", "bytes", "bytes", "bytes"],
     [
       relayData.amount,
       relayData.src_chain_id,
@@ -236,16 +225,7 @@ function get_msg_hash_with_message(
 ) {
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    [
-      "uint256",
-      "bytes32",
-      "uint256",
-      "string",
-      "bytes",
-      "bytes",
-      "bytes",
-      "bytes",
-    ],
+    ["uint256", "bytes32", "uint256", "bytes", "bytes", "bytes", "bytes"],
     [
       relayData.amount,
       relayData.src_chain_id,
