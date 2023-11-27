@@ -1,19 +1,23 @@
 use crate::execution::handle_exec_msg;
 use crate::queries::handle_query_msg;
 use cosmwasm_std::{
-    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
+    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult, StdError,
 };
 use cw_ownable::{assert_owner, initialize_owner};
 use crate::error::ContractError;
 
+use cw2::set_contract_version;
+
 use crate::msg::{
-    ExecuteMsg, InstantiateMsg, QueryMsg,
+    ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg,
 };
 use crate::state::{
-    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_ID, ALLOWED_COUNTERPARTY_ENDPOINT,
+    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, ALLOWED_COUNTERPARTY_ENDPOINT,
 };
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
+const CONTRACT_NAME: &str = "asset-forwarder-contracts";
+const CONTRACT_VERSION: &str = "0.0.4";
 
 #[entry_point]
 pub fn instantiate(
@@ -37,8 +41,10 @@ pub fn instantiate(
 
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
-    DEPOSIT_ID.save(deps.storage, &1)?;
-    
+    DEPOSIT_NONCE.save(deps.storage, &1)?;
+
+    set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
+
     Ok(Response::new().add_attribute("action", "Asset Forwarder instantiated"))
 }
 
@@ -55,4 +61,27 @@ pub fn execute(
 #[entry_point]
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     handle_query_msg(deps, msg)
+}
+
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response> {
+    let version = cw2::get_contract_version(deps.storage)?;
+    if version.contract != CONTRACT_NAME.to_string() {
+        return Err(StdError::generic_err("Can only upgrade from same type"));
+    }
+    if version.version >= CONTRACT_VERSION.to_string() {
+        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+    }
+
+    let info_str: String = format!(
+        "migrating contract: {}, new_contract_version: {}, contract_name: {}",
+        env.contract.address,
+        CONTRACT_VERSION.to_string(),
+        CONTRACT_NAME.to_string()
+    );
+    deps.api.debug(&info_str);
+    set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
+
+    Ok(Response::default().add_attribute("action", "migrate_contract"))
 }

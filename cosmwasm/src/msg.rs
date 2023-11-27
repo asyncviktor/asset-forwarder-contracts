@@ -25,6 +25,7 @@ pub enum ExecuteMsg {
         amount: Uint128,
         dest_amount: Uint128,
         src_token: String,
+        dest_token: String,
     },
     IDepositMessage {
         partner_id: u128,
@@ -33,14 +34,24 @@ pub enum ExecuteMsg {
         amount: Uint128,
         dest_amount: Uint128,
         src_token: String,
+        dest_token: String,
         message: Binary,
     },
     IRelay {
-        relay_data: RelayInputData,
+        dest_token: String,
+        amount: Uint128,
+        src_chain_id: String,
+        deposit_id: Uint128,
+        recipient: String,
         forwarder_router_address: String,
     },    
     IRelayMessage {
-        relay_data_message: RelayInputDataMessage,
+        dest_token: String,
+        amount: Uint128,
+        src_chain_id: String,
+        deposit_id: Uint128,
+        recipient: String,
+        message: Binary,
         forwarder_router_address: String,
     },
     IReceive {
@@ -51,7 +62,7 @@ pub enum ExecuteMsg {
     IDepositInfoUpdate {
         src_token: String,
         fee_amount: Uint128,
-        deposit_id: Uint128,
+        deposit_id: u64,
         initiate_withdrawal: bool,
     },
     UpdateCounterpartyEndpoint {
@@ -71,12 +82,12 @@ pub enum EventPacket {
         amount: String,
         dest_amount: String,
         src_token: String,
-        recipient: String,
+        recipient: Binary,
         depositor: String,
         partner_id: u64,
         message: Binary,
         deposit_with_message: bool,
-        dest_token: String,
+        dest_token: Binary,
     },
     FundPaidEventPacket {
         src_chain_id: String,
@@ -94,11 +105,13 @@ pub enum EventPacket {
         src_chain_id: String,
         contract: String,
         src_token: String,
-        fee_amount: Uint128,
-        deposit_id: Uint128,
-        event_nonce: Uint128,
+        fee_amount: String,
+        deposit_id: u64,
+        event_nonce: u64,
         initiate_withdrawal: bool,
         depositor: String,
+        src_timestamp: u64,
+        block_height: u64,
     }
 }
 
@@ -130,61 +143,4 @@ pub struct HandlerMsg {
 }
 
 #[cw_serde]
-pub struct RelayInputData {
-    pub dest_token: String,
-    pub amount: Uint128,
-    pub src_chain_id: String,
-    pub deposit_id: Uint128,
-    pub recipient: String,
-}
-
-#[cw_serde]
-pub struct RelayInputDataMessage {
-    pub dest_token: String,
-    pub amount: Uint128,
-    pub src_chain_id: String,
-    pub deposit_id: Uint128,
-    pub recipient: String,
-    pub message: Binary,
-}
-
-#[cw_serde]
-pub struct RelayData {
-    pub relay_input_data: RelayInputData,
-    pub contract_addr: String,
-}
-
-impl RelayData {
-    pub fn get_abi_encoded_bytes(&self) -> Bytes {
-        let mut bytes: Bytes = vec![];
-        bytes.append(&mut self.relay_input_data.amount.u128().to_be_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.src_chain_id.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.deposit_id.u128().to_be_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.dest_token.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.recipient.as_bytes().to_vec());
-        bytes.append(&mut self.contract_addr.as_bytes().to_vec());
-
-        return bytes;
-    }
-}
-
-#[cw_serde]
-pub struct RelayDataMessage {
-    pub relay_input_data: RelayInputDataMessage,
-    pub contract_addr: String,
-}
-
-impl RelayDataMessage {
-    pub fn get_abi_encoded_bytes(&self) -> Bytes {
-        let mut bytes: Bytes = vec![];
-        bytes.append(&mut self.relay_input_data.amount.u128().to_be_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.src_chain_id.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.deposit_id.u128().to_be_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.dest_token.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.recipient.as_bytes().to_vec());
-        bytes.append(&mut self.contract_addr.as_bytes().to_vec());
-        bytes.append(&mut self.relay_input_data.message.clone().into());
-
-        return bytes;
-    }
-}
+pub struct MigrateMsg {}
