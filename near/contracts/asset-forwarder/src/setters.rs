@@ -54,24 +54,6 @@ impl AssetForwarder {
         self.paused = false;
     }
 
-    pub(crate) fn reset_all_forwarder_balance(&mut self, forwarder: AccountId) {
-        let prefix: &[u8] = forwarder.as_bytes();
-        let mut keys: Vec<ForwarderBalances> = vec![];
-
-        let mut iter = self.forwarder_balances.iter();
-
-        while let Some((key, _value)) = iter.next() {
-            // Check if the key starts with the given `forwarder` prefix
-            if key.forwarder.as_bytes().starts_with(&prefix) {
-                keys.push(key);
-            }
-        }
-
-        for i in 0..keys.len() {
-            self.forwarder_balances.remove(&keys[i]);
-        }
-    }
-
     pub(crate) fn add_forwarder_balance(
         &mut self,
         forwarder: AccountId,
@@ -82,30 +64,6 @@ impl AssetForwarder {
         let amt: U128 = self.forwarder_balances.get(&key).unwrap_or(U128::from(0));
         let final_amt: U128 = U128::from(amt.0 + amount.0);
         self.forwarder_balances.insert(&key, &final_amt);
-    }
-
-    pub(crate) fn set_deposit_lock(&mut self) {
-        self.deposit_lock = !self.deposit_lock;
-    }
-
-    pub(crate) fn set_deposit_info_lock(&mut self) {
-        self.deposit_info_lock = !self.deposit_info_lock;
-    }
-
-    pub(crate) fn set_deposit_with_message_lock(&mut self) {
-        self.deposit_with_message_lock = !self.deposit_with_message_lock;
-    }
-
-    pub(crate) fn set_relay_lock(&mut self) {
-        self.relay_lock = !self.relay_lock;
-    }
-
-    pub(crate) fn set_relay_with_message_lock(&mut self) {
-        self.relay_with_message_lock = !self.relay_with_message_lock
-    }
-
-    pub(crate) fn set_forwarder_withdraw_refund_lock(&mut self) {
-        self.forwarder_withdraw_refund_lock = !self.forwarder_withdraw_refund_lock;
     }
 
     // Grant role to an address: Can only be done by the role admin

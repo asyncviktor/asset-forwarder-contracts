@@ -3,7 +3,12 @@ import dotenv from "dotenv";
 import * as nearAPI from "near-api-js";
 const { keyStores, KeyPair, connect } = nearAPI;
 import BN from "bn.js";
-import { DeploymentStore, getGateway, parseCommandLineArgs } from "./utils";
+import {
+  DeploymentStore,
+  NearHelper,
+  getGateway,
+  parseCommandLineArgs,
+} from "./utils";
 dotenv.config();
 
 const homedir = require("os").homedir();
@@ -22,13 +27,18 @@ export async function deploy() {
         );
       env = process.env.ROUTER_NETWORK;
     }
-    const signerAddress = process.env.NEAR_SIGNER_ADDRESS;
-    if (!signerAddress)
-      throw new Error("Please add NEAR_SIGNER_ADDRESS to .env file");
+    if (!net) {
+      if (!process.env.NEAR_NETWORK)
+        throw new Error(
+          "Please add NEAR_NETWORK to .env file, mainnet or testnet"
+        );
+      net = process.env.NEAR_NETWORK;
+    }
 
-    if (!net) net = "testnet";
+    const nearHelper = net ? new NearHelper(net) : new NearHelper();
+    await nearHelper.connect();
+
     const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
-
     if (!contract) contract = "asset_forwarder";
     if (
       contract != "asset_forwarder" &&
@@ -49,6 +59,7 @@ export async function deploy() {
         chain_id: cargs[0],
         router_middleware_base: cargs[1],
         gateway: cargs[2],
+        members: [nearHelper.signerAddress],
       };
     }
 
@@ -60,25 +71,12 @@ export async function deploy() {
         name: cargs[0],
         symbol: cargs[1],
         decimals: Number(cargs[2]),
-        mint_to: "b964.testnet",
+        mint_to: nearHelper.signerAddress,
         supply: new BN(1000000000)
           .mul(new BN(10).pow(new BN(Number(cargs[2]))))
-          .toString(), //
+          .toString(),
+        owner: nearHelper.signerAddress,
       };
-    }
-
-    const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
-      CREDENTIALS_PATH
-    );
-    if ((await myKeyStore.getKey(env, signerAddress)) == null) {
-      const privateKey = process.env.NEAR_PRIVATE_KEY;
-      if (!privateKey) {
-        throw new Error("Please add NEAR_PRIVATE_KEY to .env file");
-      }
-      // creates a public / private key pair using the provided private key
-      const keyPair = KeyPair.fromString(privateKey);
-      // adds the keyPair you created to keyStore
-      await myKeyStore.setKey(env, signerAddress, keyPair);
     }
 
     if (contract == "message_handler") {
@@ -88,29 +86,21 @@ export async function deploy() {
         throw new Error("length != 1 or pass asset forwarder gateway");
       }
     }
-
-    const connectionConfig = {
-      networkId: env,
-      keyStore: myKeyStore, // first create a key store
-      nodeUrl: `https://rpc.${env}.near.org`,
-      walletUrl: `https://wallet.${env}.near.org`,
-      helperUrl: `https://helper.${env}.near.org`,
-      explorerUrl: `https://explorer.${env}.near.org`,
-    };
-    //@ts-ignore
-    const nearConnection = await connect(connectionConfig);
-    const account = await nearConnection.account(signerAddress);
+    const account = await nearHelper.getAccount();
 
     const timestamp = Date.now();
     const contractKeyPair = nearAPI.KeyPair.fromRandom("ed25519");
-    const contractAddress = contract + `_${timestamp}.` + signerAddress;
+    const contractAddress =
+      contract + `_${timestamp}.` + nearHelper.signerAddress;
     await account.createAccount(
       contractAddress, // new account name
       contractKeyPair.getPublicKey(), // public key for new account
       new BN("50000000000000000000000000") // initial balance for new account in yoctoNEAR
     );
-    const contractAccount = await nearConnection.account(contractAddress);
-    await myKeyStore.setKey(env, contractAddress, contractKeyPair);
+    const contractAccount = await nearHelper.nearConnection.account(
+      contractAddress
+    );
+    await nearHelper.keyStore.setKey(env, contractAddress, contractKeyPair);
 
     console.log(`Deploying ${contract} started`);
     const C11 = await contractAccount.deployContract(
@@ -124,10 +114,10 @@ export async function deploy() {
     await store.store(env, cargs[0], contract, "", contractAddress);
 
     const contractInstance: any = new nearAPI.Contract(
-      account,
+      contractAccount,
       contractAddress,
       {
-        changeMethods: ["new"], // your smart-contract has a function `my_smart_contract_function`
+        changeMethods: ["new"],
         viewMethods: [],
       }
     );
