@@ -190,6 +190,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     error WrongDataLength();
     error AmountTooLow();
     error ExcecutionFailed();
+    error AlreadyFactorySetter();
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -273,9 +274,9 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
     function setFactorySetter(
         address _factorySetter
     ) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) revert InavlidCaller();
-        if (hasRole(FACTORY_SETTER_ROLE, msg.sender)) revert InavlidCaller();
         if (_factorySetter == address(0)) revert ZeroAddress();
+        if (hasRole(FACTORY_SETTER_ROLE, _factorySetter))
+            revert AlreadyFactorySetter();
         _setupRole(FACTORY_SETTER_ROLE, _factorySetter);
         emit SetFactorySetter(_factorySetter);
     }
@@ -296,10 +297,12 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256 _amount,
         bytes memory message
     ) external {
-        if (msg.sender != address(assetForwarder) && msg.sender != address(assetBridge)) revert InvalidCaller();
+        if (
+            msg.sender != address(assetForwarder) &&
+            msg.sender != address(assetBridge)
+        ) revert InvalidCaller();
         messageHandler(_tokenSent, _amount, message);
     }
-
 
     function swapInSameChain(
         IERC20Upgradeable[] memory tokens,
@@ -484,7 +487,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         address recipient
     ) internal returns (uint256 returnAmount) {
         if (recipient == address(0)) revert ZeroAddress();
-        if (tokens.length != flags.length && tokens.length != dataTx.length) {
+        if (tokens.length != flags.length || tokens.length != dataTx.length) {
             revert WrongDataLength();
         }
         if (!isWrapper) {
@@ -499,15 +502,14 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             if (tokens[i - 1] == tokens[i]) {
                 continue;
             }
-            _swapFloor(
+            returnAmount = _swapFloor(
                 tokens[i - 1],
                 tokens[i],
                 returnAmount,
-                minReturn,
+                0,
                 flags[i - 1],
                 dataTx[i - 1]
             );
-            returnAmount = tokens[i].universalBalanceOf(address(this));
         }
 
         if (destinationToken.isETH()) {
@@ -539,8 +541,15 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256 minReturn,
         uint256 flags,
         bytes memory _data
-    ) internal {
-        _swap(fromToken, destToken, amount, minReturn, flags, _data);
+    ) internal returns (uint returnAmount) {
+        returnAmount = _swap(
+            fromToken,
+            destToken,
+            amount,
+            minReturn,
+            flags,
+            _data
+        );
     }
 
     function _swap(
@@ -565,9 +574,6 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         uint256 remainingAmount = fromToken.universalBalanceOf(address(this));
         reserve(fromToken, destToken, remainingAmount, _data, flags);
         returnAmount = destToken.universalBalanceOf(address(this));
-        if (returnAmount <= minReturn) {
-            revert AmountTooLow();
-        }
     }
 
     function _getReserveExchange(
@@ -585,16 +591,16 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
             )
         )
     {
-        // 1001 - 2001
+        // 1001 - 2000
         if (flag < 0x07D1 && flag >= 0x03E9) {
             return _swapOnOneInch;
-            // 1 - 1001
+            // 1 - 1000
         } else if (flag < 0x03E9 && flag >= 0x0001) {
             return _swapOnUniswapV2;
-            // 2001 - 3001
+            // 2001 - 3000
         } else if (flag < 0x0BB9 && flag >= 0x07D1) {
             return _swapOnParaswap;
-            // 3001 - 4001
+            // 3001 - 4000
         } else if (flag < 0x0FA1 && flag >= 0x0BB9) {
             return _swapOnUniswapV3;
         }
@@ -618,7 +624,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         bytes memory _data,
         uint256 flagCode
     ) internal {
-        if (_data.length > 0) {
+        if (_data.length < 0) {
             revert WrongDataLength();
         }
         address uniswapv3router = flagToAddress[flagCode];
@@ -636,7 +642,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         fromTokenReal.universalApprove(address(uniswapv3router), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
-        require(success, "Swap Failed");
+        if(!success) revert ExcecutionFailed();
     }
 
     function _swapOnOneInch(
@@ -646,8 +652,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         bytes memory _data,
         uint256 flagCode
     ) internal {
-        require(_data.length > 0, "data should not be empty");
-        if (_data.length > 0) {
+        if (_data.length < 0) {
             revert WrongDataLength();
         }
         address oneInchSwap = flagToAddress[flagCode];
@@ -676,7 +681,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         bytes memory _data,
         uint256 flagCode
     ) internal {
-        if (_data.length > 0) {
+        if (_data.length < 0) {
             revert WrongDataLength();
         }
         address paraswap = flagToAddress[flagCode];
