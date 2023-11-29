@@ -22,7 +22,7 @@ import "./interface/IEthHandler.sol";
 
 import "../interfaces/IMessageHandler.sol";
 
-abstract contract IDexSpanView is IDexSpanConsts {
+abstract contract IDexSpanView is DexSpanFlags {
     function getExpectedReturn(
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
@@ -131,7 +131,7 @@ contract DexSpanRoot {
     }
 }
 
-contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
+contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -209,6 +209,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
 
     bytes32 public constant FACTORY_SETTER_ROLE =
         keccak256("FACTORY_SETTER_ROLE");
+    bytes4 internal constant SWAP_MULTI_WITH_RECEPIENT_SELECTOR = 0xe738aa8d;
 
     receive() external payable {}
 
@@ -642,7 +643,7 @@ contract DexSpan is IDexSpanConsts, DexSpanRoot, AccessControl, Multicall {
         fromTokenReal.universalApprove(address(uniswapv3router), amount);
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
-        if(!success) revert ExcecutionFailed();
+        if (!success) revert ExcecutionFailed();
     }
 
     function _swapOnOneInch(
