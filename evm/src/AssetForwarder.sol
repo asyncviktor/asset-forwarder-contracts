@@ -9,12 +9,14 @@ import "./interfaces/IAssetForwarder.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
+import "./Multicaller.sol";
 
 contract AssetForwarder is
     AccessControl,
     ReentrancyGuard,
     Pausable,
-    IAssetForwarder
+    IAssetForwarder,
+    MultiCaller
 {
     using SafeERC20 for IERC20;
 
