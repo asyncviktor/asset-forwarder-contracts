@@ -212,7 +212,7 @@ contract AssetForwarder is
                 0,
                 depositId,
                 ++depositNonce,
-                initiatewithdrawal,
+                true,
                 msg.sender
             );
             return;
@@ -234,7 +234,7 @@ contract AssetForwarder is
             feeAmount,
             depositId,
             ++depositNonce,
-            initiatewithdrawal,
+            false,
             msg.sender
         );
     }
@@ -390,7 +390,7 @@ contract AssetForwarder is
 
         if (count != amounts.length) revert InvalidRefundData();
 
-        for (uint256 i = 0; i < tokens.length; i++) {
+        for (uint256 i = 0; i < count; i++) {
             IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
         }
         return "";

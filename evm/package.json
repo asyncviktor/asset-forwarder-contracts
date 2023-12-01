@@ -33,7 +33,7 @@
     "solidity"
   ],
   "license": "WTFPL",
-  "private": true,
+  "private": false,
   "scripts": {
     "lint": "prettier \"./**\" --write --ignore-unknown",
     "compile:tron": "tronbox compile",
