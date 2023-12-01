@@ -6,7 +6,8 @@ import {
 import * as fs from "fs-extra";
 import * as path from "path";
 
-// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args TMaytdK1v1D1Z2kYh2oXVsRzd7JA75Lx33,TJsFXzriKEuZKhajSVaZn2X37SgtiuUMbg,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726f757465723134686a32746176713866706573647778786375343472747933686839307668756a7276636d73746c347a723374786d667677397330307a74766b,2494104990,50000
+// ts-node ./scripts/deployTron.ts --net "nile" --env "alpha" --args TKnsRpwVUduvGk7NqE8Xr6UCsuSs4r3uAS,TJKaR9z8S2rwoa9ebnzxSX4KeEfkS5QVKL,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,50000
+// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args TMaytdK1v1D1Z2kYh2oXVsRzd7JA75Lx33,0x5b9b33c581eca950dbce418c4dc346fec5c4c033,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,2494104990,50000
 // ts-node ./scripts/deployTron.ts --args _wrappedNativeTokenAddress,_gatewayContract,_usdcAddress,_tokenMessenger,_routerMiddlewareBase,_chainId,_minGasThreshhold
 async function main() {
   console.log("Asset Forwarder Deployment Started:");
@@ -21,7 +22,6 @@ async function main() {
   const store = new DeploymentStore();
   const etronWeb = new ExtraTronWeb(net);
   const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
-
   //Deploy AssetForwarder
   const assetForwarderResponse = await etronWeb.deployWithParams(
     {
