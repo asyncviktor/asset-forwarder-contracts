@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 const ethers = require("ethers");
 import * as nearAPI from "near-api-js";
 const { keyStores, KeyPair, connect } = nearAPI;
-import { parseCommandLineArgs } from "./utils";
+import { NearHelper, parseCommandLineArgs } from "./utils";
 import { isend, isend_info_update, isend_with_message } from "./deposit.utils";
 import { irelay, irelay_with_message } from "./irelay.utils";
 dotenv.config();
@@ -11,7 +11,7 @@ const homedir = require("os").homedir();
 const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
-//near contract call-function as-transaction shi_router.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
+//near contract call-function as-transaction asset_forwarder_1700638787258.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
 export async function ifn() {
   try {
     let { net, env, contract, type, token, message_handler } =
@@ -37,51 +37,29 @@ export async function ifn() {
         "Please provide type --type ...type, can be `irelay, ireceive, isend`"
       );
 
-    const myKeyStore = new keyStores.UnencryptedFileSystemKeyStore(
-      CREDENTIALS_PATH
-    );
-    if ((await myKeyStore.getKey(env, signerAddress)) == null) {
-      const privateKey = process.env.NEAR_PRIVATE_KEY;
-      if (!privateKey) {
-        throw new Error("Please add NEAR_PRIVATE_KEY to .env file");
-      }
-      // creates a public / private key pair using the provided private key
-      const keyPair = KeyPair.fromString(privateKey);
-      // adds the keyPair you created to keyStore
-      await myKeyStore.setKey(env, signerAddress, keyPair);
-    }
-
-    const connectionConfig = {
-      networkId: env,
-      keyStore: myKeyStore, // first create a key store
-      nodeUrl: `https://rpc.${env}.near.org`,
-      walletUrl: `https://wallet.${env}.near.org`,
-      helperUrl: `https://helper.${env}.near.org`,
-      explorerUrl: `https://explorer.${env}.near.org`,
-    };
-    //@ts-ignore
-    const nearConnection = await connect(connectionConfig);
-    const account = await nearConnection.account(signerAddress);
+    const nearHelper = net ? new NearHelper(net) : new NearHelper();
+    await nearHelper.connect();
+    const account = await nearHelper.getAccount();
 
     switch (type) {
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "shi_router.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend"
       case "isend":
         await isend(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "shi_router.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_with_message"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_with_message"
       case "isend_with_message":
         await isend_with_message(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "shi_router.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_info_update"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_info_update"
       case "isend_info_update":
         await isend_info_update(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "shi_router.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay"
       case "irelay":
         await irelay(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "shi_router.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --message_handler "message_handler1694711499833.powxconsensus.testnet" --type "irelay_with_messsage"
-      case "irelay_with_messsage":
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --message_handler "message_handler1694711499833.powxconsensus.testnet" --type "irelay_with_message"
+      case "irelay_with_message":
         if (!message_handler)
           throw new Error(
             "Please provide type --message_handler ...message_handler1694711499833.powxconsensus.testnet, can be `message_handler`"

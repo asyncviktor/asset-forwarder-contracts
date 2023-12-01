@@ -9,31 +9,10 @@ export async function isend(
   contract: string,
   token: string
 ) {
-  //gateway-1687862701420.routerprotocol.testnet ->  gateway-1692892905501.router_protocol.testnet
-  //@ts-ignore
-
-  // return;
-  //@ts-ignore
-  // await pp.set_gateway({
-  //     gateway: "gateway-1692892905501.router_protocol.testnet"
-  // });
-
-  // //@ts-ignore
-  // await pp.set_dapp_metadata({
-  //     fee_payer_address: "router1lfaus4ln0dr6qaahdych5rextthm02hw44a3nm"
-  // });
-
-  // return;
-
   let amount = 1000000000;
   let dest_amount = 100000000;
   const tokenInstance = new nearAPI.Contract(account, token, {
-    changeMethods: [
-      "ft_transfer_call",
-      "owner_mint",
-      "register",
-      "is_registered",
-    ],
+    changeMethods: ["ft_transfer_call", "owner_mint", "storage_deposit"],
     viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
@@ -62,7 +41,7 @@ export async function isend(
 
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint64", "uint128", "bytes32", "bytes", "string", "uint256"],
+    ["uint64", "uint128", "bytes32", "bytes", "string", "uint256", "bytes"],
     [
       1, // request-type
       1, // partner_id
@@ -98,12 +77,7 @@ export async function isend_with_message(
   let amount = 1000000000;
   let dest_amount = 100000000;
   const tokenInstance = new nearAPI.Contract(account, token, {
-    changeMethods: [
-      "ft_transfer_call",
-      "owner_mint",
-      "register",
-      "is_registered",
-    ],
+    changeMethods: ["ft_transfer_call", "owner_mint", "storage_deposit"],
     viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
@@ -135,7 +109,16 @@ export async function isend_with_message(
 
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint64", "uint128", "bytes32", "bytes", "string", "uint256", "bytes"],
+    [
+      "uint64",
+      "uint128",
+      "bytes32",
+      "bytes",
+      "string",
+      "uint256",
+      "bytes",
+      "bytes",
+    ],
     [
       2, // request-type
       1, // partner_id
@@ -172,12 +155,7 @@ export async function isend_info_update(
   let amount = 1000000000;
   let dest_amount = 100000000;
   const tokenInstance = new nearAPI.Contract(account, token, {
-    changeMethods: [
-      "ft_transfer_call",
-      "owner_mint",
-      "register",
-      "is_registered",
-    ],
+    changeMethods: ["ft_transfer_call", "owner_mint", "storage_deposit"],
     viewMethods: ["ft_balance_of", "ft_total_supply", "storage_balance_of"],
   });
 
