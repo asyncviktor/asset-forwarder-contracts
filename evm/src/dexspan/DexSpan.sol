@@ -440,7 +440,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     bytes
                 )
             );
-        if (_tokenSent != address(tokens[0])) revert InvalidCaller();
+        if (_tokenSent != address(tokens[0])) revert WrongTokenSent();
         bytes memory execData;
         bool execFlag;
         (execFlag, execData) = address(this).call(
@@ -488,7 +488,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         address recipient
     ) internal returns (uint256 returnAmount) {
         if (recipient == address(0)) revert ZeroAddress();
-        if (tokens.length != flags.length || tokens.length != dataTx.length) {
+        if (tokens.length != flags.length - 1) {
             revert WrongDataLength();
         }
         if (!isWrapper) {
