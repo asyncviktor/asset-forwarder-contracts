@@ -488,7 +488,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         address recipient
     ) internal returns (uint256 returnAmount) {
         if (recipient == address(0)) revert ZeroAddress();
-        if (tokens.length != flags.length - 1) {
+        if (tokens.length - 1 != flags.length) {
             revert WrongDataLength();
         }
         if (!isWrapper) {
