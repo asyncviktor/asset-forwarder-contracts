@@ -19,3 +19,8 @@ pub const CHANNEL_ID: Item<String> = Item::new("ibc_channel_id");
 pub const DEPOSIT_NONCE: Item<u64> = Item::new("deposit_nonce");
 
 pub const CHANNEL_INFO : Item<IbcEndpoint> = Item::new("channel_info");
+pub const MESSAGE_HANDLER: Item<String> = Item::new("message_handler");
+
+pub const FORWARDER: Item<String> = Item::new("forwarder");
+pub const FORWARDER_ROUTER_ADDRESS: Item<String> = Item::new("forwarder_router_address");
+pub const MESSAGE_HASH: Item<Bytes> = Item::new("message_hash");

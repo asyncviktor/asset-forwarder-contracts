@@ -21,7 +21,7 @@ pub fn ibc_channel_open(
 
     CHANNEL_INFO.save(deps.storage, &channel.counterparty_endpoint)?;
 
-    if channel.order != IbcOrder::Unordered {
+    if channel.order != IbcOrder::Ordered {
         return Err(StdError::generic_err("Only supports ordered channels"));
     }
 

@@ -2,7 +2,7 @@
 use std::vec;
 
 use cosmwasm_std::{
-    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, to_json_binary, CosmosMsg, Binary, IbcMsg, BankMsg, wasm_execute, IbcEndpoint,
+    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, to_json_binary, CosmosMsg, Binary, IbcMsg, BankMsg, wasm_execute, IbcEndpoint, SubMsg,
 };
 
 use crate::error::ContractError;
@@ -12,12 +12,14 @@ use crate::modifiers::{
 };
 
 use crate::msg::{
-    ExecuteMsg, EventPacket, HandlerMsg,
+    ExecuteMsg, EventPacket, HandlerExecMsg,
 };
 
 use crate::state::{
-    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT,
+    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
 };
+
+use crate::reply::HANDLER_DISPATCH_ID;
 
 use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_types::U256};
 use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
@@ -177,10 +179,6 @@ pub fn deposit_funds(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    if amount < dest_amount {
-        return Err(ContractError::Custom { err: "invalid amount".to_string() });
-    }
-
     let mut msgs: Vec<CosmosMsg> = Vec::new();
 
     if is_native(&src_token) {
@@ -301,10 +299,6 @@ pub fn deposit_funds_with_message(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    if amount < dest_amount {
-        return Err(ContractError::Custom { err: "invalid amount".to_string() });
-    }
-
     let mut msgs: Vec<CosmosMsg> = Vec::new();
 
     if is_native(&src_token) {
@@ -412,7 +406,7 @@ pub fn relay(
 	deps: DepsMut,
     env: &Env,
     info: &MessageInfo,
-    mut dest_token: String,
+    dest_token: String,
     amount: Uint128,
     src_chain_id: String,
     deposit_id: Uint128,
@@ -424,13 +418,6 @@ pub fn relay(
 
     if amount > Uint128::from(MAX_TRANSFER_SIZE) {
         return Err(ContractError::Custom { err: "amount too large".to_string() });
-    }
-
-    // check if the destination token is the native one
-    let wrapped_native_token_addr = WRAPPED_NATIVE_TOKEN_ADDRESS.load(deps.storage)?;
-
-    if is_native(&dest_token) {
-        dest_token = wrapped_native_token_addr.clone();
     }
 
     // calculate the hash value of the message
@@ -467,11 +454,10 @@ pub fn relay(
     EXECUTE_RECORD.save(deps.storage, &message_hash_hex_str, &true)?;
 
     // pay the funds
-
     let mut msgs: Vec<CosmosMsg> = Vec::new();
     let funds = info.clone().funds;
 
-    if dest_token == wrapped_native_token_addr {
+    if is_native(&dest_token) {
         let is_sufficient_funds = funds.clone()
             .iter()
             .find(|c| c.denom == NATIVE_DENOM)
@@ -508,15 +494,6 @@ pub fn relay(
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
-    // let src_chain_id_str: String = src_chain_id
-    //     .as_bytes()
-    //     .chunks(2)
-    //     .map(|c| {
-    //         let s = std::str::from_utf8(c).unwrap();
-    //         u8::from_str_radix(s, 16).unwrap() as char
-    //     })
-    //     .collect();
-
     let packet_msg = EventPacket::FundPaidEventPacket { 
         src_chain_id: chain_id.to_string(), 
         src_timestamp: env.block.time.seconds(), 
@@ -549,7 +526,11 @@ pub fn relay(
         .add_attribute("message_hash", message_hash_hex_str)
         .add_attribute("forwarder_router_address", forwarder_router_address)
         .add_attribute("forwarder", info.sender.to_string())
-        .add_attribute("nonce", deposit_nonce.to_string());
+        .add_attribute("nonce", deposit_nonce.to_string())
+        .add_attribute("deposit_id", deposit_id.to_string())
+        .add_attribute("src_chain_id", src_chain_id)
+        .add_attribute("dest_token", dest_token)      
+        .add_attribute("dest_amount", amount);
 
     Ok(Response::new().add_messages(msgs)
         .add_event(event))
@@ -560,7 +541,7 @@ pub fn relay_with_message(
 	deps: DepsMut,
     env: &Env,
     info: &MessageInfo,
-    mut dest_token: String,
+    dest_token: String,
     amount: Uint128,
     src_chain_id: String,
     deposit_id: Uint128,
@@ -575,13 +556,6 @@ pub fn relay_with_message(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
     
-    // check if the destination token is the native one
-    let wrapped_native_token_addr = WRAPPED_NATIVE_TOKEN_ADDRESS.load(deps.storage)?;
-
-    if is_native(&dest_token) {
-        dest_token = wrapped_native_token_addr.clone();
-    }
-
     // calculate the hash value of the message
     let amount_token = Token::Uint(U256::from(amount.u128()));
     
@@ -610,18 +584,18 @@ pub fn relay_with_message(
     let message_hash_hex_str: String = hex::encode(message_hash.clone());
 
     // Check is message is already executed
-    let executed = EXECUTE_RECORD.load(deps.storage, &message_hash_hex_str)?;
-    if executed {
+    let executed = EXECUTE_RECORD.may_load(deps.storage, &message_hash_hex_str)?;
+    if executed == Some(true) {
         return Err(ContractError::Custom { err: "this message has already been executed".to_string() })
     }
     EXECUTE_RECORD.save(deps.storage, &message_hash_hex_str, &true)?;
 
     // pay the funds
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
+    let mut msgs: Vec<SubMsg> = vec![];
 
     let funds = info.clone().funds;
 
-    if dest_token == wrapped_native_token_addr {
+    if is_native(&dest_token) {
         let is_sufficient_funds = funds.clone()
             .iter()
             .find(|c| c.denom == NATIVE_DENOM)
@@ -636,8 +610,9 @@ pub fn relay_with_message(
             to_address: recipient.clone(), 
             amount: funds,
         };
+        let bank_submsg = SubMsg::new(bank_msg);
 
-        msgs.push(bank_msg.into());
+        msgs.push(bank_submsg);
     } else {
         let token_addr = deps.api.addr_validate(dest_token.as_str())?;
         
@@ -651,63 +626,41 @@ pub fn relay_with_message(
         };
 
         let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+        let transfer_submsg = SubMsg::new(msg);
 
-        msgs.push(msg.into());
+        msgs.push(transfer_submsg);
     }
 
-    // handle the message
-    let handle_msg = HandlerMsg { 
-        dest_token: dest_token,
-        amount: amount,
-        message: message,
-    };
-    let handler_wasm_msg = wasm_execute(recipient, &handle_msg, vec![])?;
-    msgs.push(handler_wasm_msg.into());
+    FORWARDER.save(deps.storage, &info.sender.to_string())?; 
+    FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
+    MESSAGE_HASH.save(deps.storage, &message_hash)?;
 
-    // send fund paid event to router chain
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
-    let exec_data = Binary(vec![]);
-    let exec_status = true;
-
-    let packet_msg = EventPacket::FundPaidEventPacket { 
-        src_chain_id, 
-        src_timestamp: env.block.time.seconds(), 
-        contract: env.contract.address.to_string(), 
-        event_nonce: deposit_nonce, 
-        block_height: env.block.height, 
-        message_hash: Binary(message_hash), 
-        forwarder: info.sender.to_string(), 
-        forwarder_router_address: forwarder_router_address.clone(), 
-        exec_data: exec_data.clone(), 
-        exec_status,
+    // handle the message
+    let msg_handler = MESSAGE_HANDLER.load(deps.storage)?;
+    let handle_msg = HandlerExecMsg::HandlerMsg { 
+        dest_token: dest_token.clone(),
+        amount,
+        message,
     };
+    let handler_wasm_msg = wasm_execute(msg_handler, &handle_msg, vec![])?;
+    let submsg = SubMsg::reply_on_success(handler_wasm_msg, HANDLER_DISPATCH_ID);
 
-    let packet = to_json_binary(&packet_msg)?;
-
-    // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
-
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
-    };
-
-    msgs.push(ibc_msg.into());
+    msgs.push(submsg);
     
     let event = Event::new("FundsPaidWithMessage")
         .add_attribute("message_hash", message_hash_hex_str)
         .add_attribute("forwarder_router_address", forwarder_router_address)
         .add_attribute("forwarder", info.sender.to_string())
         .add_attribute("nonce", deposit_nonce.to_string())
-        .add_attribute("exec_flag", exec_status.to_string())
-        .add_attribute("exec_data", exec_data.to_string());
+        .add_attribute("deposit_id", deposit_id.to_string())
+        .add_attribute("src_chain_id", src_chain_id)
+        .add_attribute("dest_token", dest_token)      
+        .add_attribute("dest_amount", amount);
 
-    Ok(Response::new().add_messages(msgs)
+    Ok(Response::new().add_submessages(msgs)
         .add_event(event))
 
 }

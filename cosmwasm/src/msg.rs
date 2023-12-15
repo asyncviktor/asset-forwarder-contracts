@@ -13,6 +13,7 @@ pub struct InstantiateMsg {
     pub gateway_contract: String,
     pub router_middleware_base: String,
     pub allowed_counterparty_endpoint: IbcEndpoint,
+    pub msg_handler: String,
 }
 
 #[cw_ownable_execute]
@@ -140,11 +141,14 @@ pub enum AcknowledgementMsg<S> {
 }
 
 #[cw_serde]
-pub struct HandlerMsg {
-    pub dest_token: String,
-    pub amount: Uint128,
-    pub message: Binary,
+pub enum HandlerExecMsg {
+    HandlerMsg {
+        dest_token: String,
+        amount: Uint128,
+        message: Binary,
+    }
 }
 
 #[cw_serde]
-pub struct MigrateMsg {}
+pub struct MigrateMsg {
+}

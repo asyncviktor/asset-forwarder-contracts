@@ -1,7 +1,5 @@
-use crate::execution::handle_exec_msg;
-use crate::queries::handle_query_msg;
 use cosmwasm_std::{
-    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult, StdError,
+    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult, StdError, Reply,
 };
 use cw_ownable::{assert_owner, initialize_owner};
 use crate::error::ContractError;
@@ -12,8 +10,12 @@ use crate::msg::{
     ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg,
 };
 use crate::state::{
-    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, ALLOWED_COUNTERPARTY_ENDPOINT,
+    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER,
 };
+
+use crate::execution::handle_exec_msg;
+use crate::queries::handle_query_msg;
+use crate::reply::handle_reply;
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 const CONTRACT_NAME: &str = "asset-forwarder-contracts";
@@ -42,6 +44,9 @@ pub fn instantiate(
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
     DEPOSIT_NONCE.save(deps.storage, &1)?;
+
+    let msg_handler_addr = deps.api.addr_validate(&msg.msg_handler)?;
+    MESSAGE_HANDLER.save(deps.storage, &msg_handler_addr.to_string())?;
 
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
@@ -84,4 +89,9 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
     Ok(Response::default().add_attribute("action", "migrate_contract"))
+}
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, ContractError> {
+    handle_reply(deps, env, reply)
 }

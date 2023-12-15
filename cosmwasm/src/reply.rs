@@ -1,0 +1,92 @@
+use cosmwasm_std::{
+    Binary, DepsMut, Env, Reply, Event, Response, StdError, IbcMsg, to_json_binary
+};
+use crate::error::ContractError;
+
+use cw_utils::parse_reply_execute_data;
+use crate::state::{DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID};
+use crate::execution::PACKET_LIFETIME;
+use crate::msg::EventPacket;
+use router_wasm_bindings::ethabi::{encode, Token};
+
+pub const HANDLER_DISPATCH_ID: u64 = 1;
+
+pub fn handle_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, ContractError> {
+    match (reply.id, reply.clone().result) {
+        (HANDLER_DISPATCH_ID, _) => handle_msg_reply(deps, env, reply),
+        _ => {
+            let err = StdError::generic_err("invalid reply id or result");
+            return Err(ContractError::Std(err));
+        }
+    }
+}
+
+pub fn handle_msg_reply(
+    deps: DepsMut,
+    env: Env,
+    reply: Reply,
+) -> Result<Response, ContractError> {
+    let execute_response = parse_reply_execute_data(reply);
+
+    let exec_data: Binary;
+    let exec_status: bool;
+
+    match execute_response {
+        Ok(res) => {
+            exec_data = res.data.unwrap_or(Binary(vec![]));
+            exec_status = true;
+        }
+        Err(err) => {
+            let err_str = format!("{:?}", err);
+            exec_data = abi_encode_string(&err_str);
+            exec_status = false;
+        }
+    }
+
+    let forwarder_router_address = FORWARDER_ROUTER_ADDRESS.load(deps.storage)?;
+    let forwarder = FORWARDER.load(deps.storage)?;
+    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
+    let src_chain_id = CHAIN_ID.load(deps.storage)?;
+
+    let message_hash = MESSAGE_HASH.load(deps.storage)?;
+
+    let packet_msg = EventPacket::FundPaidEventPacket { 
+        src_chain_id: src_chain_id.clone(), 
+        src_timestamp: env.block.time.seconds(), 
+        contract: env.contract.address.to_string(), 
+        event_nonce: deposit_nonce, 
+        block_height: env.block.height, 
+        message_hash: Binary(message_hash), 
+        forwarder: forwarder.clone(), 
+        forwarder_router_address: forwarder_router_address.clone(), 
+        exec_data: exec_data.clone(), 
+        exec_status,
+    };
+
+    let packet = to_json_binary(&packet_msg)?;
+
+    // load channel_id, which was stored at ibc_channel_connect()
+    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
+        Err(ContractError::Custom { err: "channel_id not found".to_string() })
+    })?;
+
+    let ibc_msg = IbcMsg::SendPacket {
+        channel_id,
+        data: packet,
+        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
+    }; 
+
+    let event = Event::new("FundsPaidWithMessage")
+        .add_attribute("exec_flag", exec_status.to_string())
+        .add_attribute("exec_data", exec_data.to_string());
+
+    Ok(Response::new().add_message(ibc_msg)
+        .add_event(event))
+}
+
+
+pub fn abi_encode_string(stri: &String) -> Binary {
+    let stri_token = Token::String(stri.clone());
+    let enc = encode(&vec![stri_token]);
+    return Binary::from(enc);
+}
