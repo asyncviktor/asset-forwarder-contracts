@@ -8,11 +8,11 @@ use cosmwasm_std::{
 use crate::error::ContractError;
 
 use crate::modifiers::{
-    is_chain_unpaused_modifier,
+    is_chain_unpaused_modifier, is_chain_paused_modifier,   
 };
 
 use crate::state::{
-    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
+    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE,
 };
 
 use crate::reply::HANDLER_DISPATCH_ID;
@@ -30,7 +30,7 @@ use sha3::{Digest, Keccak256};
 
 use access_control::contract::{ac_execute};
 use access_control::modifiers::{
-    has_default_admin_role_modifier, has_pauser_role_modifier, has_resource_setter_role_modifier,
+    has_default_admin_role_modifier, has_pauser_role_modifier,
 };
 use asset_forwarder_package::access_control::AccessControlExecuteMsg;
 use asset_forwarder_package::asset_nitro::{
@@ -162,6 +162,8 @@ pub fn handle_exec_msg(
             info,
             endpoint,
         ),
+        ExecuteMsg::Pause { chains } => pause_chain(deps, env, info, chains),
+        ExecuteMsg::Unpause { chains } => unpause_chain(deps, env, info, chains),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
 	}
 }
@@ -860,4 +862,49 @@ fn is_native(token: &String) -> bool {
     }
 
     false
+}
+
+pub fn pause_chain(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    chains: Vec<String>,
+) -> Result<Response, ContractError> {
+    has_pauser_role_modifier(deps.as_ref(), &info)?;
+
+    for i in 0..chains.len() {
+        is_chain_unpaused_modifier(deps.as_ref(), &chains[i])?;
+
+        PAUSE.save(deps.storage, &chains[i], &true)?;
+    }
+
+    let event_name: String = String::from("Pause");
+    let pause_event: Event = Event::new(event_name);
+
+    let res = Response::new()
+        .add_attribute("action", "Pause")
+        .add_event(pause_event);
+    Ok(res)
+}
+
+pub fn unpause_chain(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    chains: Vec<String>,
+) -> Result<Response, ContractError> {
+    has_pauser_role_modifier(deps.as_ref(), &info)?;
+
+    for i in 0..chains.len() {
+        is_chain_paused_modifier(deps.as_ref(), &chains[i])?;
+        PAUSE.save(deps.storage, &chains[i], &false)?;
+    }
+
+    let event_name: String = String::from("Unpause");
+    let unpause_event: Event = Event::new(event_name);
+
+    let res = Response::new()
+        .add_attribute("action", "Unpause")
+        .add_event(unpause_event);
+    Ok(res)
 }

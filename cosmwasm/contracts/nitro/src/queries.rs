@@ -1,7 +1,7 @@
-use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, IbcEndpoint};
+use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, IbcEndpoint, Order};
 
 use crate::state::{
-    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_INFO, EXECUTE_RECORD,
+    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_INFO, EXECUTE_RECORD, PAUSE,
 };
 use hex;
 use access_control::contract::ac_query;
@@ -18,6 +18,8 @@ pub fn handle_query_msg(
             message_hash
         } => to_json_binary(&is_executed(deps, message_hash)?),
         QueryMsg::AccessControl(ac_msg) => ac_query(deps, ac_msg),
+        QueryMsg::IsPaused { chain_id } => to_json_binary(&is_paused(deps, &chain_id)),
+        QueryMsg::PausedInfo {} => to_json_binary(&all_pause_info(deps)?),
     }
 }
 
@@ -42,5 +44,20 @@ fn is_executed(
     }
 
     Ok(false)
+}
+
+pub fn is_paused(deps: Deps, chain_id: &str) -> bool {
+    return PAUSE.load(deps.storage, chain_id).unwrap_or(false);
+}
+
+pub fn all_pause_info(deps: Deps) -> StdResult<Vec<(String, bool)>> {
+    let pause_info: Vec<(String, bool)> = match PAUSE
+        .range(deps.storage, None, None, Order::Ascending)
+        .collect()
+    {
+        Ok(data) => data,
+        Err(err) => return Err(err),
+    };
+    return Ok(pause_info);
 }
 

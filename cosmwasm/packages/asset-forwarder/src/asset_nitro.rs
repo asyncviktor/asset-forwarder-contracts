@@ -71,6 +71,12 @@ pub enum ExecuteMsg {
         endpoint: IbcEndpoint
     },
     AccessControl(AccessControlExecuteMsg),
+    Pause {
+        chains: Vec<String>,
+    },
+    Unpause {
+        chains: Vec<String>,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -129,6 +135,10 @@ pub enum QueryMsg {
         message_hash: Binary,
     },
     AccessControl(AccessControlQueryMsg),
+    IsPaused {
+        chain_id: String,
+    },
+    PausedInfo {},
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

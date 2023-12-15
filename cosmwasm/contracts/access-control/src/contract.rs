@@ -4,7 +4,7 @@ use asset_forwarder_package::access_control::{
 };
 
 use cosmwasm_std::{
-    to_binary, Binary, CustomMsg, CustomQuery, Deps, Event, Order, StdError, StdResult,
+    to_json_binary, Binary, CustomMsg, CustomQuery, Deps, Event, Order, StdError, StdResult,
 };
 
 use cosmwasm_std::{DepsMut, Response};
@@ -164,11 +164,11 @@ pub fn update_role_admin(
 
 pub fn ac_query(deps: Deps, msg: AccessControlQueryMsg) -> StdResult<Binary> {
     match msg {
-        AccessControlQueryMsg::GetRoleAdmin { role } => to_binary(&get_role_admin(deps, &role)?),
+        AccessControlQueryMsg::GetRoleAdmin { role } => to_json_binary(&get_role_admin(deps, &role)?),
         AccessControlQueryMsg::RoleMemberCount { role } => {
-            to_binary(&get_role_member_count(deps, &role))
+            to_json_binary(&get_role_member_count(deps, &role))
         }
-        AccessControlQueryMsg::HasRole { role, addr } => to_binary(&has_role(deps, &role, &addr)),
+        AccessControlQueryMsg::HasRole { role, addr } => to_json_binary(&has_role(deps, &role, &addr)),
     }
 }
 
