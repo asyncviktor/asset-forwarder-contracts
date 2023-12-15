@@ -11,10 +11,6 @@ use crate::modifiers::{
     is_chain_unpaused_modifier,
 };
 
-use crate::msg::{
-    ExecuteMsg, EventPacket, HandlerExecMsg,
-};
-
 use crate::state::{
     EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
 };
@@ -31,6 +27,15 @@ use astroport::native_coin_wrapper::ExecuteMsg::Wrap;
 use cw20::Cw20ExecuteMsg;
 use hex;
 use sha3::{Digest, Keccak256};
+
+use access_control::contract::{ac_execute};
+use access_control::modifiers::{
+    has_default_admin_role_modifier, has_pauser_role_modifier, has_resource_setter_role_modifier,
+};
+use asset_forwarder_package::access_control::AccessControlExecuteMsg;
+use asset_forwarder_package::asset_nitro::{
+    ExecuteMsg, EventPacket, HandlerExecMsg,
+};
 
 pub const PACKET_LIFETIME: u64 = 60 * 60;
 pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
@@ -157,8 +162,21 @@ pub fn handle_exec_msg(
             info,
             endpoint,
         ),
-		ExecuteMsg::UpdateOwnership(action) => update_ownership(deps, env, info, action),
+        ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
 	}
+}
+
+pub fn access_manage(
+    deps: DepsMut,
+    sender: String,
+    ac_msg: AccessControlExecuteMsg,
+) -> Result<Response, ContractError> {
+
+    let result = ac_execute(deps, sender, ac_msg);
+    match result {
+        Err(err) => return Err(ContractError::Std(err)),
+        Ok(res) => Ok(res)
+    }
 }
 
 pub fn deposit_funds(
@@ -825,7 +843,7 @@ fn update_counterparty_endpoint(
     info: MessageInfo,
     endpoint: IbcEndpoint,
 ) -> Result<Response, ContractError> {
-    cw_ownable::assert_owner(deps.storage, &info.sender)?;
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
 
     ALLOWED_COUNTERPARTY_ENDPOINT.save(deps.storage, &endpoint)?;
 
@@ -834,17 +852,6 @@ fn update_counterparty_endpoint(
         .add_attribute("channel_id", endpoint.channel_id)
         .add_attribute("port_id", endpoint.port_id)
     )
-}
-
-fn update_ownership(
-    deps: DepsMut,
-    env: Env,
-    info: MessageInfo,
-    action: cw_ownable::Action,
-) -> Result<Response, ContractError> {
-    let ownership = cw_ownable::update_ownership(deps, &env.block, &info.sender, action)?;
-    
-    Ok(Response::new().add_attributes(ownership.into_attributes()))
 }
 
 fn is_native(token: &String) -> bool {

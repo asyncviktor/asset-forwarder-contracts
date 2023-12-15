@@ -1,14 +1,15 @@
 use cosmwasm_std::{
     entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult, StdError, Reply,
 };
-use cw_ownable::{assert_owner, initialize_owner};
 use crate::error::ContractError;
+use asset_forwarder_package::common::{DEFAULT_ADMIN_ROLE, PAUSER_ROLE, RESOURCE_SETTER_ROLE};
+use asset_forwarder_package::access_control::InstantiateMsg as AcInstantiateMsg;
+use asset_forwarder_package::asset_nitro::{ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg,};
+
+use access_control::contract::{init_access_control, set_up_role};
 
 use cw2::set_contract_version;
 
-use crate::msg::{
-    ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg,
-};
 use crate::state::{
     CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER,
 };
@@ -23,12 +24,25 @@ const CONTRACT_VERSION: &str = "0.0.5";
 
 #[entry_point]
 pub fn instantiate(
-    deps: DepsMut,
+    mut deps: DepsMut,
     _env: Env,
-    _info: MessageInfo,
+    info: MessageInfo,
     msg: InstantiateMsg,
 ) -> StdResult<Response> {
-    initialize_owner(deps.storage, deps.api, Some(&msg.owner))?;
+    let owner: String = info.sender.to_string();
+    let ac_init_msg: AcInstantiateMsg = AcInstantiateMsg {
+        role: DEFAULT_ADMIN_ROLE.to_string(),
+        admin_role: DEFAULT_ADMIN_ROLE.to_string(),
+        members: vec![owner.to_string()],
+    };
+    init_access_control(deps.branch(), ac_init_msg)?;
+    set_up_role(
+        deps.branch(),
+        &owner,
+        RESOURCE_SETTER_ROLE,
+        DEFAULT_ADMIN_ROLE,
+    )?;
+    set_up_role(deps.branch(), &owner, PAUSER_ROLE, DEFAULT_ADMIN_ROLE)?;
 
     CHAIN_ID.save(deps.storage, &msg.chain_id)?;
 
@@ -70,7 +84,7 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
 
 
 #[cfg_attr(not(feature = "library"), entry_point)]
-pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response> {
+pub fn migrate(mut deps: DepsMut, env: Env, msg: MigrateMsg) -> StdResult<Response> {
     let version = cw2::get_contract_version(deps.storage)?;
     if version.contract != CONTRACT_NAME.to_string() {
         return Err(StdError::generic_err("Can only upgrade from same type"));

@@ -6,8 +6,8 @@ use crate::error::ContractError;
 use cw_utils::parse_reply_execute_data;
 use crate::state::{DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID};
 use crate::execution::PACKET_LIFETIME;
-use crate::msg::EventPacket;
 use router_wasm_bindings::ethabi::{encode, Token};
+use asset_forwarder_package::asset_nitro::EventPacket;
 
 pub const HANDLER_DISPATCH_ID: u64 = 1;
 
