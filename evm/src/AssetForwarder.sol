@@ -118,7 +118,7 @@ contract AssetForwarder is
     function setDestDetails(
         bytes32[] memory _destChainIdBytes,
         DestDetails[] memory _destDetails
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) public onlyRole(RESOURCE_SETTER) {
         require(
             _destChainIdBytes.length == _destDetails.length,
             "invalid length"
@@ -277,8 +277,7 @@ contract AssetForwarder is
     }
 
     function iRelay(
-        RelayData memory relayData,
-        string memory forwarderRouterAddress
+        RelayData memory relayData
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -311,14 +310,12 @@ contract AssetForwarder is
         emit FundsPaid(
             messageHash,
             msg.sender,
-            ++depositNonce,
-            forwarderRouterAddress
+            ++depositNonce
         );
     }
 
     function iRelayMessage(
-        RelayDataMessage memory relayData,
-        string memory forwarderRouterAddress
+        RelayDataMessage memory relayData
     ) external payable nonReentrant whenNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
@@ -366,7 +363,6 @@ contract AssetForwarder is
             messageHash,
             msg.sender,
             ++depositNonce,
-            forwarderRouterAddress,
             execFlag,
             execData
         );

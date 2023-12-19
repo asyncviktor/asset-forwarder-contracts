@@ -148,13 +148,11 @@ contract AssetForwarderTest is Test {
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
         assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+            relayData
         );
         vm.expectRevert(MessageAlreadyExecuted.selector);
         assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+            relayData
         );
     }
 
@@ -167,8 +165,7 @@ contract AssetForwarderTest is Test {
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
         assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+            relayData
         );
     }
 
@@ -246,15 +243,13 @@ contract AssetForwarderTest is Test {
                 message: payload
             });
         assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+            relayDataMessage
         );
 
         //checking retry to be reverted
         vm.expectRevert(MessageAlreadyExecuted.selector);
         assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+            relayDataMessage
         );
 
         //expect balance of interactor contract to be destination amount

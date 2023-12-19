@@ -41,8 +41,7 @@ interface IAssetForwarder {
     event FundsPaid(
         bytes32 messageHash,
         address forwarder,
-        uint256 nonce,
-        string forwarderRouterAddress
+        uint256 nonce
     );
 
     event DepositInfoUpdate(
@@ -58,7 +57,6 @@ interface IAssetForwarder {
         bytes32 messageHash,
         address forwarder,
         uint256 nonce,
-        string forwarderRouterAddress,
         bool execFlag,
         bytes execData
     );
@@ -122,12 +120,10 @@ interface IAssetForwarder {
     ) external payable;
 
     function iRelay(
-        RelayData memory relayData,
-        string memory forwarderRouterAddress
+        RelayData memory relayData
     ) external payable;
 
     function iRelayMessage(
-        RelayDataMessage memory relayData,
-        string memory forwarderRouterAddress
+        RelayDataMessage memory relayData
     ) external payable;
 }
