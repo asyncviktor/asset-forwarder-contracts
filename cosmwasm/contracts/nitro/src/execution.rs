@@ -408,7 +408,7 @@ pub fn deposit_funds_with_message(
         .add_attribute("partner_id", partner_id.to_string())
         .add_attribute("recipient", recipient.to_string())
         .add_attribute("depositor", info.sender.to_string())
-        .add_attribute("deposit_nonce", deposit_id.to_string())
+        .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_token", src_token)
         .add_attribute("amount", amount)
         .add_attribute("dest_amount", dest_amount)
