@@ -687,7 +687,7 @@ pub fn relay_with_message(
 
 pub fn receive(
 	deps: DepsMut,
-    env: &Env,
+    _env: &Env,
     info: &MessageInfo,
     request_sender: String,
     packet: Binary,
@@ -704,32 +704,36 @@ pub fn receive(
 
     let decode_result = decode(&[ParamType::String, ParamType::Array(Box::new(ParamType::String)), ParamType::Array(Box::new(ParamType::Uint(256)))], packet.as_slice());
     
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
+    let mut msgs: Vec<SubMsg> = Vec::new();
 
     if let Ok(token_vec) = decode_result {
         if let Token::String(recipient) = &token_vec[0] {
             if let Token::Array(tokens) = &token_vec[1] {
                 if let Token::Array(amount) = &token_vec[2] {
                     if tokens.len() == amount.len() {
-                        for index in 1..tokens.len() {
-                            if let Token::Address(token_addr) = tokens[index] {
+                        for index in 0..tokens.len() {
+                            if let Token::Uint(token_amount) = amount[index] {
+                                let token_addr = tokens[index].to_string();
 
-                                if let Token::Uint(token_amount) = amount[index] {
-                                    let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-                                        owner: env.contract.address.to_string(),
-                                        recipient: recipient.clone(),
-                                        amount: Uint128::from(token_amount.as_u128()),
-                                    };
-                                
-                                    let msg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+                                let transfer_msg = Cw20ExecuteMsg::Transfer { 
+                                    recipient: recipient.clone(),
+                                    amount: Uint128::from(token_amount.as_u128()),
+                                };
+                            
+                                let msg = wasm_execute(token_addr.clone(), &transfer_msg, vec![])?;
+                                let submsg = SubMsg::new(msg);
 
-                                    msgs.push(msg.into());
-                                }
-
+                                msgs.push(submsg);
                             }
+
                         }
 
-                        return Ok(Response::new().add_messages(msgs));
+                        let event = Event::new("Receive")
+                            .add_attribute("request_sender", request_sender)
+                            .add_attribute("recipient", recipient)      
+                            .add_attribute("number_of_tokens", tokens.len().to_string());
+
+                        return Ok(Response::new().add_submessages(msgs).add_event(event).set_data(Binary(vec![])));
                     }
                 }
             }
