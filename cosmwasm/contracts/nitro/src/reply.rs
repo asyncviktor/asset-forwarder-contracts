@@ -4,7 +4,9 @@ use cosmwasm_std::{
 use crate::error::ContractError;
 
 use cw_utils::parse_reply_execute_data;
-use crate::state::{DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID};
+use crate::state::{
+    DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, DEST_TOKEN
+};
 use crate::execution::PACKET_LIFETIME;
 use router_wasm_bindings::ethabi::{encode, Token};
 use asset_forwarder_package::asset_nitro::EventPacket;
@@ -56,7 +58,7 @@ pub fn handle_msg_reply(
         contract: env.contract.address.to_string(), 
         event_nonce: deposit_nonce, 
         block_height: env.block.height, 
-        message_hash: Binary(message_hash), 
+        message_hash: Binary(message_hash.clone()), 
         forwarder: forwarder.clone(), 
         forwarder_router_address: forwarder_router_address.clone(), 
         exec_data: exec_data.clone(), 
@@ -76,9 +78,22 @@ pub fn handle_msg_reply(
         timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
     }; 
 
+    let message_hash_hex_str: String = hex::encode(message_hash);
+    let deposit_id = DEPOSIT_ID.load(deps.storage)?;
+    let dest_token = DEST_TOKEN.load(deps.storage)?;
+    let amount = DEST_AMOUNT.load(deps.storage)?;
+
     let event = Event::new("FundsPaidWithMessage")
         .add_attribute("exec_flag", exec_status.to_string())
-        .add_attribute("exec_data", exec_data.to_string());
+        .add_attribute("exec_data", exec_data.to_string())
+        .add_attribute("message_hash", message_hash_hex_str)
+        .add_attribute("forwarder_router_address", forwarder_router_address)
+        .add_attribute("forwarder", forwarder)
+        .add_attribute("nonce", deposit_nonce.to_string())
+        .add_attribute("deposit_id", deposit_id.to_string())
+        .add_attribute("src_chain_id", src_chain_id)
+        .add_attribute("dest_token", dest_token)
+        .add_attribute("dest_amount", amount);
 
     Ok(Response::new().add_message(ibc_msg)
         .add_event(event))

@@ -12,7 +12,8 @@ use crate::modifiers::{
 };
 
 use crate::state::{
-    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE,
+    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, 
+    ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID,
 };
 
 use crate::reply::HANDLER_DISPATCH_ID;
@@ -657,11 +658,15 @@ pub fn relay_with_message(
 
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
+    
+    DEPOSIT_ID.save(deps.storage, &deposit_id)?;
+    DEST_TOKEN.save(deps.storage, &dest_token.clone())?;
+    DEST_AMOUNT.save(deps.storage, &amount.clone())?;
 
     // handle the message
     let msg_handler = MESSAGE_HANDLER.load(deps.storage)?;
     let handle_msg = HandlerExecMsg::HandlerMsg { 
-        dest_token: dest_token.clone(),
+        dest_token,
         amount,
         message,
     };
@@ -670,18 +675,8 @@ pub fn relay_with_message(
 
     msgs.push(submsg);
     
-    let event = Event::new("FundsPaidWithMessage")
-        .add_attribute("message_hash", message_hash_hex_str)
-        .add_attribute("forwarder_router_address", forwarder_router_address)
-        .add_attribute("forwarder", info.sender.to_string())
-        .add_attribute("nonce", deposit_nonce.to_string())
-        .add_attribute("deposit_id", deposit_id.to_string())
-        .add_attribute("src_chain_id", src_chain_id)
-        .add_attribute("dest_token", dest_token)      
-        .add_attribute("dest_amount", amount);
 
-    Ok(Response::new().add_submessages(msgs)
-        .add_event(event))
+    Ok(Response::new().add_submessages(msgs))
 
 }
 

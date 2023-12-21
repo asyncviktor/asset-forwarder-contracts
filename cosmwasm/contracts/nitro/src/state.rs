@@ -1,5 +1,5 @@
 use cw_storage_plus::{Item, Map};
-use cosmwasm_std::IbcEndpoint;
+use cosmwasm_std::{IbcEndpoint, Uint128};
 
 pub type Bytes = Vec<u8>;
 
@@ -24,3 +24,10 @@ pub const MESSAGE_HANDLER: Item<String> = Item::new("message_handler");
 pub const FORWARDER: Item<String> = Item::new("forwarder");
 pub const FORWARDER_ROUTER_ADDRESS: Item<String> = Item::new("forwarder_router_address");
 pub const MESSAGE_HASH: Item<Bytes> = Item::new("message_hash");
+
+pub const DEPOSIT_ID: Item<Uint128> = Item::new("deposit_id");
+pub const DEST_TOKEN: Item<String> = Item::new("dest_token");
+pub const DEST_AMOUNT: Item<Uint128> = Item::new("dest_amount");
+
+
+
