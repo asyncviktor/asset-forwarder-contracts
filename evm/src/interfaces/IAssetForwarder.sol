@@ -38,11 +38,7 @@ interface IAssetForwarder {
         bytes destToken,
         bytes message
     );
-    event FundsPaid(
-        bytes32 messageHash,
-        address forwarder,
-        uint256 nonce
-    );
+    event FundsPaid(bytes32 messageHash, address forwarder, uint256 nonce);
 
     event DepositInfoUpdate(
         address srcToken,
@@ -119,11 +115,7 @@ interface IAssetForwarder {
         bytes memory message
     ) external payable;
 
-    function iRelay(
-        RelayData memory relayData
-    ) external payable;
+    function iRelay(RelayData memory relayData) external payable;
 
-    function iRelayMessage(
-        RelayDataMessage memory relayData
-    ) external payable;
+    function iRelayMessage(RelayDataMessage memory relayData) external payable;
 }

@@ -307,11 +307,7 @@ contract AssetForwarder is
             );
         }
 
-        emit FundsPaid(
-            messageHash,
-            msg.sender,
-            ++depositNonce
-        );
+        emit FundsPaid(messageHash, msg.sender, ++depositNonce);
     }
 
     function iRelayMessage(

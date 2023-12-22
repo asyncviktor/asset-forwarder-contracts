@@ -148,11 +148,7 @@ abstract contract IDexSpanView is DexSpanFlags {
         );
 }
 
-contract DexSpanView is
-    IDexSpanView,
-    DexSpanRoot,
-    AccessControl
-{
+contract DexSpanView is IDexSpanView, DexSpanRoot, AccessControl {
     using SafeMath for uint256;
     using DisableFlags for uint256;
     using SafeERC20 for IERC20Upgradeable;

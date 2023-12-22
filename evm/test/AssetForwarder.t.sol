@@ -147,13 +147,9 @@ contract AssetForwarderTest is Test {
             destToken: address(token),
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
-        assetForwarder.iRelay{value: 100000}(
-            relayData
-        );
+        assetForwarder.iRelay{value: 100000}(relayData);
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        assetForwarder.iRelay{value: 100000}(
-            relayData
-        );
+        assetForwarder.iRelay{value: 100000}(relayData);
     }
 
     function testIRelayNative() public {
@@ -164,9 +160,7 @@ contract AssetForwarderTest is Test {
             destToken: address(native),
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
-        assetForwarder.iRelay{value: 100000}(
-            relayData
-        );
+        assetForwarder.iRelay{value: 100000}(relayData);
     }
 
     function testIRecieve() public {
@@ -242,15 +236,11 @@ contract AssetForwarderTest is Test {
                 recipient: recip,
                 message: payload
             });
-        assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage
-        );
+        assetForwarder.iRelayMessage{value: 100000}(relayDataMessage);
 
         //checking retry to be reverted
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage
-        );
+        assetForwarder.iRelayMessage{value: 100000}(relayDataMessage);
 
         //expect balance of interactor contract to be destination amount
         uint interactorTokenBalance = token.balanceOf(recip);
