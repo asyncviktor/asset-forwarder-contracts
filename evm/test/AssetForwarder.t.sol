@@ -170,8 +170,8 @@ contract AssetForwarderTest is Test {
 
         bytes[] memory dataArray=new bytes[](2);
 
-        dataArray[0] = abi.encodeWithSignature("iRelay((uint256,bytes32,uint256,address,address),string)", relayDataWithToken, "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx");
-        dataArray[1] = abi.encodeWithSignature("iRelay((uint256,bytes32,uint256,address,address),string)", relayDataWithRoute, "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx");
+        dataArray[0] = abi.encodeWithSignature("iRelay((uint256,bytes32,uint256,address,address))", relayDataWithToken);
+        dataArray[1] = abi.encodeWithSignature("iRelay((uint256,bytes32,uint256,address,address))", relayDataWithRoute);
         assetForwarder.multicall(dataArray);
 
     }
