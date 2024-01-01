@@ -592,18 +592,14 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             )
         )
     {
-        // 1001 - 2000
-        if (flag < 0x07D1 && flag >= 0x03E9) {
-            return _swapOnOneInch;
-            // 1 - 1000
-        } else if (flag < 0x03E9 && flag >= 0x0001) {
-            return _swapOnUniswapV2;
-            // 2001 - 3000
-        } else if (flag < 0x0BB9 && flag >= 0x07D1) {
-            return _swapOnParaswap;
-            // 3001 - 4000
-        } else if (flag < 0x0FA1 && flag >= 0x0BB9) {
-            return _swapOnUniswapV3;
+        if (flag == 0x7D2) {
+            return _swapOnParaswap;  // 2002
+        } else if (flag == 0x3EA) {
+            return _swapOnOneInch;   // 1002
+        } else if (flag == 0xFA2) {
+            return _swapOnOpenocean; // 4002
+        } else if (flag == 0xBBA) {
+            return _swapOnUniswapV3; // 3002
         }
         revert("RA: Exchange not found");
     }
@@ -644,6 +640,35 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(uniswapv3router).call(_data);
         if (!success) revert ExcecutionFailed();
+    }
+
+    function _swapOnOpenocean(
+        IERC20Upgradeable fromToken,
+        IERC20Upgradeable destToken,
+        uint256 amount,
+        bytes memory _data,
+        uint256 flagCode
+    ) internal {
+        if (_data.length < 0) {
+            revert WrongDataLength();
+        }
+        address openoceanSwap = flagToAddress[flagCode];
+        if (openoceanSwap == address(0)) {
+            revert ZeroAddress();
+        }
+
+        if (fromToken.isETH()) {
+            wnativeAddress.deposit{value: amount}();
+        }
+        IERC20Upgradeable fromTokenReal = fromToken.isETH()
+            ? wnativeAddress
+            : fromToken;
+        fromTokenReal.universalApprove(address(openoceanSwap), amount);
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, ) = address(openoceanSwap).call(_data);
+        if (!success) {
+            revert ExcecutionFailed();
+        }
     }
 
     function _swapOnOneInch(
