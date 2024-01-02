@@ -594,13 +594,13 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     {
         if (flag < 0x03E9 && flag >= 0x0001) { // 2001 - 3000
             return _swapOnUniswapV2;
-        } else if (flag == 0x7D2) {
+        } else if (flag == 0x07D2) {
             return _swapOnParaswap;  // 2002
-        } else if (flag == 0x3EA) {
+        } else if (flag == 0x03EA) {
             return _swapOnOneInch;   // 1002
-        } else if (flag == 0xFA2) {
+        } else if (flag == 0x0FA2) {
             return _swapOnOpenocean; // 4002
-        } else if (flag == 0xBBA) {
+        } else if (flag == 0x0BBA) {
             return _swapOnUniswapV3; // 3002
         }
         revert("RA: Exchange not found");
