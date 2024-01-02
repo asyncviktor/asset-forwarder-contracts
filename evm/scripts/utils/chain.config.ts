@@ -30,6 +30,7 @@ const chainIds = {
   mantleTestnet: 5001,
   scrollTestnet: 534353,
   lineaTestnet: 59140,
+  okx1: 195,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -63,6 +64,9 @@ function getChainConfig(network: keyof typeof chainIds) {
     case "polygonMumbai":
       url = "https://rpc.ankr.com/polygon";
       break;
+    case "okx1":
+      url = "https://x1testrpc.okx.com/";
+      break;
     default:
       throw new Error("Chain Unknown, Add It in chain.config.ts");
   }
@@ -81,6 +85,7 @@ export const config = {
     scrollTestnet: getChainConfig("scrollTestnet"),
     arbitrumGoerli: getChainConfig("arbitrumGoerli"),
     lineaTestnet: getChainConfig("lineaTestnet"),
+    okx1: getChainConfig("okx1"),
   },
   etherscan: {
     apiKey: {

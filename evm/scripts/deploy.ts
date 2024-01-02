@@ -2,8 +2,7 @@ import * as fs from "fs-extra";
 import * as path from "path";
 import * as ethers from "ethers";
 const { config } = require("./utils/chain.config.ts");
-// import config from "./utils/chain.config";
-import * as chainConfig from "./utils/chain.config.json";
+import * as gchainConfig from "./utils/chain.config.json";
 import { parseCommandLineArgs } from "./utils/utils";
 
 async function deployContract() {
@@ -21,15 +20,18 @@ async function deployContract() {
   const { chainId, accounts } = networkInfo;
   privateKey = privateKey ? privateKey : accounts[0];
 
-  const usdc = chainConfig[chainId].usdc
-    ? chainConfig[chainId].usdc
+  //@ts-ignore
+  const chainConfig = gchainConfig[chainId];
+
+  const usdc = chainConfig.usdc
+    ? chainConfig.usdc
     : "0x0000000000000000000000000000000000000000";
-  const usdcTokenMessenger = chainConfig[chainId].tokenMessenger
-    ? chainConfig[chainId].tokenMessenger
+  const usdcTokenMessenger = chainConfig.tokenMessenger
+    ? chainConfig.tokenMessenger
     : "0x0000000000000000000000000000000000000000";
   const middleware = chainConfig.middleware;
-  const weth = chainConfig[chainId].weth;
-  const gateway = chainConfig[chainId].gateway;
+  const weth = chainConfig.weth;
+  const gateway = chainConfig.gateway;
 
   console.log("Asset Forwarder Deployment Started");
   const provider = new ethers.providers.JsonRpcProvider(networkInfo.url);
@@ -50,7 +52,6 @@ async function deployContract() {
     50000,
     {
       gasLimit: 3951893,
-      gasPrice: 5000000000,
     }
   );
   await contract.deployed();

@@ -9,7 +9,7 @@ import "./interfaces/IAssetForwarder.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
-import "./Multicaller.sol";
+import "./MultiCaller.sol";
 
 contract AssetForwarder is
     AccessControl,
