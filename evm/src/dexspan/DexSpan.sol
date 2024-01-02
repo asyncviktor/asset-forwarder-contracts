@@ -592,7 +592,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             )
         )
     {
-        if (flag < 0x03E9 && flag >= 0x0001) { // 2001 - 3000
+        if (flag < 0x03E9 && flag >= 0x0001) { // 1 - 1000
             return _swapOnUniswapV2;
         } else if (flag == 0x07D2) {
             return _swapOnParaswap;  // 2002
