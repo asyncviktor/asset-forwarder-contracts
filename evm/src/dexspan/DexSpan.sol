@@ -373,7 +373,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 destAmount,
         bytes memory message,
         bool isMessage,
-        SwapParams memory swapData
+        SwapParams memory swapData,
+        address refundRecipient
     ) public payable {
         _swapMultiInternal(
             swapData.tokens,
@@ -398,7 +399,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount,
                     destAmount,
                     address(reserveToken),
-                    msg.sender,
+                    refundRecipient,
                     destChainIdBytes
                 ),
                 swapData.destToken,
@@ -412,7 +413,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount,
                     destAmount,
                     address(reserveToken),
-                    msg.sender,
+                    refundRecipient,
                     destChainIdBytes
                 ),
                 swapData.destToken,
