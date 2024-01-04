@@ -166,8 +166,9 @@ contract AssetForwarder is
 
     // TODO: Docs Update
     function iDeposit(
-        uint256 partnerId,
-        DepositData memory depositData
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient
     ) external payable nonReentrant whenNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
@@ -184,15 +185,15 @@ contract AssetForwarder is
         }
 
         emit FundsDeposited(
-            partnerId,
+            depositData.partnerId,
             depositData.amount,
             depositData.destChainIdBytes,
             depositData.destAmount,
             ++depositNonce,
             depositData.srcToken,
-            depositData.refund_recipient,
-            depositData.recipient,
-            depositData.destToken
+            depositData.refundRecipient,
+            recipient,
+            destToken
         );
     }
 
@@ -237,8 +238,9 @@ contract AssetForwarder is
     }
 
     function iDepositMessage(
-        uint256 partnerId,
         DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -256,15 +258,15 @@ contract AssetForwarder is
         }
 
         emit FundsDepositedWithMessage(
-            partnerId,
+            depositData.partnerId,
             depositData.amount,
             depositData.destChainIdBytes,
             depositData.destAmount,
             ++depositNonce,
             depositData.srcToken,
-            depositData.recipient,
-            depositData.refund_recipient,
-            depositData.destToken,
+            recipient,
+            depositData.refundRecipient,
+            destToken,
             message
         );
     }

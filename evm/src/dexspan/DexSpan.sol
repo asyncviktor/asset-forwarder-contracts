@@ -393,30 +393,30 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             assetForwarder.iDepositMessage{
                 value: reserveToken.isETH() ? amount : 0
             }(
-                partnerId,
                 IAssetForwarder.DepositData(
+                    partnerId,
                     amount,
                     destAmount,
                     address(reserveToken),
-                    swapData.destToken,
                     msg.sender,
-                    recipient,
                     destChainIdBytes
                 ),
+                swapData.destToken,
+                recipient,
                 message
             );
         } else {
             assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
-                partnerId,
                 IAssetForwarder.DepositData(
+                    partnerId,
                     amount,
                     destAmount,
                     address(reserveToken),
-                    swapData.destToken,
                     msg.sender,
-                    recipient,
                     destChainIdBytes
-                )
+                ),
+                swapData.destToken,
+                recipient
             );
         }
     }

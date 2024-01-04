@@ -79,78 +79,78 @@ contract AssetForwarderTest is Test {
 
     function testIDeposit() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 100000,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
-            )
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositRoute() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 100000,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
-            )
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositUsdc() public {
         // log("TEST");
         assetForwarder.iDeposit{value: 100000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 100000,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
-            )
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositReverts() public {
         vm.expectRevert(AmountTooLarge.selector);
         assetForwarder.iDeposit{value: 10000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 1e37,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
-            )
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositNative() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 100000,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
-            )
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
@@ -305,16 +305,16 @@ contract AssetForwarderTest is Test {
 
     function testIDepositMessage() public {
         assetForwarder.iDepositMessage{value: 100000}(
-            1,
             IAssetForwarder.DepositData(
+                1,
                 100000,
                 1000,
                 address(usdc),
-                bytes("dst_token"),
                 msg.sender,
-                bytes("recipient"),
                 bytes32("dst_chainId")
             ),
+            bytes("dst_token"),
+            bytes("recipient"),
             bytes("chainId")
         );
     }

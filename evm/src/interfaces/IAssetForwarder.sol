@@ -81,12 +81,11 @@ interface IAssetForwarder {
     }
 
     struct DepositData {
+        uint256 partnerId;
         uint256 amount;
         uint256 destAmount;
         address srcToken;
-        bytes destToken;
-        address refund_recipient;
-        bytes recipient;
+        address refundRecipient;
         bytes32 destChainIdBytes;
     }
 
@@ -98,8 +97,9 @@ interface IAssetForwarder {
     ) external payable;
 
     function iDeposit(
-        uint256 partnerId,
-        DepositData memory depositData
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient
     ) external payable;
 
     function iDepositInfoUpdate(
@@ -110,8 +110,9 @@ interface IAssetForwarder {
     ) external payable;
 
     function iDepositMessage(
-        uint256 partnerId,
         DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient,
         bytes memory message
     ) external payable;
 
