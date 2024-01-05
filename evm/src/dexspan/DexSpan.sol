@@ -373,7 +373,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 destAmount,
         bytes memory message,
         bool isMessage,
-        SwapParams memory swapData
+        SwapParams memory swapData,
+        address refundRecipient
     ) public payable {
         _swapMultiInternal(
             swapData.tokens,
@@ -393,24 +394,30 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             assetForwarder.iDepositMessage{
                 value: reserveToken.isETH() ? amount : 0
             }(
-                partnerId,
-                destChainIdBytes,
-                recipient,
-                address(reserveToken),
-                amount,
-                destAmount,
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    destAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
                 swapData.destToken,
+                recipient,
                 message
             );
         } else {
             assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
-                partnerId,
-                destChainIdBytes,
-                recipient,
-                address(reserveToken),
-                amount,
-                destAmount,
-                swapData.destToken
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    destAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
+                swapData.destToken,
+                recipient
             );
         }
     }
@@ -592,12 +599,13 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             )
         )
     {
-        if (flag < 0x03E9 && flag >= 0x0001) { // 1 - 1000
+        if (flag < 0x03E9 && flag >= 0x0001) {
+            // 1 - 1000
             return _swapOnUniswapV2;
         } else if (flag == 0x07D2) {
-            return _swapOnParaswap;  // 2002
+            return _swapOnParaswap; // 2002
         } else if (flag == 0x03EA) {
-            return _swapOnOneInch;   // 1002
+            return _swapOnOneInch; // 1002
         } else if (flag == 0x0FA2) {
             return _swapOnOpenocean; // 4002
         } else if (flag == 0x0BBA) {
