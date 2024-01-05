@@ -40,7 +40,7 @@ contract AssetForwarder is
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
-    address private constant ETH_ADDRESS =
+    address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
     event CommunityPaused(address indexed pauser, uint256 stakedAmount);
@@ -114,7 +114,7 @@ contract AssetForwarder is
     }
 
     function isNative(address token) internal pure returns (bool) {
-        return token == ETH_ADDRESS;
+        return token == NATIVE_ADDRESS;
     }
 
     function setDestDetails(

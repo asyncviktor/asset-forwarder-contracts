@@ -1,6 +1,6 @@
 {
   "name": "@routerprotocol/asset-forwarder",
-  "version": "1.0.3",
+  "version": "1.0.5",
   "description": "The Cross Chain Asset Forwarder Solidity Contracts",
   "author": {
     "name": "Gaurav Agrawal",
@@ -19,7 +19,8 @@
     "prettier-plugin-solidity": "^1.0.0-beta.13",
     "ts-node": "^10.7.0",
     "typechain": "^8.0.0",
-    "typescript": "^5.2.2"
+    "typescript": "^5.2.2",
+    "web3": "^4.3.0"
   },
   "files": [
     "/src/interfaces",
