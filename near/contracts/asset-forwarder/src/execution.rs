@@ -710,7 +710,7 @@ impl AssetForwarder {
         &mut self,
         forwarder: AccountId,
         token_and_amounts: Vec<(AccountId, U128)>,
-    ) {
+    ) -> PromiseOrValue<U128> {
         let count = token_and_amounts.len() as u64;
         require!(
             env::promise_results_count() == count,
@@ -750,6 +750,7 @@ impl AssetForwarder {
                 }
             }
         }
+        return PromiseOrValue::Value(U128(0));
     }
 
     pub fn forwarder_withdraw_refund(

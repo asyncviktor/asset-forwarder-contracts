@@ -117,7 +117,7 @@ contract DexSpanRoot {
     }
 }
 
-abstract contract IDexSpanView is IDexSpanConsts {
+abstract contract IDexSpanView is DexSpanFlags {
     function getExpectedReturn(
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
@@ -148,11 +148,7 @@ abstract contract IDexSpanView is IDexSpanConsts {
         );
 }
 
-contract DexSpanView is
-    IDexSpanView,
-    DexSpanRoot,
-    AccessControl
-{
+contract DexSpanView is IDexSpanView, DexSpanRoot, AccessControl {
     using SafeMath for uint256;
     using DisableFlags for uint256;
     using SafeERC20 for IERC20Upgradeable;

@@ -79,63 +79,78 @@ contract AssetForwarderTest is Test {
 
     function testIDeposit() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(token),
-            100000,
-            1000,
-            bytes("1231232132132132")
+            IAssetForwarder.DepositData(
+                1,
+                100000,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositRoute() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(route),
-            100000,
-            10000,
-            bytes("1231232132132132")
+            IAssetForwarder.DepositData(
+                1,
+                100000,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositUsdc() public {
         // log("TEST");
         assetForwarder.iDeposit{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(usdc),
-            100000,
-            1000,
-            bytes("1231232132132132")
+            IAssetForwarder.DepositData(
+                1,
+                100000,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositReverts() public {
         vm.expectRevert(AmountTooLarge.selector);
-        assetForwarder.iDeposit{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(route),
-            1e37,
-            10000,
-            bytes("1231232132132132")
+        assetForwarder.iDeposit{value: 10000}(
+            IAssetForwarder.DepositData(
+                1,
+                1e37,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
     function testIDepositNative() public {
         assetForwarder.iDeposit{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(native),
-            100000,
-            1000,
-            bytes("1231232132132132")
+            IAssetForwarder.DepositData(
+                1,
+                100000,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient")
         );
     }
 
@@ -147,15 +162,40 @@ contract AssetForwarderTest is Test {
             destToken: address(token),
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
-        assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
-        );
+        assetForwarder.iRelay{value: 100000}(relayData);
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
+        assetForwarder.iRelay{value: 100000}(relayData);
+    }
+
+    function testIRelayMulticall() public {
+        IAssetForwarder.RelayData memory relayDataWithToken = IAssetForwarder
+            .RelayData({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 1,
+                destToken: address(token),
+                recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
+            });
+        IAssetForwarder.RelayData memory relayDataWithRoute = IAssetForwarder
+            .RelayData({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 2,
+                destToken: address(route),
+                recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
+            });
+
+        bytes[] memory dataArray = new bytes[](2);
+
+        dataArray[0] = abi.encodeWithSignature(
+            "iRelay((uint256,bytes32,uint256,address,address))",
+            relayDataWithToken
         );
+        dataArray[1] = abi.encodeWithSignature(
+            "iRelay((uint256,bytes32,uint256,address,address))",
+            relayDataWithRoute
+        );
+        assetForwarder.multicall(dataArray);
     }
 
     function testIRelayNative() public {
@@ -166,10 +206,7 @@ contract AssetForwarderTest is Test {
             destToken: address(native),
             recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
         });
-        assetForwarder.iRelay{value: 100000}(
-            relayData,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
-        );
+        assetForwarder.iRelay{value: 100000}(relayData);
     }
 
     function testIRecieve() public {
@@ -188,6 +225,56 @@ contract AssetForwarderTest is Test {
             amounts
         );
         assetForwarder.iReceive("routerMiddlewareAddress", packet, "chainId");
+    }
+
+    function testIRecieveMulticall() public {
+        address[] memory tokensForPacket1 = new address[](2);
+        uint[] memory amountsForPacket1 = new uint[](2);
+
+        address[] memory tokensForPacket2 = new address[](2);
+        uint[] memory amountsForPacket2 = new uint[](2);
+
+        amountsForPacket1[0] = 1000;
+        amountsForPacket1[1] = 1000;
+
+        amountsForPacket2[0] = 2000;
+        amountsForPacket2[1] = 2000;
+
+        // amounts[0] = 1000;
+        // amounts[1] = 1000;
+
+        tokensForPacket1[0] = address(route);
+        tokensForPacket1[1] = address(usdc);
+
+        tokensForPacket2[0] = address(token);
+        tokensForPacket2[1] = address(usdc);
+
+        bytes memory packet1 = abi.encode(
+            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            tokensForPacket1,
+            amountsForPacket1
+        );
+        bytes memory packet2 = abi.encode(
+            bytes("0x777000622973412F5edc6F8EAd3A06CD614f66b0"),
+            tokensForPacket2,
+            amountsForPacket2
+        );
+
+        bytes[] memory dataArray = new bytes[](2);
+
+        dataArray[0] = abi.encodeWithSignature(
+            "iReceive(string,bytes,string)",
+            "routerMiddlewareAddress",
+            packet1,
+            "chainId"
+        );
+        dataArray[1] = abi.encodeWithSignature(
+            "iReceive(string,bytes,string)",
+            "routerMiddlewareAddress",
+            packet2,
+            "chainId"
+        );
+        assetForwarder.multicall(dataArray);
     }
 
     function testIRecieveReverts() public {
@@ -218,13 +305,16 @@ contract AssetForwarderTest is Test {
 
     function testIDepositMessage() public {
         assetForwarder.iDepositMessage{value: 100000}(
-            1,
-            bytes32("chainId"),
-            bytes("1231232132132132"),
-            address(usdc),
-            100000,
-            1000,
-            bytes("121212121212"),
+            IAssetForwarder.DepositData(
+                1,
+                100000,
+                1000,
+                address(usdc),
+                msg.sender,
+                bytes32("dst_chainId")
+            ),
+            bytes("dst_token"),
+            bytes("recipient"),
             bytes("chainId")
         );
     }
@@ -245,17 +335,11 @@ contract AssetForwarderTest is Test {
                 recipient: recip,
                 message: payload
             });
-        assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
-        );
+        assetForwarder.iRelayMessage{value: 100000}(relayDataMessage);
 
         //checking retry to be reverted
         vm.expectRevert(MessageAlreadyExecuted.selector);
-        assetForwarder.iRelayMessage{value: 100000}(
-            relayDataMessage,
-            "router1apapk9zfz3rp4x87fsm6h0s3zd0wlmkz0fx8tx"
-        );
+        assetForwarder.iRelayMessage{value: 100000}(relayDataMessage);
 
         //expect balance of interactor contract to be destination amount
         uint interactorTokenBalance = token.balanceOf(recip);
