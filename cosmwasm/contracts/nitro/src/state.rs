@@ -1,5 +1,5 @@
 use cw_storage_plus::{Item, Map};
-use cosmwasm_std::{IbcEndpoint, Uint128};
+use cosmwasm_std::Uint128;
 
 pub type Bytes = Vec<u8>;
 
@@ -13,12 +13,10 @@ pub const CHAIN_ID: Item<String> = Item::new("chain_id");
 pub const PAUSE: Map<&str, bool> = Map::new("pause_config");
 
 pub const EXECUTE_RECORD: Map<&str, bool> = Map::new("message_executed");
-pub const ALLOWED_COUNTERPARTY_ENDPOINT: Item<IbcEndpoint> = Item::new("allowed_counterparty_endpoint");
-pub const CHANNEL_ID: Item<String> = Item::new("ibc_channel_id");
+pub const CHANNEL_ID: Item<String> = Item::new("channel_id");
 
 pub const DEPOSIT_NONCE: Item<u64> = Item::new("deposit_nonce");
 
-pub const CHANNEL_INFO : Item<IbcEndpoint> = Item::new("channel_info");
 pub const MESSAGE_HANDLER: Item<String> = Item::new("message_handler");
 
 pub const FORWARDER: Item<String> = Item::new("forwarder");
@@ -28,6 +26,12 @@ pub const MESSAGE_HASH: Item<Bytes> = Item::new("message_hash");
 pub const DEPOSIT_ID: Item<Uint128> = Item::new("deposit_id");
 pub const DEST_TOKEN: Item<String> = Item::new("dest_token");
 pub const DEST_AMOUNT: Item<Uint128> = Item::new("dest_amount");
+pub const SRC_CHAIN_ID: Item<String> = Item::new("src_chain_id");
+pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_account");
+
+pub const RELAYER_INCENTIVE: Item<Uint128> = Item::new("relayer_incentive");
+pub const INCENTIVE: Item<Uint128> = Item::new("incentive");
+
 
 
 

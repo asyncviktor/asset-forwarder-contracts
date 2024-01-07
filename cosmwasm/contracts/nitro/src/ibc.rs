@@ -4,22 +4,16 @@ use cosmwasm_std::{
     IbcPacketReceiveMsg, IbcPacketTimeoutMsg, IbcReceiveResponse, Never, StdError, StdResult,
 };
 
-use crate::state::{
-    ALLOWED_COUNTERPARTY_ENDPOINT, CHANNEL_ID, CHANNEL_INFO,
-};
-
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 
 #[entry_point]
 /// enforces ordering and versioing constraints
 pub fn ibc_channel_open(
-    deps: DepsMut,
+    _deps: DepsMut,
     _env: Env,
     msg: IbcChannelOpenMsg,
 ) -> StdResult<IbcChannelOpenResponse> {
     let channel: &cosmwasm_std::IbcChannel = msg.channel();
-
-    CHANNEL_INFO.save(deps.storage, &channel.counterparty_endpoint)?;
 
     if channel.order != IbcOrder::Ordered {
         return Err(StdError::generic_err("Only supports ordered channels"));
@@ -44,23 +38,12 @@ pub fn ibc_channel_open(
 
 #[entry_point]
 pub fn ibc_channel_connect(
-    deps: DepsMut,
+    _deps: DepsMut,
     _env: Env,
-    msg: IbcChannelConnectMsg,
+    _msg: IbcChannelConnectMsg,
 ) -> StdResult<IbcBasicResponse> {
-    let channel = msg.channel();
-
-    let allowed_counterparty_endpoint = ALLOWED_COUNTERPARTY_ENDPOINT.load(deps.storage)?;
-    if channel.counterparty_endpoint.channel_id != allowed_counterparty_endpoint.channel_id || channel.counterparty_endpoint.port_id != allowed_counterparty_endpoint.port_id {
-        return Err(StdError::generic_err("Only allow the connection from the specific counterparty endpoint"));
-    }
-
-    let chan_id = &channel.endpoint.channel_id;
-    CHANNEL_ID.save(deps.storage, &chan_id)?;
-
     let response = IbcBasicResponse::new()
-        .add_attribute("action", "ibc_connect")
-        .add_attribute("channel_id", chan_id);
+        .add_attribute("action", "ibc_connect");
 
     Ok(response)
 }

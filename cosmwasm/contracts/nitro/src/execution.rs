@@ -2,7 +2,7 @@
 use std::vec;
 
 use cosmwasm_std::{
-    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, to_json_binary, CosmosMsg, Binary, IbcMsg, BankMsg, wasm_execute, IbcEndpoint, SubMsg,
+    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, SubMsg, Coin,
 };
 
 use crate::error::ContractError;
@@ -12,8 +12,9 @@ use crate::modifiers::{
 };
 
 use crate::state::{
-    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, CHANNEL_ID, 
-    ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID,
+    EXECUTE_RECORD, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, RELAYER_INCENTIVE,
+    CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
+    VOYAGER_MODULE_ACCOUNT, INCENTIVE,
 };
 
 use crate::reply::HANDLER_DISPATCH_ID;
@@ -37,11 +38,14 @@ use asset_forwarder_package::access_control::AccessControlExecuteMsg;
 use asset_forwarder_package::asset_nitro::{
     ExecuteMsg, EventPacket, HandlerExecMsg,
 };
+use ibc_tracking::msg::MsgTransfer;
 
 pub const PACKET_LIFETIME: u64 = 60 * 60;
 pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
 pub const NATIVE: &str = "native";
 pub const NATIVE_DENOM: &str = "uosmo";
+pub const TRANSFER_PORT: &str = "transfer";
+
 
 pub fn handle_exec_msg(
     deps: DepsMut,
@@ -155,17 +159,18 @@ pub fn handle_exec_msg(
             deposit_id,
             initiate_withdrawal,
         ),
-        ExecuteMsg::UpdateCounterpartyEndpoint { 
-            endpoint 
-        } => update_counterparty_endpoint(
+        ExecuteMsg::UpdateChannelId { 
+            channel_id 
+        } => update_channel_id(
             deps,
             env,
             info,
-            endpoint,
+            channel_id,
         ),
         ExecuteMsg::Pause { chains } => pause_chain(deps, env, info, chains),
         ExecuteMsg::Unpause { chains } => unpause_chain(deps, env, info, chains),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
+        ExecuteMsg::UpdateRelayerIncentive { amount } => update_relayer_incentive(deps, env, info, amount),
 	}
 }
 
@@ -200,26 +205,36 @@ pub fn deposit_funds(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
+    let mut msgs: Vec<SubMsg> = Vec::new();
 
-    if is_native(&src_token) {
-        let is_sufficient_funds = info.funds
+    let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
+
+    let transfer_amount = info.funds
         .iter()
         .find(|c| c.denom == NATIVE_DENOM)
-        .map(|m| m.amount == amount)
-        .unwrap_or(false);
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero());
 
-        if !is_sufficient_funds {
+    let mut incentive = transfer_amount;
+
+    if is_native(&src_token) {
+        if transfer_amount < amount + relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
 
+        incentive -= amount;
+
         let wrapped_native_token_addr = WRAPPED_NATIVE_TOKEN_ADDRESS.load(deps.storage)?;
 
-        let wasm_msg = wasm_execute(wrapped_native_token_addr.clone(), &Wrap {}, info.clone().funds)?;
+        let wasm_msg = wasm_execute(wrapped_native_token_addr.clone(), &Wrap {}, vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}])?;
         src_token = wrapped_native_token_addr;
 
-        msgs.push(wasm_msg.into());
+        msgs.push(SubMsg::new(wasm_msg));
     } else {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+        }
+
         deps.api.addr_validate(src_token.as_str())?;
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
@@ -230,8 +245,17 @@ pub fn deposit_funds(
 
         let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
         
-        msgs.push(msg.into());
+        msgs.push(SubMsg::new(msg));
+
     }
+
+    // Send incentive amount to the contract
+    let bank_msg = BankMsg::Send { 
+        to_address: env.contract.address.to_string(), 
+        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+    };
+
+    msgs.push(SubMsg::new(bank_msg));
 
     // send an event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
@@ -269,20 +293,26 @@ pub fn deposit_funds(
         dest_token: dest_token_addr,
     };
 
-    let packet = to_json_binary(&packet_msg)?;
+    let memo = serde_json_wasm::to_string(&packet_msg)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
 
     // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
 
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
+    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        memo,
     };
 
-    msgs.push(ibc_msg.into());
+    msgs.push(SubMsg::new(ibc_transfer));
 
     let event = Event::new("FundsDeposited")
         .add_attribute("partner_id", partner_id.to_string())
@@ -293,9 +323,9 @@ pub fn deposit_funds(
         .add_attribute("amount", amount)
         .add_attribute("dest_amount", dest_amount)
         .add_attribute("dest_chain_id", dest_chain_id)
-        .add_attribute("dest_token", dest_token.clone());
+        .add_attribute("dest_token", dest_token.to_string());
 
-    let res = Response::new().add_messages(msgs)
+    let res = Response::new().add_submessages(msgs)
         .add_event(event);
 
 	Ok(res)
@@ -320,28 +350,37 @@ pub fn deposit_funds_with_message(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
+    let mut msgs: Vec<SubMsg> = Vec::new();
 
-    if is_native(&src_token) {
-        let is_sufficient_funds = info.funds
+    let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
+
+    let transfer_amount = info.funds
         .iter()
         .find(|c| c.denom == NATIVE_DENOM)
-        .map(|m| m.amount == amount)
-        .unwrap_or(false);
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero());
 
-        if !is_sufficient_funds {
+    let mut incentive = transfer_amount;
+
+    if is_native(&src_token) {
+        if transfer_amount < amount + relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
+
+        incentive -= amount;
 
         let wrapped_native_token_addr = WRAPPED_NATIVE_TOKEN_ADDRESS.load(deps.storage)?;
 
         let wasm_msg = wasm_execute(wrapped_native_token_addr.clone(), &Wrap {}, info.clone().funds)?;
         src_token = wrapped_native_token_addr;
 
-        msgs.push(wasm_msg.into());
+        msgs.push(SubMsg::new(wasm_msg));
     } else {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+        }
+
         deps.api.addr_validate(src_token.as_str())?;
-        
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
             owner: info.sender.to_string(),
@@ -351,8 +390,16 @@ pub fn deposit_funds_with_message(
 
         let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
         
-        msgs.push(msg.into());
+        msgs.push(SubMsg::new(msg));
     }
+    
+    // Send incentive amount to the contract
+    let bank_msg = BankMsg::Send { 
+        to_address: env.contract.address.to_string(), 
+        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+    };
+
+    msgs.push(SubMsg::new(bank_msg));
 
     // send an event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
@@ -390,20 +437,28 @@ pub fn deposit_funds_with_message(
         dest_token: dest_token_addr,
     };
 
-    let packet = to_json_binary(&packet_msg)?;
+    let memo = serde_json_wasm::to_string(&packet_msg)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
 
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
+    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        memo,
     };
 
-    msgs.push(ibc_msg.into());
+    msgs.push(SubMsg::new(ibc_transfer));
 
     let event = Event::new("FundsDepositedWithMessage")
         .add_attribute("partner_id", partner_id.to_string())
@@ -417,7 +472,7 @@ pub fn deposit_funds_with_message(
         .add_attribute("dest_token", dest_token)
         .add_attribute("message", message.to_string());
 
-    let res = Response::new().add_messages(msgs)
+    let res = Response::new().add_submessages(msgs)
         .add_event(event);
 
 	Ok(res)
@@ -475,27 +530,35 @@ pub fn relay(
     EXECUTE_RECORD.save(deps.storage, &message_hash_hex_str, &true)?;
 
     // pay the funds
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
-    let funds = info.clone().funds;
+    let mut msgs: Vec<SubMsg> = Vec::new();
+    let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
+
+    let transfer_amount = info.funds
+        .iter()
+        .find(|c| c.denom == NATIVE_DENOM)
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero());
+
+    let mut incentive = transfer_amount;
 
     if is_native(&dest_token) {
-        let is_sufficient_funds = funds.clone()
-            .iter()
-            .find(|c| c.denom == NATIVE_DENOM)
-            .map(|m| m.amount == amount)
-            .unwrap_or(false);
-
-        if !is_sufficient_funds {
-            return Err(ContractError::Custom { err: "invalid amount".to_string() });
+        if transfer_amount < amount + relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
+
+        incentive -= amount;
 
         let bank_msg = BankMsg::Send { 
             to_address: recipient, 
-            amount: funds,
+            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
         };
 
-        msgs.push(bank_msg.into());
+        msgs.push(SubMsg::new(bank_msg));
     } else {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+        }
+
         let token_addr = deps.api.addr_validate(dest_token.as_str())?;
         
         let recipient = recipient;
@@ -509,8 +572,16 @@ pub fn relay(
 
         let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
 
-        msgs.push(msg.into());
+        msgs.push(SubMsg::new(msg));
     }
+    
+    // Send incentive amount to the contract
+    let bank_msg = BankMsg::Send { 
+        to_address: env.contract.address.to_string(), 
+        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+    };
+
+    msgs.push(SubMsg::new(bank_msg));
 
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
@@ -528,20 +599,28 @@ pub fn relay(
         exec_status: true,
     };
 
-    let packet = to_json_binary(&packet_msg)?;
+    let memo = serde_json_wasm::to_string(&packet_msg)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
 
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
+    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        memo,
     };
 
-    msgs.push(ibc_msg.into());
+    msgs.push(SubMsg::new(ibc_transfer));
 
     let event = Event::new("FundsPaid")
         .add_attribute("message_hash", message_hash_hex_str)
@@ -553,7 +632,7 @@ pub fn relay(
         .add_attribute("dest_token", dest_token)      
         .add_attribute("dest_amount", amount);
 
-    Ok(Response::new().add_messages(msgs)
+    Ok(Response::new().add_submessages(msgs)
         .add_event(event))
 
 }
@@ -614,27 +693,34 @@ pub fn relay_with_message(
     // pay the funds
     let mut msgs: Vec<SubMsg> = vec![];
 
-    let funds = info.clone().funds;
+    let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
+
+    let transfer_amount = info.funds
+        .iter()
+        .find(|c| c.denom == NATIVE_DENOM)
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero());
+
+    let mut incentive = transfer_amount;
 
     if is_native(&dest_token) {
-        let is_sufficient_funds = funds.clone()
-            .iter()
-            .find(|c| c.denom == NATIVE_DENOM)
-            .map(|m| m.amount == amount)
-            .unwrap_or(false);
-
-        if !is_sufficient_funds {
-            return Err(ContractError::Custom { err: "invalid amount".to_string() });
+        if transfer_amount < amount + relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
+
+        incentive -= amount;
 
         let bank_msg = BankMsg::Send { 
             to_address: recipient.clone(), 
-            amount: funds,
+            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
         };
-        let bank_submsg = SubMsg::new(bank_msg);
 
-        msgs.push(bank_submsg);
+        msgs.push(SubMsg::new(bank_msg));
     } else {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+        }
+
         let token_addr = deps.api.addr_validate(dest_token.as_str())?;
         
         let recipient = recipient.clone();
@@ -652,6 +738,14 @@ pub fn relay_with_message(
         msgs.push(transfer_submsg);
     }
 
+    // Send incentive amount to the contract
+    let bank_msg = BankMsg::Send { 
+        to_address: env.contract.address.to_string(), 
+        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+    };
+
+    msgs.push(SubMsg::new(bank_msg));
+
     FORWARDER.save(deps.storage, &info.sender.to_string())?; 
     FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
     MESSAGE_HASH.save(deps.storage, &message_hash)?;
@@ -662,6 +756,8 @@ pub fn relay_with_message(
     DEPOSIT_ID.save(deps.storage, &deposit_id)?;
     DEST_TOKEN.save(deps.storage, &dest_token.clone())?;
     DEST_AMOUNT.save(deps.storage, &amount.clone())?;
+    SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
+    INCENTIVE.save(deps.storage, &incentive)?;
 
     // handle the message
     let msg_handler = MESSAGE_HANDLER.load(deps.storage)?;
@@ -747,37 +843,42 @@ fn deposit_info_update(
     deposit_id: u64,
     initiate_withdrawal: bool,
 ) -> Result<Response, ContractError> {
-    let mut msgs: Vec<CosmosMsg> = Vec::new();
+    let mut msgs: Vec<SubMsg> = Vec::new();
+
+    let transfer_amount = info.funds
+        .iter()
+        .find(|c| c.denom == NATIVE_DENOM)
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero());
+
+    let mut incentive = transfer_amount;
+    let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
 
     if initiate_withdrawal {
-        if info.funds != vec![] {
-            return Err(ContractError::Custom { err: "invalid tx".to_string() });
-        }
         fee_amount = Uint128::zero();
     } else {
         if fee_amount > Uint128::from(MAX_TRANSFER_SIZE) {
             return Err(ContractError::Custom { err: "amount too large".to_string() });
         }
-    
+
         if is_native(&src_token) {
-            let is_sufficient_funds = info.funds.clone()
-                .iter()
-                .find(|c| c.denom == NATIVE_DENOM)
-                .map(|m| m.amount == fee_amount)
-                .unwrap_or(false);
-    
-            if !is_sufficient_funds {
-                return Err(ContractError::Custom { err: "invalid amount".to_string() });
+            if transfer_amount < fee_amount + relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
             }
     
+            incentive -= fee_amount;
+
             let wrapped_native_token  = WRAPPED_NATIVE_TOKEN_ADDRESS.load(deps.storage)?;
     
-            let wasm_msg = wasm_execute(wrapped_native_token.clone(), &Wrap {}, info.clone().funds)?;
-            msgs.push(wasm_msg.into());
+            let wasm_msg = wasm_execute(wrapped_native_token.clone(), &Wrap {}, vec![Coin{ denom: NATIVE_DENOM.to_string(), amount: fee_amount}])?;
+            msgs.push(SubMsg::new(wasm_msg));
     
             src_token = wrapped_native_token;
         } else {
-   
+            if transfer_amount < relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            }
+
             let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
                 owner: info.sender.to_string(),
                 recipient: env.contract.address.to_string(),
@@ -786,7 +887,7 @@ fn deposit_info_update(
     
             let msg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
             
-            msgs.push(msg.into());
+            msgs.push(SubMsg::new(msg));
         }
     }
 
@@ -809,20 +910,28 @@ fn deposit_info_update(
         src_timestamp: env.block.time.seconds(),
     };
 
-    let packet = to_json_binary(&packet_msg)?;
+    let memo = serde_json_wasm::to_string(&packet_msg)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
 
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
+    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        memo,
     };
 
-    msgs.push(ibc_msg.into());
+    msgs.push(SubMsg::new(ibc_transfer));
 
     let event = Event::new("DepositInfoUpdate")
         .add_attribute("src_token", src_token)
@@ -832,26 +941,25 @@ fn deposit_info_update(
         .add_attribute("initiate_withdrawal", initiate_withdrawal.to_string())
         .add_attribute("depositor", info.sender.to_string());
 
-    Ok(Response::new().add_messages(msgs)
+    Ok(Response::new().add_submessages(msgs)
         .add_event(event))
 
 }
 
 // update the allowed counterparty endpoint
-fn update_counterparty_endpoint(
+fn update_channel_id(
     deps: DepsMut,
     _env: Env,
     info: MessageInfo,
-    endpoint: IbcEndpoint,
+    channel_id: String,
 ) -> Result<Response, ContractError> {
     has_default_admin_role_modifier(deps.as_ref(), &info)?;
 
-    ALLOWED_COUNTERPARTY_ENDPOINT.save(deps.storage, &endpoint)?;
+    CHANNEL_ID.save(deps.storage, &channel_id)?;
 
     Ok(Response::new()
-        .add_attribute("action", "update_allowed_counterparty_endpoint")
-        .add_attribute("channel_id", endpoint.channel_id)
-        .add_attribute("port_id", endpoint.port_id)
+        .add_attribute("action", "update_channel_id")
+        .add_attribute("channel_id", channel_id)
     )
 }
 
@@ -905,5 +1013,21 @@ pub fn unpause_chain(
     let res = Response::new()
         .add_attribute("action", "Unpause")
         .add_event(unpause_event);
+    Ok(res)
+}
+
+pub fn update_relayer_incentive(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    amount: Uint128,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+
+    RELAYER_INCENTIVE.save(deps.storage, &amount)?;
+
+    let res = Response::new()
+        .add_attribute("action", "Update_relayer_incentive");
+
     Ok(res)
 }

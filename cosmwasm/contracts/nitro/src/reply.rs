@@ -1,15 +1,16 @@
 use cosmwasm_std::{
-    Binary, DepsMut, Env, Reply, Event, Response, StdError, IbcMsg, to_json_binary
+    Binary, DepsMut, Env, Reply, Event, Response, StdError, SubMsg, Coin,
 };
 use crate::error::ContractError;
 
 use cw_utils::parse_reply_execute_data;
 use crate::state::{
-    DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, DEST_TOKEN
+    DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, DEST_TOKEN, SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, INCENTIVE,
 };
-use crate::execution::PACKET_LIFETIME;
+use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT, NATIVE_DENOM};
 use router_wasm_bindings::ethabi::{encode, Token};
 use asset_forwarder_package::asset_nitro::EventPacket;
+use ibc_tracking::msg::MsgTransfer;
 
 pub const HANDLER_DISPATCH_ID: u64 = 1;
 
@@ -48,12 +49,12 @@ pub fn handle_msg_reply(
     let forwarder_router_address = FORWARDER_ROUTER_ADDRESS.load(deps.storage)?;
     let forwarder = FORWARDER.load(deps.storage)?;
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
-    let src_chain_id = CHAIN_ID.load(deps.storage)?;
+    let chain_id = CHAIN_ID.load(deps.storage)?;
 
     let message_hash = MESSAGE_HASH.load(deps.storage)?;
 
     let packet_msg = EventPacket::FundPaidEventPacket { 
-        src_chain_id: src_chain_id.clone(), 
+        src_chain_id: chain_id.clone(), 
         src_timestamp: env.block.time.seconds(), 
         contract: env.contract.address.to_string(), 
         event_nonce: deposit_nonce, 
@@ -65,23 +66,33 @@ pub fn handle_msg_reply(
         exec_status,
     };
 
-    let packet = to_json_binary(&packet_msg)?;
+    let memo = serde_json_wasm::to_string(&packet_msg)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
 
-    let ibc_msg = IbcMsg::SendPacket {
-        channel_id,
-        data: packet,
-        timeout: env.block.time.plus_seconds(PACKET_LIFETIME).into(),
-    }; 
+    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+    let incentive = INCENTIVE.load(deps.storage)?;
+
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        memo,
+    };
 
     let message_hash_hex_str: String = hex::encode(message_hash);
     let deposit_id = DEPOSIT_ID.load(deps.storage)?;
     let dest_token = DEST_TOKEN.load(deps.storage)?;
     let amount = DEST_AMOUNT.load(deps.storage)?;
+    let src_chain_id = SRC_CHAIN_ID.load(deps.storage)?;
 
     let event = Event::new("FundsPaidWithMessage")
         .add_attribute("exec_flag", exec_status.to_string())
@@ -95,7 +106,7 @@ pub fn handle_msg_reply(
         .add_attribute("dest_token", dest_token)
         .add_attribute("dest_amount", amount);
 
-    Ok(Response::new().add_message(ibc_msg)
+    Ok(Response::new().add_submessage(SubMsg::new(ibc_transfer))
         .add_event(event))
 }
 

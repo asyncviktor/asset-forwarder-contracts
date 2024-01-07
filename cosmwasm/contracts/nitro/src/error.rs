@@ -7,5 +7,8 @@ pub enum ContractError {
     Std(#[from] StdError),  
 
     #[error("Custom Error, {}", err)]
-    Custom {err: String}
+    Custom {err: String},
+
+    #[error("Invalid memo, serialization failed")]
+    InvalidMemo {},
 }

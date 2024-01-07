@@ -11,7 +11,8 @@ use access_control::contract::{init_access_control, set_up_role};
 use cw2::set_contract_version;
 
 use crate::state::{
-    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, ALLOWED_COUNTERPARTY_ENDPOINT, MESSAGE_HANDLER,
+    CHAIN_ID, WRAPPED_NATIVE_TOKEN_ADDRESS, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, MESSAGE_HANDLER, 
+    VOYAGER_MODULE_ACCOUNT, CHANNEL_ID, RELAYER_INCENTIVE,
 };
 
 use crate::execution::handle_exec_msg;
@@ -46,8 +47,8 @@ pub fn instantiate(
 
     CHAIN_ID.save(deps.storage, &msg.chain_id)?;
 
-    // Set the counterparty endpoint from which the packet is allowed
-    ALLOWED_COUNTERPARTY_ENDPOINT.save(deps.storage, &msg.allowed_counterparty_endpoint)?;
+    // Set the channel id from which the packet will be sent
+    CHANNEL_ID.save(deps.storage, &msg.channel_id)?;
 
     let wrapped_native_token_addr = deps.api.addr_validate(&msg.wrapped_native_token_address)?;
     WRAPPED_NATIVE_TOKEN_ADDRESS.save(deps.storage, &wrapped_native_token_addr.to_string())?;
@@ -62,6 +63,9 @@ pub fn instantiate(
     let msg_handler_addr = deps.api.addr_validate(&msg.msg_handler)?;
     MESSAGE_HANDLER.save(deps.storage, &msg_handler_addr.to_string())?;
 
+    VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
+
+    RELAYER_INCENTIVE.save(deps.storage, &msg.relayer_incentive)?;
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
     Ok(Response::new().add_attribute("action", "Asset Forwarder instantiated"))

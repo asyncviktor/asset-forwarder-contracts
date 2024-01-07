@@ -1,4 +1,4 @@
-use cosmwasm_std::{Uint128, Binary, IbcEndpoint};
+use cosmwasm_std::{Uint128, Binary};
 use crate::access_control::{AccessControlExecuteMsg, AccessControlQueryMsg};
 pub type Bytes = Vec<u8>;
 
@@ -13,8 +13,10 @@ pub struct InstantiateMsg {
     pub wrapped_native_token_address: String,
     pub gateway_contract: String,
     pub router_middleware_base: String,
-    pub allowed_counterparty_endpoint: IbcEndpoint,
+    pub channel_id: String,
     pub msg_handler: String,
+    pub voyager_module_account: String,
+    pub relayer_incentive: Uint128,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -67,8 +69,8 @@ pub enum ExecuteMsg {
         deposit_id: u64,
         initiate_withdrawal: bool,
     },
-    UpdateCounterpartyEndpoint {
-        endpoint: IbcEndpoint
+    UpdateChannelId {
+        channel_id: String,
     },
     AccessControl(AccessControlExecuteMsg),
     Pause {
@@ -77,6 +79,9 @@ pub enum ExecuteMsg {
     Unpause {
         chains: Vec<String>,
     },
+    UpdateRelayerIncentive {
+        amount: Uint128,
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -129,7 +134,6 @@ pub enum EventPacket {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryMsg {
-    AllowedCounterpartyEndpoint {},
     Channel {},
     IsExecuted {
         message_hash: Binary,
