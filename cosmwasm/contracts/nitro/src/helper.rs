@@ -1,4 +1,4 @@
-use cosmwasm_std::{Binary, StdResult, Uint64};
+use cosmwasm_std::{Binary, StdResult, Uint64, Uint128, MessageInfo};
 
 pub fn string_to_u64(nstr: String) -> StdResult<u64> {
     let n = Uint64::try_from(nstr.as_str())?;
@@ -11,4 +11,12 @@ pub fn abi_encode_string(stri: &String) -> Binary {
     let stri_token = Token::String(stri.clone());
     let enc = encode(&vec![stri_token]);
     return Binary::from(enc);
+}
+
+pub fn pay_amount(info: &MessageInfo, denom: &str) -> Uint128 {
+    info.funds
+        .iter()
+        .find(|c| c.denom == denom)
+        .map(|m| m.amount)
+        .unwrap_or(Uint128::zero())
 }

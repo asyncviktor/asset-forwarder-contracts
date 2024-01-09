@@ -11,4 +11,7 @@ pub enum ContractError {
 
     #[error("Invalid memo, serialization failed")]
     InvalidMemo {},
+
+    #[error("Insufficient funds")]
+    InsufficientFunds {},
 }
