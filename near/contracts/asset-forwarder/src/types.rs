@@ -33,27 +33,31 @@ pub struct RelayDataMessage {
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
 #[serde(crate = "near_sdk::serde")]
-pub struct IDepositArgs {
+pub struct DepositData {
     pub partner_id: U128,
-    pub dest_chain_id_bytes: Bytes32,
-    pub recipient: Vec<u8>,
-    pub src_token: AccountId,
     pub amount: U128,
     pub dest_amount: U128,
+    pub src_token: AccountId,
+    pub refund_recipient: AccountId,
+    pub dest_chain_id_bytes: Bytes32,
+}
+
+#[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+#[serde(crate = "near_sdk::serde")]
+pub struct IDepositArgs {
+    pub deposit_data: DepositData,
     pub dest_token: Vec<u8>,
+    pub recipient: Vec<u8>,
 }
 
 #[derive(BorshSerialize, BorshDeserialize, Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "snake_case")]
 #[serde(crate = "near_sdk::serde")]
 pub struct IDepositMessageArgs {
-    pub partner_id: U128,
-    pub dest_chain_id_bytes: Bytes32,
-    pub recipient: Vec<u8>,
-    pub src_token: AccountId,
-    pub amount: U128,
-    pub dest_amount: U128,
+    pub deposit_data: DepositData,
     pub dest_token: Vec<u8>,
+    pub recipient: Vec<u8>,
     pub message: Vec<u8>,
 }
 

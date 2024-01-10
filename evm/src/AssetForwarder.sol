@@ -166,36 +166,32 @@ contract AssetForwarder is
 
     // TODO: Docs Update
     function iDeposit(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes calldata recipient,
-        address srcToken,
-        uint256 amount,
-        uint256 destAmount,
-        bytes calldata destToken
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+        if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(srcToken)) {
-            if (amount != msg.value) revert InvalidAmount();
+        if (isNative(depositData.srcToken)) {
+            if (depositData.amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
+            depositData.srcToken = address(wrappedNativeToken);
         } else {
-            IERC20(srcToken).safeTransferFrom(
+            IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                amount
+                depositData.amount
             );
         }
 
         emit FundsDeposited(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            destAmount,
+            depositData.partnerId,
+            depositData.amount,
+            depositData.destChainIdBytes,
+            depositData.destAmount,
             ++depositNonce,
-            srcToken,
-            msg.sender,
+            depositData.srcToken,
+            depositData.refundRecipient,
             recipient,
             destToken
         );
@@ -242,37 +238,34 @@ contract AssetForwarder is
     }
 
     function iDepositMessage(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes calldata recipient,
-        address srcToken,
-        uint256 amount,
-        uint256 destAmount,
-        bytes calldata destToken,
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+        if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(srcToken)) {
-            if (amount != msg.value) revert InvalidAmount();
+        if (isNative(depositData.srcToken)) {
+            if (depositData.amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
+            depositData.srcToken = address(wrappedNativeToken);
         } else {
-            IERC20(srcToken).safeTransferFrom(
+            IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                amount
+                depositData.amount
             );
         }
+
         emit FundsDepositedWithMessage(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            destAmount,
+            depositData.partnerId,
+            depositData.amount,
+            depositData.destChainIdBytes,
+            depositData.destAmount,
             ++depositNonce,
-            srcToken,
+            depositData.srcToken,
             recipient,
-            msg.sender,
+            depositData.refundRecipient,
             destToken,
             message
         );
@@ -385,17 +378,12 @@ contract AssetForwarder is
         if (count != amounts.length) revert InvalidRefundData();
 
         for (uint256 i = 0; i < count; i++) {
-            IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
+            if (!isNative(tokens[i]))
+                IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
+                //slither-disable-next-line arbitrary-send-eth
+            else payable(recipient).transfer(amounts[i]);
         }
         return "";
-    }
-
-    function bytesToAddress(
-        bytes memory bys
-    ) private pure returns (address addr) {
-        assembly {
-            addr := mload(add(bys, 20))
-        }
     }
 
     function isContract(address addr) internal view returns (bool) {

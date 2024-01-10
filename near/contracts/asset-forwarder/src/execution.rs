@@ -63,38 +63,32 @@ impl AssetForwarder {
             1 => {
                 // iDeposit
                 let ideposit_args = decode_ideposit(amount, payload);
-                if ideposit_args.src_token == self.native_token {
-                    sender_id = env::predecessor_account_id();
-                }
                 Self::i_deposit(
                     self,
-                    ideposit_args.partner_id,
-                    ideposit_args.dest_chain_id_bytes,
+                    ideposit_args.deposit_data.partner_id,
+                    ideposit_args.deposit_data.dest_chain_id_bytes,
                     ideposit_args.recipient,
-                    ideposit_args.src_token,
-                    ideposit_args.amount,
-                    ideposit_args.dest_amount,
+                    ideposit_args.deposit_data.src_token,
+                    ideposit_args.deposit_data.amount,
+                    ideposit_args.deposit_data.dest_amount,
                     ideposit_args.dest_token,
-                    sender_id,
+                    ideposit_args.deposit_data.refund_recipient,
                 )
             }
             2 => {
                 // iDepositWithMessage
                 let ideposit_args = decode_ideposit_with_message(amount, payload);
-                if ideposit_args.src_token == self.native_token {
-                    sender_id = env::predecessor_account_id();
-                }
                 Self::i_deposit_with_message(
                     self,
-                    ideposit_args.partner_id,
-                    ideposit_args.dest_chain_id_bytes,
+                    ideposit_args.deposit_data.partner_id,
+                    ideposit_args.deposit_data.dest_chain_id_bytes,
                     ideposit_args.recipient,
-                    ideposit_args.src_token,
-                    ideposit_args.amount,
-                    ideposit_args.dest_amount,
+                    ideposit_args.deposit_data.src_token,
+                    ideposit_args.deposit_data.amount,
+                    ideposit_args.deposit_data.dest_amount,
                     ideposit_args.dest_token,
                     ideposit_args.message,
-                    sender_id,
+                    ideposit_args.deposit_data.refund_recipient,
                 )
             }
             3 => {
@@ -155,7 +149,7 @@ impl AssetForwarder {
         amount: U128,
         dest_amount: U128,
         dest_token: Vec<u8>,
-        sender_id: AccountId,
+        refund_recipient: AccountId,
     ) -> PromiseOrValue<U128> {
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
@@ -168,7 +162,7 @@ impl AssetForwarder {
                 deposit_id: new_nonce,
                 src_token: src_token.clone(),
                 recipient,
-                depositor: sender_id,
+                refund_recipient,
                 dest_token,
             }]));
         if src_token == self.native_token {
@@ -198,7 +192,7 @@ impl AssetForwarder {
         dest_amount: U128,
         dest_token: Vec<u8>,
         message: Vec<u8>,
-        sender_id: AccountId,
+        refund_recipient: AccountId,
     ) -> PromiseOrValue<U128> {
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
@@ -212,7 +206,7 @@ impl AssetForwarder {
                     deposit_id: new_nonce,
                     src_token: src_token.clone(),
                     recipient,
-                    depositor: sender_id,
+                    refund_recipient,
                     dest_token,
                     message,
                 },
@@ -394,12 +388,12 @@ impl AssetForwarder {
                 let funds_paid_event: EventLog = EventLog::new(FundsPaid(vec![FundsPaidEvent {
                     message_hash: msg_hash,
                     forwarder: token_payer,
-                    forwarder_router_address,
                     nonce: new_nonce,
                     deposit_id,
                     src_chain_id,
                     dest_token,
                     dest_amount,
+                    forwarder_router_address,
                 }]));
                 env::log_str(&funds_paid_event.to_string());
                 PromiseOrValue::Value(U128::from(0))
@@ -615,9 +609,9 @@ impl AssetForwarder {
             EventLog::new(FundsPaidWithMessage(vec![FundsPaidWithMessageEvent {
                 message_hash: msg_hash,
                 forwarder: token_payer,
-                forwarder_router_address,
                 nonce: new_nonce,
                 exec_data,
+                forwarder_router_address,
                 exec_flag,
                 deposit_id: relay_data.deposit_id,
                 src_chain_id: relay_data.src_chain_id,
