@@ -1,0 +1,63 @@
+[package]
+name = "asset-forwarder"
+version = "0.1.0"
+authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
+edition = "2021"
+description = "Asset Forwarder implementation for the substrate based chains"
+repository = "https://github.com/router-protocol/asset-forwarder-contracts.git"
+
+[dependencies]
+ink = { version = "4.3", default-features = false }
+scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
+    "derive",
+] }
+scale-info = { version = "2.6", default-features = false, features = [
+    "derive",
+], optional = true }
+ethabi = { version = "18.0.0", default-features = false }
+hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
+
+# sp-core = { version = "27.0.0", default-features = false, features = [
+#     "full_crypto",
+# ] }
+# sp-core = "27.0.0"
+# hex = "0.4.3"
+# secp256k1 = "0.28.0"
+
+[lib]
+path = "src/lib.rs"
+# crate-type = [
+#     # Used for normal contract Wasm blobs.
+#     "cdylib",
+# ]
+
+[dev-dependencies]
+ink_e2e = "4.2.0"
+rand = "0.8.5"
+k256 = "0.13.2"
+rand_core = "0.6.4"
+crypto = { version = "0.5.1", default-features = false, features = [
+    "digest",
+    "universal-hash",
+    "cipher",
+] }
+sha2 = "0.10.8"
+ethers = "2.0"
+# token = { path = "../token", default-features = false, features = [
+#     "ink-as-dependency",
+# ] }
+
+
+[profile.release]
+# debug = true
+# opt-level = 3
+# rpath = false
+# lto = true
+# # TODO: change the following false to true
+overflow-checks = false
+
+[features]
+default = ["std"]
+std = ["ink/std", "scale/std", "scale-info/std"]
+ink-as-dependency = []
+e2e-tests = []
