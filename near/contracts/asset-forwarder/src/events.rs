@@ -61,7 +61,7 @@ pub struct FundsDepositedEvent {
     pub deposit_id: U128,
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
-    pub depositor: AccountId,
+    pub refund_recipient: AccountId,
     pub dest_token: Vec<u8>,
 }
 
@@ -72,7 +72,6 @@ pub struct FundsPaidEvent {
     pub forwarder: AccountId,
     pub nonce: U128,
     pub deposit_id: U128,
-    pub forwarder_router_address: String,
     pub src_chain_id: Bytes32,
     pub dest_token: AccountId,
     pub dest_amount: U128,
@@ -88,7 +87,7 @@ pub struct FundsDepositedWithMessageEvent {
     pub deposit_id: U128,
     pub src_token: AccountId,
     pub recipient: Vec<u8>,
-    pub depositor: AccountId,
+    pub refund_recipient: AccountId,
     pub dest_token: Vec<u8>,
     pub message: Vec<u8>,
 }
@@ -111,7 +110,6 @@ pub struct FundsPaidWithMessageEvent {
     pub forwarder: AccountId,
     pub nonce: U128,
     pub deposit_id: U128,
-    pub forwarder_router_address: String,
     pub exec_flag: bool,
     pub exec_data: Vec<u8>,
     pub src_chain_id: Bytes32,

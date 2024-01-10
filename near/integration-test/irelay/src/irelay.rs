@@ -193,6 +193,7 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
         vec![asset_forwarder.id(), recipient_account.id()],
     )
     .await?;
+
     mint_token(
         worker,
         &token,
@@ -203,7 +204,6 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -211,12 +211,10 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
         dest_token: token.id().to_owned(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
     let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
-
     let exec_record_before: serde_json::Value =
         get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
-
     root_account
         .call(token.id(), "ft_transfer_call")
         .args_json(json!({
@@ -240,9 +238,7 @@ async fn test_i_relay(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyhow::Er
     if !exec_record_after.as_bool().unwrap() {
         return anyhow::Result::Err(anyhow::format_err!("exec_record_after is false"));
     }
-
     println!("      Passed ✅ test_i_relay");
-
     Ok(())
 }
 
@@ -349,7 +345,6 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -357,7 +352,7 @@ async fn cannot_relay_again(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         dest_token: token.id().to_owned(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
     let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
 
     let exec_record_before: serde_json::Value =
@@ -474,7 +469,6 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -482,7 +476,7 @@ async fn cannot_relay_if_dest_token_is_not_relayed_token(
         dest_token: token.id().to_owned(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
 
     let user_ft_balance_before: serde_json::Value =
         get_ft_balance(worker, &token, root_account_id).await?;
@@ -525,7 +519,6 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -533,7 +526,7 @@ async fn test_i_relay_native(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         dest_token: AccountId::from_str("native").unwrap(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
     let msg_hash: Bytes32 = get_msg_hash(relay_data, asset_forwarder.id().to_owned());
     let exec_record_before: serde_json::Value =
         get_exec_record(worker, &asset_forwarder, msg_hash.clone()).await?;
@@ -639,7 +632,6 @@ async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -647,7 +639,7 @@ async fn cannot_relay_native_again(worker: &Worker<Sandbox>) -> anyhow::Result<(
         dest_token: AccountId::from_str("native").unwrap(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
 
     let res = root_account
         .call(asset_forwarder.id(), "ft_on_transfer")
@@ -699,7 +691,6 @@ async fn cannot_relay_near_with_ft_address(
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = recipient_account.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayData = RelayData {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -707,7 +698,7 @@ async fn cannot_relay_near_with_ft_address(
         dest_token: AccountId::from_str("non-native").unwrap(),
         recipient,
     };
-    let msg = get_irelay_payload(U128(4), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_payload(U128(4), relay_data.clone());
     let res = root_account
         .call(asset_forwarder.id(), "ft_on_transfer")
         .args_json(json!({
@@ -846,8 +837,8 @@ async fn deploy_token(
                 "name": token_name,
                 "symbol": token_symbol,
                 "decimals": token_decimals,
-                "mint_to":mint_to,
                 "supply":supply,
+                "mint_to":mint_to,
                 "owner":root_account.id()
         }))
         .transact()
@@ -958,11 +949,7 @@ fn get_irelay_message_msg_hash(
     return bytes32(env::keccak256(&encoded_data)).unwrap();
 }
 
-fn get_irelay_payload(
-    tx_type: U128,
-    relay_data: RelayData,
-    forwarder_router_address: String,
-) -> Vec<u8> {
+fn get_irelay_payload(tx_type: U128, relay_data: RelayData) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
     let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
@@ -974,20 +961,11 @@ fn get_irelay_payload(
         dest_token,
         recipient_token,
     ]);
-    let forwarder_router_address_token: Token = Token::String(forwarder_router_address);
 
-    encode(&[
-        request_type_token,
-        relay_data_token,
-        forwarder_router_address_token,
-    ])
+    encode(&[request_type_token, relay_data_token])
 }
 
-fn get_irelay_message_payload(
-    tx_type: U128,
-    relay_data: RelayDataMessage,
-    forwarder_router_address: String,
-) -> Vec<u8> {
+fn get_irelay_message_payload(tx_type: U128, relay_data: RelayDataMessage) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
     let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
@@ -1003,13 +981,7 @@ fn get_irelay_message_payload(
         msg_token,
     ]);
 
-    let forwarder_router_address_token: Token = Token::String(forwarder_router_address);
-
-    encode(&[
-        request_type_token,
-        relay_data_token,
-        forwarder_router_address_token,
-    ])
+    encode(&[request_type_token, relay_data_token])
 }
 
 fn bytes32(vec_u8: Vec<u8>) -> Result<[u8; 32], String> {
@@ -1054,7 +1026,6 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = message_handler.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let relay_data: RelayDataMessage = RelayDataMessage {
         amount: U128(amount),
         src_chain_id: Bytes32::from(CHAIN_ID_VEC),
@@ -1063,7 +1034,7 @@ async fn test_irelay_message(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         recipient,
         message: vec![1, 2, 3, 4, 5, 6, 7, 8, 9],
     };
-    let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_message_payload(U128(5), relay_data.clone());
     let msg_hash: Bytes32 =
         get_irelay_message_msg_hash(relay_data, asset_forwarder.id().to_owned());
 
@@ -1109,7 +1080,6 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
 
     let amount = 1000000_u128;
     let recipient: Vec<u8> = message_handler.id().as_bytes().to_vec();
-    let forwarder_address = "forwarder_address".to_string();
     let message: Vec<u8> = vec![1, 2, 3, 4, 5];
 
     let relay_data: RelayDataMessage = RelayDataMessage {
@@ -1120,7 +1090,7 @@ async fn test_irelay_message_native(worker: &Worker<Sandbox>) -> anyhow::Result<
         recipient,
         message,
     };
-    let msg = get_irelay_message_payload(U128(5), relay_data.clone(), forwarder_address);
+    let msg = get_irelay_message_payload(U128(5), relay_data.clone());
     let msg_hash: Bytes32 =
         get_irelay_message_msg_hash(relay_data, asset_forwarder.id().to_owned());
     let exec_record_before: serde_json::Value =

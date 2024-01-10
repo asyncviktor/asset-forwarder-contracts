@@ -1,7 +1,8 @@
 use std::str::FromStr;
 
 use crate::types::{
-    Bytes32, IDepositArgs, IDepositInfoUpdateArgs, IDepositMessageArgs, RelayData, RelayDataMessage,
+    Bytes32, DepositData, IDepositArgs, IDepositInfoUpdateArgs, IDepositMessageArgs, RelayData,
+    RelayDataMessage,
 };
 use near_sdk::{env, json_types::U128, AccountId};
 use router_wasm_bindings::ethabi::{decode, ParamType, Token};
@@ -10,7 +11,7 @@ pub(crate) fn add_u128(a: U128, b: U128) -> U128 {
     U128::from(u128::from(a) + u128::from(b))
 }
 
-pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData, String) {
+pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> RelayData {
     let decoded_data = decode(
         &[
             ParamType::Uint(64),
@@ -20,7 +21,6 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
             ]),
-            ParamType::String,
         ],
         &payload,
     );
@@ -80,22 +80,16 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData,
     }
     let recipient: Vec<u8> = recipient.unwrap();
 
-    let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
-    let relay_data: RelayData = RelayData {
+    return RelayData {
         amount,
         src_chain_id,
         deposit_id,
         dest_token,
         recipient,
     };
-
-    return (relay_data, forwarder_router_address);
 }
 
-pub(crate) fn decode_irelay_with_message(
-    amount: U128,
-    payload: Vec<u8>,
-) -> (RelayDataMessage, String) {
+pub(crate) fn decode_irelay_with_message(amount: U128, payload: Vec<u8>) -> RelayDataMessage {
     let decoded_data = decode(
         &[
             ParamType::Uint(64),
@@ -106,7 +100,6 @@ pub(crate) fn decode_irelay_with_message(
                 ParamType::Bytes,          //recipient
                 ParamType::Bytes,          //message
             ]),
-            ParamType::String,
         ],
         &payload,
     );
@@ -177,8 +170,8 @@ pub(crate) fn decode_irelay_with_message(
         env::panic_str(&format_str);
     }
     let message: Vec<u8> = message.unwrap();
-    let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
-    let relay_data: RelayDataMessage = RelayDataMessage {
+
+    return RelayDataMessage {
         amount,
         src_chain_id,
         deposit_id,
@@ -186,21 +179,65 @@ pub(crate) fn decode_irelay_with_message(
         recipient,
         message,
     };
+}
 
-    return (relay_data, forwarder_router_address);
+pub(crate) fn get_deposit_data(deposit_data_tuple: Vec<Token>, amount: U128) -> DepositData {
+    // partner_id
+    let partner_id = U128(deposit_data_tuple[0].clone().into_uint().unwrap().as_u128());
+    // dest_amount
+    let dest_amount = U128(deposit_data_tuple[1].clone().into_uint().unwrap().as_u128());
+
+    // src_token
+    let res = AccountId::from_str(&deposit_data_tuple[2].clone().into_string().unwrap());
+    if res.is_err() {
+        let format_str: String = format!("deposit: error in getting src token");
+        env::panic_str(&format_str);
+    }
+    let src_token = res.unwrap();
+
+    // refund_recipient
+    let res = AccountId::from_str(&deposit_data_tuple[3].clone().into_string().unwrap());
+    if res.is_err() {
+        let format_str: String = format!("deposit: error in getting refund_recipient");
+        env::panic_str(&format_str);
+    }
+    let refund_recipient = res.unwrap();
+
+    //dest_chain_id_bytes
+    let res: Option<Vec<u8>> = deposit_data_tuple[4].clone().into_fixed_bytes();
+    let res: Result<Bytes32, Vec<u8>> = res.unwrap().try_into();
+    if res.is_err() {
+        let format_str: String = format!(
+            "deposit: dest_chain_id_bytes is invalid. Error in getting dest_chain_id_bytes: {:?}",
+            res.unwrap_err()
+        );
+        env::panic_str(&format_str);
+    }
+    let dest_chain_id_bytes: Bytes32 = res.unwrap();
+    DepositData {
+        partner_id,
+        dest_chain_id_bytes,
+        src_token,
+        amount,
+        dest_amount,
+        refund_recipient,
+    }
 }
 
 pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
-    // partner_id, dest_chain_id_bytes: Bytes32, recipient: Vec<u8>, dest_amount: U128
+    // partner_id, dest_chain_id_bytes: Bytes32, recipient: Vec<u8>, dest_amount: U128, refund_recipient: String
     let decoded_data = decode(
         &[
-            ParamType::Uint(64),       // request_type
-            ParamType::Uint(128),      // partner_id
-            ParamType::FixedBytes(32), // dest_chain_id_bytes
-            ParamType::Bytes,          // recipient
-            ParamType::String,         // src_token
-            ParamType::Uint(256),      // dest_amount
-            ParamType::Bytes,          // dest_token
+            ParamType::Uint(64), // request_type
+            ParamType::Tuple(vec![
+                ParamType::Uint(128),      // partner_id
+                ParamType::Uint(256),      // dest_amount
+                ParamType::String,         // src_token
+                ParamType::String,         // refund_recipient
+                ParamType::FixedBytes(32), // dest_chain_id_bytes
+            ]),
+            ParamType::Bytes, // dest_token
+            ParamType::Bytes, // recipient
         ],
         &payload,
     );
@@ -210,45 +247,37 @@ pub(crate) fn decode_ideposit(amount: U128, payload: Vec<u8>) -> IDepositArgs {
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();
-    let dest_chain_id_bytes: Option<Vec<u8>> = decoded_data[2].clone().into_fixed_bytes();
-    let dest_chain_id_bytes: Result<Bytes32, Vec<u8>> = dest_chain_id_bytes.unwrap().try_into();
-    if dest_chain_id_bytes.is_err() {
-        let format_str: String = format!(
-            "deposit: dest_chain_id_bytes is invalid. Error in getting dest_chain_id_bytes: {:?}",
-            dest_chain_id_bytes.unwrap_err()
-        );
-        env::panic_str(&format_str);
-    }
-    let dest_chain_id_bytes: Bytes32 = dest_chain_id_bytes.unwrap();
-    let partner_id = U128(decoded_data[1].clone().into_uint().unwrap().as_u128());
-    let recipient = decoded_data[3].clone().into_bytes();
-    if recipient.is_none() {
-        let format_str: String = format!("deposit: error in getting recipient");
-        env::panic_str(&format_str);
-    }
-    let recipient = recipient.unwrap();
-    let src_token = AccountId::from_str(&decoded_data[4].clone().into_string().unwrap());
-    if src_token.is_err() {
-        let format_str: String = format!("deposit: error in getting src token");
-        env::panic_str(&format_str);
-    }
-    let src_token = src_token.unwrap();
-    let dest_amount = U128(decoded_data[5].clone().into_uint().unwrap().as_u128());
 
-    let dest_token = decoded_data[6].clone().into_bytes();
-    if dest_token.is_none() {
+    // deposit_data_tuple
+    let res = decoded_data[1].clone().into_tuple();
+    if res.is_none() {
+        let format_str: String = format!("deposit: error in getting deposit data tuple");
+        env::panic_str(&format_str);
+    }
+    let deposit_data_tuple = res.unwrap();
+
+    //deposit_data
+    let deposit_data = get_deposit_data(deposit_data_tuple, amount);
+
+    //dest_token
+    let res = decoded_data[2].clone().into_bytes();
+    if res.is_none() {
         let format_str: String = format!("deposit: error in getting dest_token");
         env::panic_str(&format_str);
     }
-    let dest_token: Vec<u8> = dest_token.unwrap();
+    let dest_token: Vec<u8> = res.unwrap();
+
+    //recipient
+    let res = decoded_data[3].clone().into_bytes();
+    if res.is_none() {
+        let format_str: String = format!("deposit: error in getting recipient");
+        env::panic_str(&format_str);
+    }
+    let recipient = res.unwrap();
 
     return IDepositArgs {
-        partner_id,
-        dest_chain_id_bytes,
+        deposit_data,
         recipient,
-        src_token,
-        amount,
-        dest_amount,
         dest_token,
     };
 }
@@ -257,64 +286,59 @@ pub(crate) fn decode_ideposit_with_message(amount: U128, payload: Vec<u8>) -> ID
     // partner_id, dest_chain_id_bytes: Bytes32, recipient: Vec<u8>, dest_amount: U128, message: Vec<u8>
     let decoded_data = decode(
         &[
-            ParamType::Uint(64),       // request_type
-            ParamType::Uint(128),      // partner_id
-            ParamType::FixedBytes(32), // dest_chain_id_bytes
-            ParamType::Bytes,          // recipient
-            ParamType::String,         // src_token
-            ParamType::Uint(256),      // dest_amount
-            ParamType::Bytes,          // dest_token
-            ParamType::Bytes,          // message
+            ParamType::Uint(64), // request_type
+            ParamType::Tuple(vec![
+                ParamType::Uint(128),      // partner_id
+                ParamType::Uint(256),      // dest_amount
+                ParamType::String,         // src_token
+                ParamType::String,         // refund_recipient
+                ParamType::FixedBytes(32), // dest_chain_id_bytes
+            ]),
+            ParamType::Bytes, // dest_token
+            ParamType::Bytes, // recipient
+            ParamType::Bytes, // message
         ],
         &payload,
     );
 
     if decoded_data.is_err() {
-        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token, dest_amount and message. Error in decoding: {:?}", decoded_data.unwrap_err());
+        let format_str: String = format!("deposit: could not decode payload into request_type,partner_id, dest_chain_id_bytes, recipient,src_token, dest_amount and dest_token. Error in decoding: {:?}", decoded_data.unwrap_err());
         env::panic_str(&format_str);
     }
     let decoded_data = decoded_data.unwrap();
-    let dest_chain_id_bytes: Option<Vec<u8>> = decoded_data[2].clone().into_fixed_bytes();
-    let dest_chain_id_bytes: Result<Bytes32, Vec<u8>> = dest_chain_id_bytes.unwrap().try_into();
-    if dest_chain_id_bytes.is_err() {
-        let format_str: String = format!(
-            "deposit: dest_chain_id_bytes is invalid. Error in getting dest_chain_id_bytes: {:?}",
-            dest_chain_id_bytes.unwrap_err()
-        );
-        env::panic_str(&format_str);
-    }
-    let dest_chain_id_bytes: Bytes32 = dest_chain_id_bytes.unwrap();
-    let partner_id = U128(decoded_data[1].clone().into_uint().unwrap().as_u128());
-    let recipient = decoded_data[3].clone().into_bytes();
-    if recipient.is_none() {
-        let format_str: String = format!("deposit: error in getting recipient");
-        env::panic_str(&format_str);
-    }
-    let recipient = recipient.unwrap();
-    let src_token = AccountId::from_str(&decoded_data[4].clone().into_string().unwrap());
-    if src_token.is_err() {
-        let format_str: String = format!("deposit: error in getting src token");
-        env::panic_str(&format_str);
-    }
-    let src_token = src_token.unwrap();
-    let dest_amount = U128(decoded_data[5].clone().into_uint().unwrap().as_u128());
 
-    let dest_token = decoded_data[6].clone().into_bytes();
-    if dest_token.is_none() {
+    let res = decoded_data[1].clone().into_tuple();
+    if res.is_none() {
+        let format_str: String = format!("deposit: error in getting deposit data tuple");
+        env::panic_str(&format_str);
+    }
+    let deposit_data_tuple = res.unwrap();
+
+    //deposit_data
+    let deposit_data = get_deposit_data(deposit_data_tuple, amount);
+
+    //dest_token
+    let res = decoded_data[2].clone().into_bytes();
+    if res.is_none() {
         let format_str: String = format!("deposit: error in getting dest_token");
         env::panic_str(&format_str);
     }
-    let dest_token: Vec<u8> = dest_token.unwrap();
+    let dest_token: Vec<u8> = res.unwrap();
 
-    let message = decoded_data[7].clone().into_bytes().unwrap();
+    //recipient
+    let res = decoded_data[3].clone().into_bytes();
+    if res.is_none() {
+        let format_str: String = format!("deposit: error in getting recipient");
+        env::panic_str(&format_str);
+    }
+    let recipient = res.unwrap();
+
+    // message
+    let message = decoded_data[4].clone().into_bytes().unwrap();
 
     return IDepositMessageArgs {
-        partner_id,
-        dest_chain_id_bytes,
+        deposit_data,
         recipient,
-        src_token,
-        amount,
-        dest_amount,
         dest_token,
         message,
     };

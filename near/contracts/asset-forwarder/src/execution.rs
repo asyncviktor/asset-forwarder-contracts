@@ -63,38 +63,32 @@ impl AssetForwarder {
             1 => {
                 // iDeposit
                 let ideposit_args = decode_ideposit(amount, payload);
-                if ideposit_args.src_token == self.native_token {
-                    sender_id = env::predecessor_account_id();
-                }
                 Self::i_deposit(
                     self,
-                    ideposit_args.partner_id,
-                    ideposit_args.dest_chain_id_bytes,
+                    ideposit_args.deposit_data.partner_id,
+                    ideposit_args.deposit_data.dest_chain_id_bytes,
                     ideposit_args.recipient,
-                    ideposit_args.src_token,
-                    ideposit_args.amount,
-                    ideposit_args.dest_amount,
+                    ideposit_args.deposit_data.src_token,
+                    ideposit_args.deposit_data.amount,
+                    ideposit_args.deposit_data.dest_amount,
                     ideposit_args.dest_token,
-                    sender_id,
+                    ideposit_args.deposit_data.refund_recipient,
                 )
             }
             2 => {
                 // iDepositWithMessage
                 let ideposit_args = decode_ideposit_with_message(amount, payload);
-                if ideposit_args.src_token == self.native_token {
-                    sender_id = env::predecessor_account_id();
-                }
                 Self::i_deposit_with_message(
                     self,
-                    ideposit_args.partner_id,
-                    ideposit_args.dest_chain_id_bytes,
+                    ideposit_args.deposit_data.partner_id,
+                    ideposit_args.deposit_data.dest_chain_id_bytes,
                     ideposit_args.recipient,
-                    ideposit_args.src_token,
-                    ideposit_args.amount,
-                    ideposit_args.dest_amount,
+                    ideposit_args.deposit_data.src_token,
+                    ideposit_args.deposit_data.amount,
+                    ideposit_args.deposit_data.dest_amount,
                     ideposit_args.dest_token,
                     ideposit_args.message,
-                    sender_id,
+                    ideposit_args.deposit_data.refund_recipient,
                 )
             }
             3 => {
@@ -118,11 +112,11 @@ impl AssetForwarder {
                     env::prepaid_gas() >= GAS_FOR_IRELAY_WITHOUT_MESSAGE,
                     "More gas is required"
                 );
-                let (relay_data, forwarder_router_address) = decode_i_relay_args(amount, payload);
+                let relay_data = decode_i_relay_args(amount, payload);
                 if relay_data.dest_token == self.native_token {
                     sender_id = env::predecessor_account_id();
                 }
-                return Self::i_relay(self, relay_data, forwarder_router_address, sender_id);
+                return Self::i_relay(self, relay_data, sender_id);
             }
             5 => {
                 // iRelayMessage
@@ -134,12 +128,11 @@ impl AssetForwarder {
                         GAS_FOR_IRELAY_WITH_MESSAGE.0
                     )
                 );
-                let (relay_data, forwarder_router_address) =
-                    decode_irelay_with_message(amount, payload);
+                let relay_data = decode_irelay_with_message(amount, payload);
                 if relay_data.dest_token == self.native_token {
                     sender_id = env::predecessor_account_id();
                 }
-                Self::i_relay_with_message(self, relay_data, forwarder_router_address, sender_id)
+                Self::i_relay_with_message(self, relay_data, sender_id)
             }
             _ => env::panic_str("ft_on_transfer: invalid request_type"),
         }
@@ -155,7 +148,7 @@ impl AssetForwarder {
         amount: U128,
         dest_amount: U128,
         dest_token: Vec<u8>,
-        sender_id: AccountId,
+        refund_recipient: AccountId,
     ) -> PromiseOrValue<U128> {
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
@@ -168,7 +161,7 @@ impl AssetForwarder {
                 deposit_id: new_nonce,
                 src_token: src_token.clone(),
                 recipient,
-                depositor: sender_id,
+                refund_recipient,
                 dest_token,
             }]));
         if src_token == self.native_token {
@@ -198,7 +191,7 @@ impl AssetForwarder {
         dest_amount: U128,
         dest_token: Vec<u8>,
         message: Vec<u8>,
-        sender_id: AccountId,
+        refund_recipient: AccountId,
     ) -> PromiseOrValue<U128> {
         let new_nonce: U128 = add_u128(self.deposit_nonce, U128::from(1));
         self.deposit_nonce = new_nonce.clone();
@@ -212,7 +205,7 @@ impl AssetForwarder {
                     deposit_id: new_nonce,
                     src_token: src_token.clone(),
                     recipient,
-                    depositor: sender_id,
+                    refund_recipient,
                     dest_token,
                     message,
                 },
@@ -282,12 +275,7 @@ impl AssetForwarder {
     }
 
     #[payable]
-    fn i_relay(
-        &mut self,
-        relay_data: RelayData,
-        forwarder_router_address: String,
-        sender_id: AccountId,
-    ) -> PromiseOrValue<U128> {
+    fn i_relay(&mut self, relay_data: RelayData, sender_id: AccountId) -> PromiseOrValue<U128> {
         let data: RelayData = relay_data.clone();
         let amount_token: Token = Token::Uint(U256::from(u128::from(data.amount.clone())));
         let src_chain_id_token: Token = Token::FixedBytes(data.src_chain_id.to_vec());
@@ -336,7 +324,6 @@ impl AssetForwarder {
                             relay_data.amount,
                             msg_hash,
                             sender_id,
-                            forwarder_router_address,
                         ),
                 )
                 .into();
@@ -362,7 +349,6 @@ impl AssetForwarder {
                         relay_data.amount,
                         msg_hash,
                         sender_id,
-                        forwarder_router_address,
                     ),
             )
             .into()
@@ -377,7 +363,6 @@ impl AssetForwarder {
         dest_amount: U128,
         msg_hash: Bytes32,
         token_payer: AccountId,
-        forwarder_router_address: String,
     ) -> PromiseOrValue<U128> {
         match env::promise_result(0) {
             PromiseResult::NotReady => {
@@ -394,7 +379,6 @@ impl AssetForwarder {
                 let funds_paid_event: EventLog = EventLog::new(FundsPaid(vec![FundsPaidEvent {
                     message_hash: msg_hash,
                     forwarder: token_payer,
-                    forwarder_router_address,
                     nonce: new_nonce,
                     deposit_id,
                     src_chain_id,
@@ -428,7 +412,6 @@ impl AssetForwarder {
     fn i_relay_with_message(
         &mut self,
         relay_data: RelayDataMessage,
-        forwarder_router_address: String,
         sender_id: AccountId,
     ) -> PromiseOrValue<U128> {
         let data: RelayDataMessage = relay_data.clone();
@@ -477,12 +460,7 @@ impl AssetForwarder {
                 .then(
                     Self::ext(env::current_account_id())
                         .with_static_gas(GAS_FOR_IRELAY_TRANSFER_CALLBACK)
-                        .irelay_transfer_callback(
-                            relay_data,
-                            msg_hash,
-                            sender_id,
-                            forwarder_router_address,
-                        ),
+                        .irelay_transfer_callback(relay_data, msg_hash, sender_id),
                 )
                 .into();
         }
@@ -500,12 +478,7 @@ impl AssetForwarder {
             .then(
                 Self::ext(env::current_account_id())
                     .with_static_gas(GAS_FOR_IRELAY_TRANSFER_CALLBACK)
-                    .irelay_transfer_callback(
-                        relay_data,
-                        msg_hash,
-                        sender_id,
-                        forwarder_router_address,
-                    ),
+                    .irelay_transfer_callback(relay_data, msg_hash, sender_id),
             )
             .into()
     }
@@ -516,7 +489,6 @@ impl AssetForwarder {
         relay_data: RelayDataMessage,
         msg_hash: Bytes32,
         token_payer: AccountId,
-        forwarder_router_address: String,
     ) -> Promise {
         match env::promise_result(0) {
             PromiseResult::NotReady => {
@@ -545,12 +517,7 @@ impl AssetForwarder {
                     .then(
                         Self::ext(env::current_account_id())
                             .with_static_gas(GAS_FOR_HANDLE_MESSAGE_CALLBACK)
-                            .handle_message_callback(
-                                relay_data,
-                                msg_hash,
-                                token_payer,
-                                forwarder_router_address,
-                            ),
+                            .handle_message_callback(relay_data, msg_hash, token_payer),
                     );
             }
             PromiseResult::Failed => {
@@ -578,7 +545,6 @@ impl AssetForwarder {
         relay_data: RelayDataMessage,
         msg_hash: Bytes32,
         token_payer: AccountId,
-        forwarder_router_address: String,
     ) -> PromiseOrValue<U128> {
         let mut exec_flag: bool = false;
         let mut exec_data: Vec<u8> = vec![];
@@ -615,7 +581,6 @@ impl AssetForwarder {
             EventLog::new(FundsPaidWithMessage(vec![FundsPaidWithMessageEvent {
                 message_hash: msg_hash,
                 forwarder: token_payer,
-                forwarder_router_address,
                 nonce: new_nonce,
                 exec_data,
                 exec_flag,
