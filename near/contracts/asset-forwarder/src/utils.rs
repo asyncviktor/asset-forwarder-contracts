@@ -11,7 +11,7 @@ pub(crate) fn add_u128(a: U128, b: U128) -> U128 {
     U128::from(u128::from(a) + u128::from(b))
 }
 
-pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> RelayData {
+pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> (RelayData, String) {
     let decoded_data = decode(
         &[
             ParamType::Uint(64),
@@ -21,6 +21,7 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> RelayData {
                 ParamType::String,         //dest_token
                 ParamType::Bytes,          //recipient
             ]),
+            ParamType::String,
         ],
         &payload,
     );
@@ -80,16 +81,22 @@ pub(crate) fn decode_i_relay_args(amount: U128, payload: Vec<u8>) -> RelayData {
     }
     let recipient: Vec<u8> = recipient.unwrap();
 
-    return RelayData {
+    let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
+    let relay_data: RelayData = RelayData {
         amount,
         src_chain_id,
         deposit_id,
         dest_token,
         recipient,
     };
+
+    return (relay_data, forwarder_router_address);
 }
 
-pub(crate) fn decode_irelay_with_message(amount: U128, payload: Vec<u8>) -> RelayDataMessage {
+pub(crate) fn decode_irelay_with_message(
+    amount: U128,
+    payload: Vec<u8>,
+) -> (RelayDataMessage, String) {
     let decoded_data = decode(
         &[
             ParamType::Uint(64),
@@ -100,6 +107,7 @@ pub(crate) fn decode_irelay_with_message(amount: U128, payload: Vec<u8>) -> Rela
                 ParamType::Bytes,          //recipient
                 ParamType::Bytes,          //message
             ]),
+            ParamType::String,
         ],
         &payload,
     );
@@ -170,8 +178,8 @@ pub(crate) fn decode_irelay_with_message(amount: U128, payload: Vec<u8>) -> Rela
         env::panic_str(&format_str);
     }
     let message: Vec<u8> = message.unwrap();
-
-    return RelayDataMessage {
+    let forwarder_router_address = decoded_data[2].clone().into_string().unwrap();
+    let relay_data: RelayDataMessage = RelayDataMessage {
         amount,
         src_chain_id,
         deposit_id,
@@ -179,6 +187,8 @@ pub(crate) fn decode_irelay_with_message(amount: U128, payload: Vec<u8>) -> Rela
         recipient,
         message,
     };
+
+    return (relay_data, forwarder_router_address);
 }
 
 pub(crate) fn get_deposit_data(deposit_data_tuple: Vec<Token>, amount: U128) -> DepositData {

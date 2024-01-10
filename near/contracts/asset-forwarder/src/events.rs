@@ -75,6 +75,7 @@ pub struct FundsPaidEvent {
     pub src_chain_id: Bytes32,
     pub dest_token: AccountId,
     pub dest_amount: U128,
+    pub forwarder_router_address: String,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -115,4 +116,5 @@ pub struct FundsPaidWithMessageEvent {
     pub src_chain_id: Bytes32,
     pub dest_token: AccountId,
     pub dest_amount: U128,
+    pub forwarder_router_address: String,
 }
