@@ -562,36 +562,41 @@ pub fn relay(
     let transfer_amount = pay_amount(&info, NATIVE_DENOM);
     let mut incentive = transfer_amount;
 
-    let denom = DENOM_MP.load(deps.storage, &dest_token)?;
-    if is_native(&denom) {
-        if transfer_amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+    let denom_data = DENOM_MP.may_load(deps.storage, &dest_token)?;
+
+    if let Some(denom) = denom_data {
+        if is_native(&denom) {
+            if transfer_amount < amount + relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            }
+
+            incentive -= amount;
+
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient, 
+                amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
+            };
+
+            msgs.push(SubMsg::new(bank_msg));
+        } else if is_ibc(&denom) {
+            if transfer_amount < relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
+            }
+
+            let ibc_transfer_amount = pay_amount(&info, &denom);
+            if ibc_transfer_amount != amount {
+                return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
+            }
+
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient, 
+                amount: vec![Coin{ denom: denom.clone(), amount}],
+            };
+
+            msgs.push(SubMsg::new(bank_msg));
+        } else {
+            return Err(ContractError::Custom { err: "invalid destination token".to_string() })
         }
-
-        incentive -= amount;
-
-        let bank_msg = BankMsg::Send { 
-            to_address: recipient, 
-            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
-        };
-
-        msgs.push(SubMsg::new(bank_msg));
-    } else if is_ibc(&denom) {
-        if transfer_amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
-        }
-
-        let ibc_transfer_amount = pay_amount(&info, &denom);
-        if ibc_transfer_amount != amount {
-            return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
-        }
-
-        let bank_msg = BankMsg::Send { 
-            to_address: recipient, 
-            amount: vec![Coin{ denom: denom.clone(), amount}],
-        };
-
-        msgs.push(SubMsg::new(bank_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
@@ -736,37 +741,41 @@ pub fn relay_with_message(
     let transfer_amount = pay_amount(&info, NATIVE_DENOM);
     let mut incentive = transfer_amount;
 
-    let denom = DENOM_MP.load(deps.storage, &dest_token)?;
+    let denom_data = DENOM_MP.may_load(deps.storage, &dest_token)?;
 
-    if is_native(&denom) {
-        if transfer_amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+    if let Some(denom) = denom_data {
+        if is_native(&denom) {
+            if transfer_amount < amount + relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            }
+    
+            incentive -= amount;
+    
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient.clone(), 
+                amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
+            };
+    
+            msgs.push(SubMsg::new(bank_msg));
+        } else if is_ibc(&denom) {
+            if transfer_amount < relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
+            }
+    
+            let ibc_transfer_amount = pay_amount(&info, &denom);
+            if ibc_transfer_amount != amount {
+                return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
+            }
+    
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient, 
+                amount: vec![Coin{ denom: denom.clone(), amount}],
+            };
+    
+            msgs.push(SubMsg::new(bank_msg));
+        } else {
+            return Err(ContractError::Custom { err: "invalid destination token".to_string() })
         }
-
-        incentive -= amount;
-
-        let bank_msg = BankMsg::Send { 
-            to_address: recipient.clone(), 
-            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
-        };
-
-        msgs.push(SubMsg::new(bank_msg));
-    } else if is_ibc(&denom) {
-        if transfer_amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
-        }
-
-        let ibc_transfer_amount = pay_amount(&info, &denom);
-        if ibc_transfer_amount != amount {
-            return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
-        }
-
-        let bank_msg = BankMsg::Send { 
-            to_address: recipient, 
-            amount: vec![Coin{ denom: denom.clone(), amount}],
-        };
-
-        msgs.push(SubMsg::new(bank_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });

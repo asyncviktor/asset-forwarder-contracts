@@ -148,6 +148,10 @@ pub enum QueryMsg {
     PausedInfo {},
     WrappedAddress {
         token: String,
+    },
+    RelayerIncentive {},
+    TokenDenom {
+        token_addr: String,
     }
 }
 
