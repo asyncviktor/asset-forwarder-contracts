@@ -34,7 +34,7 @@ pub mod types {
         pub src_chain_id: Bytes32,
         pub deposit_id: u128,
         pub dest_token: AccountId,
-        pub recipient: Vec<u8>,
+        pub recipient: InkVec<u8>,
     }
 
     #[derive(Debug, scale::Encode, scale::Decode)]
@@ -44,8 +44,8 @@ pub mod types {
         pub src_chain_id: Bytes32,
         pub deposit_id: u128,
         pub dest_token: AccountId,
-        pub recipient: Vec<u8>,
-        pub message: Vec<u8>,
+        pub recipient: InkVec<u8>,
+        pub message: InkVec<u8>,
     }
 
     /// The Gateway result type.

@@ -8,14 +8,12 @@ repository = "https://github.com/router-protocol/router-gateway-contracts.git"
 
 [dependencies]
 ink = { version = "4.3", default-features = false }
-
 scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
     "derive",
 ] }
 scale-info = { version = "2.5", default-features = false, features = [
     "derive",
 ], optional = true }
-sp-core = "27.0.0"
 
 [dev-dependencies]
 ink_e2e = { version = "4.3" }

@@ -1,10 +1,11 @@
 [workspace]
 members = [
-    # "contracts/asset-forwarder",
-    # "contracts/token",
-    # "contracts/lp-token",
+    "contracts/asset-forwarder",
+    "contracts/token",
+    "contracts/lp-token",
     # "contracts/message-handler",
 ]
+exclude = []
 
 [profile.release]
 codegen-units = 1

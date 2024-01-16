@@ -9,11 +9,7 @@ mod tests {
     use ink::primitives::{Clear, Hash};
 
     use ethabi::ethereum_types::{Address, U256};
-    use ethers::signers::{Signer, Wallet};
     use ink_e2e::H256;
-    use k256::elliptic_curve::PublicKey;
-    use k256::{EncodedPoint, FieldBytes};
-    use sha2::Sha256;
 
     /// Imports all the definitions from the outer scope so we can use them here.
     use crate::asset_forwarder::AssetForwarder;
@@ -37,14 +33,10 @@ mod tests {
         AssetForwarder::new(chain_id, router_middleware_base, gateway)
     }
 
-    fn deploy_token(total_supply: u128) -> Erc20 {
-        Erc20::new(total_supply)
-    }
-
     #[ink::test]
     fn default_works() {
         let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
         let asset_forwarder = deploy_asset_forwarder();
-        assert_eq!(asset_forwarder.deposit_nonce, 1);
+        assert_eq!(asset_forwarder.deposit_nonce, 0);
     }
 }

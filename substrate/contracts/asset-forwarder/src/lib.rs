@@ -133,7 +133,11 @@ pub mod asset_forwarder {
     impl AssetForwarder {
         /// Constructor that initializes the `Gateway Upgradeable Contract`.
         #[ink(constructor, selector = 0x9bae9d5e)]
-        pub fn new(chain_id: String, router_middleware_base: String, gateway: AccountId) -> Self {
+        pub fn new(
+            chain_id: InkString,
+            router_middleware_base: InkString,
+            gateway: AccountId,
+        ) -> Self {
             let owner = Self::env().caller();
             let mut this: AssetForwarder = Self {
                 chain_id,
@@ -281,7 +285,7 @@ pub mod asset_forwarder {
             let contract_address: Token =
                 Token::Bytes(get_account_id_to_vec(&self.env().account_id()).to_vec());
 
-            let encoded_data: Vec<u8> = encode(&[
+            let encoded_data: InkVec<u8> = encode(&[
                 amount_token,
                 src_chain_id_token,
                 deposit_id_token,
@@ -356,7 +360,7 @@ pub mod asset_forwarder {
                 Token::Bytes(get_account_id_to_vec(&self.env().account_id()).to_vec());
             let message_token: Token = Token::Bytes(relay_data.message.clone());
 
-            let encoded_data: Vec<u8> = encode(&[
+            let encoded_data: InkVec<u8> = encode(&[
                 amount_token,
                 src_chain_id_token,
                 deposit_id_token,
@@ -441,7 +445,7 @@ pub mod asset_forwarder {
             request_sender: InkString,
             packet: InkVec<u8>,
             src_chain_id: InkString,
-        ) -> Result<Vec<u8>> {
+        ) -> Result<InkVec<u8>> {
             self.when_not_paused()?;
 
             let (recipient, tokens_array, amounts_array) = decode_ireceive_packet(&packet);
@@ -543,7 +547,7 @@ pub mod asset_forwarder {
         }
 
         #[ink(message)]
-        pub fn set_router_middleware_base(&mut self, router_middleware_base: String) {
+        pub fn set_router_middleware_base(&mut self, router_middleware_base: InkString) {
             let caller = Self::env().caller();
             if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
                 panic!("{}", "set_router_middleware_base: only resource setter");
@@ -554,7 +558,7 @@ pub mod asset_forwarder {
         }
 
         #[ink(message)]
-        pub fn set_chain_id(&mut self, chain_id: String) {
+        pub fn set_chain_id(&mut self, chain_id: InkString) {
             let caller = Self::env().caller();
             if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
                 panic!("{}", "set_chain_id: only resource setter");
