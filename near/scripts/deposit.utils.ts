@@ -43,13 +43,7 @@ export async function isend(
   const msg = abiCoder.encode(
     [
       "uint64",
-      [
-        "uint128", // partner_id
-        "uint256", // dest_amount
-        "string", // src_token
-        "string", // refund_recipient
-        "bytes32", // dest_chain_id_bytes
-      ],
+      "tuple(uint128,uint256,string,string,bytes32)",
       "bytes",
       "bytes",
     ],
@@ -125,13 +119,7 @@ export async function isend_with_message(
   const msg = abiCoder.encode(
     [
       "uint64",
-      [
-        "uint128", // partner_id
-        "uint256", //  dest_amount
-        "string", // src_token
-        "string", // refund_recipient
-        "bytes32", //dest_chain_id_bytes
-      ],
+      "tuple(uint128,uint256,string,string,bytes32)",
       "bytes",
       "bytes",
       "bytes",

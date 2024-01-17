@@ -11,7 +11,7 @@ const homedir = require("os").homedir();
 const CREDENTIALS_DIR = ".near-credentials";
 const CREDENTIALS_PATH = require("path").join(homedir, CREDENTIALS_DIR);
 
-//near contract call-function as-transaction asset_forwarder_1700638787258.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
+//near contract call-function as-transaction asset_forwarder_1705476070120.powxconsensus.testnet storage_deposit json-args 100000000000000000000 prepaid-gas '30 TeraGas' attached-deposit '0 NEAR' sign-as powxconsensus.testnet network-config testnet sign-with-keychain send
 export async function ifn() {
   try {
     let { net, env, contract, type, token, message_handler } =
@@ -42,23 +42,23 @@ export async function ifn() {
     const account = await nearHelper.getAccount();
 
     switch (type) {
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1705476070120.powxconsensus.testnet" --token "token_1705476006928.powxconsensus.testnet" --type "isend"
       case "isend":
         await isend(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_with_message"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1705476070120.powxconsensus.testnet" --token "token_1705476006928.powxconsensus.testnet" --type "isend_with_message"
       case "isend_with_message":
         await isend_with_message(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "isend_info_update"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1705476070120.powxconsensus.testnet" --token "token_1705476006928.powxconsensus.testnet" --type "isend_info_update"
       case "isend_info_update":
         await isend_info_update(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --type "irelay"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1705476070120.powxconsensus.testnet" --token "token_1705476006928.powxconsensus.testnet" --type "irelay"
       case "irelay":
         await irelay(account, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1700638787258.powxconsensus.testnet" --token "token1694100861107.powxconsensus.testnet" --message_handler "message_handler1694711499833.powxconsensus.testnet" --type "irelay_with_message"
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "asset_forwarder_1705476070120.powxconsensus.testnet" --token "token_1705476006928.powxconsensus.testnet" --message_handler "message_handler1694711499833.powxconsensus.testnet" --type "irelay_with_message"
       case "irelay_with_message":
         if (!message_handler)
           throw new Error(
