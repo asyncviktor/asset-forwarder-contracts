@@ -1,32 +1,31 @@
 #![cfg_attr(not(feature = "std"), no_std, no_main)]
 
 mod constants;
+mod helper;
 mod tests;
 mod types;
 mod utils;
 
 #[ink::contract]
 pub mod asset_forwarder {
+    use crate::helper::helper::{call_handle_message, transfer, transfer_from};
     use crate::types::types::{
         Bytes, Bytes32, DepositData, Error, RelayData, RelayDataMessage, Result, RoleData,
     };
     use crate::utils::utils::{
-        decode_ireceive_packet, get_account_id_from_str, get_account_id_to_vec,
-        get_str_from_account_id, keccak256,
+        decode_ireceive_packet, get_account_id_from_vec, get_i_relay_message_msg_hash,
+        get_i_relay_msg_hash, keccak256,
     };
 
+    use crate::constants::{
+        ADMIN_ROLE, MAX_TRANSFER_SIZE, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER,
+    };
     use core::result::Result::Err;
     use core::result::Result::Ok;
-    use core::str::FromStr;
-    use ethabi::ethereum_types::U256;
-    use ethabi::{encode, Token};
-    use ink::env::call::{build_call, ExecutionInput, Selector};
-    use ink::env::{debug_println, set_code_hash, DefaultEnvironment};
+    use ink::env::{debug_println, set_code_hash};
     use ink::prelude::string::String as InkString;
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
-    // use ink::primitives::AccountId;
-    use crate::constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER_ROLE, RESOURCE_SETTER};
     use ink::storage::Mapping;
 
     #[ink(event)]
@@ -77,6 +76,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
+        pub forwarder_router_address: String,
     }
 
     #[ink(event)]
@@ -94,6 +94,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
+        pub forwarder_router_address: String,
     }
 
     /// Event emitted when the valset is updated
@@ -145,12 +146,7 @@ pub mod asset_forwarder {
                     .try_into()
                     .unwrap(),
                 gateway,
-                //TODO: for now keeping it as, need to correct this
-                native_token: [
-                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                    0, 0, 0, 0, 0, 0,
-                ]
-                .into(),
+                native_token: NATIVE_TOKEN.into(),
                 deposit_nonce: 0u128,
                 execute_record: Mapping::default(),
                 roles: Mapping::default(),
@@ -180,42 +176,113 @@ pub mod asset_forwarder {
             this
         }
 
-        #[ink(message, payable)]
-        pub fn i_deposit(&mut self, partner_id: u128, deposit_data: DepositData) -> Result<u128> {
-            self.when_not_paused()?;
+        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        ///  Internal
+        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-            if deposit_data.amount > MAX_TRANSFER_SIZE {
-                return Err(Error::AmountToLarge());
+        fn _transfer_native(&mut self, to: AccountId, amount: u128) -> Result<()> {
+            let res = self.env().transfer(to, amount);
+            if res.is_err() {
+                return Err(Error::NativeTransferFailed());
             }
-            let caller = self.env().caller();
-            if deposit_data.src_token == self.native_token {
+            Ok(())
+        }
+
+        fn _pull_or_transfer(
+            &mut self,
+            token: AccountId,
+            from: AccountId,
+            to: AccountId,
+            amount: u128,
+        ) -> Result<()> {
+            if token == self.native_token {
                 let value = Self::env().transferred_value();
-                if deposit_data.amount != value {
+                if amount != value {
                     return Err(Error::InvalidAmount());
                 }
+                if to != self.env().account_id() {
+                    return self._transfer_native(to, amount);
+                }
+                Ok(())
             } else {
-                build_call::<DefaultEnvironment>()
-                    .call(deposit_data.src_token)
-                    .exec_input(
-                        ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer_from")))
-                            .push_arg(caller)
-                            .push_arg(self.env().account_id())
-                            .push_arg(deposit_data.amount),
-                    )
-                    .returns::<()>()
-                    .invoke();
+                if from == self.env().account_id() {
+                    transfer(token, to, amount)
+                } else {
+                    transfer_from(token, from, to, amount)
+                }
             }
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        ///  Interactions
+        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+        #[ink(message, payable)]
+        pub fn ideposit_info_update(
+            &mut self,
+            src_token: AccountId,
+            fee_amount: u128,
+            deposit_id: u128,
+            initiate_withdrawal: bool,
+        ) -> Result<u128> {
+            self.deposit_nonce = self.deposit_nonce + 1;
+            if initiate_withdrawal {
+                self.env().emit_event(DepositInfoUpdate {
+                    src_token,
+                    fee_amount,
+                    deposit_id,
+                    event_nonce: self.deposit_nonce,
+                    initiate_withdrawal,
+                    depositor: self.env().caller(),
+                });
+                return Ok(self.deposit_nonce);
+            }
+            self.is_in_limit(fee_amount)?;
+
+            self._pull_or_transfer(
+                src_token,
+                self.env().caller(),
+                self.env().account_id(),
+                fee_amount,
+            )?;
+
+            self.env().emit_event(DepositInfoUpdate {
+                src_token,
+                fee_amount,
+                deposit_id,
+                event_nonce: self.deposit_nonce,
+                initiate_withdrawal,
+                depositor: self.env().caller(),
+            });
+            Ok(self.deposit_nonce)
+        }
+
+        #[ink(message, payable)]
+        pub fn i_deposit(
+            &mut self,
+            deposit_data: DepositData,
+            dst_token: Bytes,
+            recipient: Bytes,
+        ) -> Result<u128> {
+            self.when_not_paused()?;
+            self.is_in_limit(deposit_data.amount)?;
+            self._pull_or_transfer(
+                deposit_data.src_token,
+                self.env().caller(),
+                self.env().account_id(),
+                deposit_data.amount,
+            )?;
             self.deposit_nonce = self.deposit_nonce + 1;
             self.env().emit_event(FundsDeposited {
-                partner_id,
+                partner_id: deposit_data.partner_id,
                 amount: deposit_data.amount,
                 dest_chain_id_bytes: deposit_data.dest_chain_id_bytes,
                 dest_amount: deposit_data.dest_amount,
                 deposit_id: self.deposit_nonce,
                 src_token: deposit_data.src_token,
-                recipient: deposit_data.recipient,
-                depositor: Self::env().caller(),
-                dest_token: deposit_data.dest_token,
+                recipient,
+                depositor: deposit_data.refund_recipient,
+                dest_token: dst_token,
             });
             Ok(self.deposit_nonce)
         }
@@ -223,110 +290,51 @@ pub mod asset_forwarder {
         #[ink(message, payable)]
         pub fn i_deposit_message(
             &mut self,
-            partner_id: u128,
             deposit_data: DepositData,
+            dst_token: Bytes,
+            recipient: Bytes,
             message: Bytes,
         ) -> Result<u128> {
             self.when_not_paused()?;
-
-            if deposit_data.amount > MAX_TRANSFER_SIZE {
-                return Err(Error::AmountToLarge());
-            }
-            let caller = self.env().caller();
-            if deposit_data.src_token == self.native_token {
-                let value = Self::env().transferred_value();
-                if deposit_data.amount != value {
-                    return Err(Error::InvalidAmount());
-                }
-            } else {
-                build_call::<DefaultEnvironment>()
-                    .call(deposit_data.src_token)
-                    .exec_input(
-                        ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer_from")))
-                            .push_arg(caller)
-                            .push_arg(self.env().account_id())
-                            .push_arg(deposit_data.amount),
-                    )
-                    .returns::<()>()
-                    .invoke();
-            }
+            self.is_in_limit(deposit_data.amount)?;
+            self._pull_or_transfer(
+                deposit_data.src_token,
+                self.env().caller(),
+                self.env().account_id(),
+                deposit_data.amount,
+            )?;
             self.deposit_nonce = self.deposit_nonce + 1;
             self.env().emit_event(FundsDepositedWithMessage {
-                partner_id,
+                partner_id: deposit_data.partner_id,
                 amount: deposit_data.amount,
                 dest_chain_id_bytes: deposit_data.dest_chain_id_bytes,
                 dest_amount: deposit_data.dest_amount,
                 deposit_id: self.deposit_nonce,
                 src_token: deposit_data.src_token,
-                recipient: deposit_data.recipient,
-                depositor: Self::env().caller(),
-                dest_token: deposit_data.dest_token,
+                recipient,
+                depositor: deposit_data.refund_recipient,
+                dest_token: dst_token,
                 message,
             });
             Ok(self.deposit_nonce)
         }
 
         #[ink(message, payable)]
-        pub fn i_relay(&mut self, relay_data: RelayData) -> Result<u128> {
+        pub fn i_relay(
+            &mut self,
+            relay_data: RelayData,
+            forwarder_router_address: String,
+        ) -> Result<u128> {
             self.when_not_paused()?;
+            self.is_in_limit(relay_data.amount.clone())?;
 
-            if relay_data.amount > MAX_TRANSFER_SIZE {
-                return Err(Error::AmountToLarge());
-            }
-
-            let amount_token: Token =
-                Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
-            let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
-            let deposit_id_token: Token =
-                Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
-            let dest_token: Token =
-                Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-            let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-            let contract_address: Token =
-                Token::Bytes(get_account_id_to_vec(&self.env().account_id()).to_vec());
-
-            let encoded_data: InkVec<u8> = encode(&[
-                amount_token,
-                src_chain_id_token,
-                deposit_id_token,
-                dest_token,
-                recipient_token,
-                contract_address,
-            ]);
-
-            let msg_hash = keccak256(&encoded_data).try_into();
-            if msg_hash.is_err() {
-                return Err(Error::MessageHashCalculateError());
-            }
-            let msg_hash: Bytes32 = msg_hash.unwrap();
-            let exec_record: bool = self.get_execute_record(msg_hash.clone());
-            if exec_record {
-                return Err(Error::AlreadyExecuted());
-            }
+            let msg_hash: Bytes32 = get_i_relay_msg_hash(&relay_data, &self.env().account_id())?;
+            self.is_not_executed(msg_hash.clone())?;
 
             let caller = self.env().caller();
-            if relay_data.dest_token == self.native_token {
-                let value = Self::env().transferred_value();
-                if relay_data.amount != value {
-                    return Err(Error::InvalidAmount());
-                }
-                let recipient: [u8; 32] = relay_data.recipient.try_into().unwrap();
-                let recipient = AccountId::from(recipient);
-                let res = self.env().transfer(recipient, relay_data.amount);
-                if res.is_err() {
-                    return Err(Error::TransferFailed());
-                }
-            } else {
-                build_call::<DefaultEnvironment>()
-                    .call(relay_data.dest_token)
-                    .exec_input(
-                        ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer")))
-                            .push_arg(self.env().account_id())
-                            .push_arg(relay_data.amount),
-                    )
-                    .returns::<()>()
-                    .invoke();
-            }
+            let recipient = get_account_id_from_vec(relay_data.recipient)?;
+            self._pull_or_transfer(relay_data.dest_token, caller, recipient, relay_data.amount)?;
+
             self.deposit_nonce = self.deposit_nonce + 1;
             self.env().emit_event(FundsPaid {
                 message_hash: msg_hash,
@@ -336,93 +344,33 @@ pub mod asset_forwarder {
                 src_chain_id: relay_data.src_chain_id,
                 dest_token: relay_data.dest_token,
                 dest_amount: relay_data.amount,
+                forwarder_router_address,
             });
             Ok(self.deposit_nonce)
         }
 
         #[ink(message, payable)]
-        pub fn i_relay_message(&mut self, relay_data: RelayDataMessage) -> Result<u128> {
+        pub fn i_relay_message(
+            &mut self,
+            relay_data: RelayDataMessage,
+            forwarder_router_address: String,
+        ) -> Result<u128> {
             self.when_not_paused()?;
+            self.is_in_limit(relay_data.amount.clone())?;
 
-            if relay_data.amount > MAX_TRANSFER_SIZE {
-                return Err(Error::AmountToLarge());
-            }
-
-            let amount_token: Token =
-                Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
-            let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
-            let deposit_id_token: Token =
-                Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
-            let dest_token: Token =
-                Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-            let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-            let contract_address: Token =
-                Token::Bytes(get_account_id_to_vec(&self.env().account_id()).to_vec());
-            let message_token: Token = Token::Bytes(relay_data.message.clone());
-
-            let encoded_data: InkVec<u8> = encode(&[
-                amount_token,
-                src_chain_id_token,
-                deposit_id_token,
-                dest_token,
-                recipient_token,
-                contract_address,
-                message_token,
-            ]);
-
-            let msg_hash = keccak256(&encoded_data).try_into();
-            if msg_hash.is_err() {
-                return Err(Error::MessageHashCalculateError());
-            }
-            let msg_hash: Bytes32 = msg_hash.unwrap();
-            let exec_record: bool = self.get_execute_record(msg_hash.clone());
-            if exec_record {
-                return Err(Error::AlreadyExecuted());
-            }
+            let msg_hash = get_i_relay_message_msg_hash(&relay_data, &self.env().account_id())?;
+            self.is_not_executed(msg_hash.clone())?;
 
             let caller = self.env().caller();
-            if relay_data.dest_token == self.native_token {
-                let value = Self::env().transferred_value();
-                if relay_data.amount != value {
-                    return Err(Error::InvalidAmount());
-                }
-                let recipient: [u8; 32] = relay_data.recipient.try_into().unwrap();
-                let recipient = AccountId::from(recipient);
-                let res = self.env().transfer(recipient, relay_data.amount);
-                if res.is_err() {
-                    return Err(Error::TransferFailed());
-                }
-            } else {
-                build_call::<DefaultEnvironment>()
-                    .call(relay_data.dest_token)
-                    .exec_input(
-                        ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer")))
-                            .push_arg(self.env().account_id())
-                            .push_arg(relay_data.amount),
-                    )
-                    .returns::<()>()
-                    .invoke();
-            }
+            let recipient = get_account_id_from_vec(relay_data.recipient)?;
+            self._pull_or_transfer(relay_data.dest_token, caller, recipient, relay_data.amount)?;
 
-            let res = build_call::<DefaultEnvironment>()
-                .call(relay_data.dest_token)
-                .exec_input(
-                    ExecutionInput::new(Selector::new(ink::selector_bytes!("handle_message")))
-                        .push_arg(relay_data.dest_token)
-                        .push_arg(relay_data.amount)
-                        .push_arg(relay_data.message),
-                )
-                .returns::<InkVec<u8>>()
-                .try_invoke();
-            let mut exec_flag = false;
-            let mut exec_data: InkVec<u8> = vec![];
-            if res.is_ok() {
-                exec_flag = true;
-                let res = res.unwrap();
-                if res.is_ok() {
-                    exec_data = res.unwrap();
-                }
-            }
+            let (exec_flag, exec_data) = call_handle_message(
+                recipient,
+                relay_data.dest_token,
+                relay_data.amount,
+                relay_data.message,
+            );
 
             self.deposit_nonce = self.deposit_nonce + 1;
             self.env().emit_event(FundsPaidWithMessage {
@@ -435,6 +383,7 @@ pub mod asset_forwarder {
                 dest_amount: relay_data.amount,
                 exec_flag,
                 exec_data,
+                forwarder_router_address,
             });
             Ok(self.deposit_nonce)
         }
@@ -447,6 +396,7 @@ pub mod asset_forwarder {
             src_chain_id: InkString,
         ) -> Result<InkVec<u8>> {
             self.when_not_paused()?;
+            self.is_expected_sender(request_sender)?;
 
             let (recipient, tokens_array, amounts_array) = decode_ireceive_packet(&packet);
             if tokens_array.len() != amounts_array.len() {
@@ -454,20 +404,9 @@ pub mod asset_forwarder {
             }
             for idx in 0..tokens_array.len() {
                 if tokens_array[idx] != self.native_token {
-                    build_call::<DefaultEnvironment>()
-                        .call(tokens_array[idx])
-                        .exec_input(
-                            ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer")))
-                                .push_arg(recipient)
-                                .push_arg(tokens_array[idx]),
-                        )
-                        .returns::<()>()
-                        .invoke();
+                    transfer(tokens_array[idx], recipient, amounts_array[idx])?;
                 } else {
-                    let res = self.env().transfer(recipient, amounts_array[idx]);
-                    if res.is_err() {
-                        return Err(Error::TransferFailed());
-                    }
+                    self._transfer_native(recipient, amounts_array[idx])?;
                 }
             }
             Ok(vec![])
@@ -502,7 +441,7 @@ pub mod asset_forwarder {
         }
 
         /// Grant role to the account.
-        #[ink(message, selector = 0x2aabfab5)]
+        #[ink(message)]
         pub fn grant_role(&mut self, role: InkVec<u8>, account: AccountId) -> Result<()> {
             let caller: AccountId = self.env().caller();
             let admin_role = self.get_role_admin(role.clone())?;
@@ -547,36 +486,34 @@ pub mod asset_forwarder {
         }
 
         #[ink(message)]
-        pub fn set_router_middleware_base(&mut self, router_middleware_base: InkString) {
-            let caller = Self::env().caller();
-            if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
-                panic!("{}", "set_router_middleware_base: only resource setter");
-            }
+        pub fn set_router_middleware_base(
+            &mut self,
+            router_middleware_base: InkString,
+        ) -> Result<()> {
+            self.only_resource_setter()?;
             self.router_middleware_base = keccak256(&router_middleware_base.as_bytes().to_vec())
                 .try_into()
                 .unwrap();
+            Ok(())
         }
 
         #[ink(message)]
-        pub fn set_chain_id(&mut self, chain_id: InkString) {
-            let caller = Self::env().caller();
-            if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
-                panic!("{}", "set_chain_id: only resource setter");
-            }
+        pub fn set_chain_id(&mut self, chain_id: InkString) -> Result<()> {
+            self.only_resource_setter()?;
             self.chain_id = chain_id;
+            Ok(())
         }
 
         #[ink(message)]
-        pub fn set_gateway(&mut self, gateway: AccountId) {
-            let caller = Self::env().caller();
-            if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
-                panic!("{}", "set_gateway: only resource setter");
-            }
+        pub fn set_gateway(&mut self, gateway: AccountId) -> Result<()> {
+            self.only_resource_setter()?;
             self.gateway = gateway;
+            Ok(())
         }
 
         #[ink(message)]
-        pub fn set_code(&mut self, code_hash: [u8; 32]) {
+        pub fn set_code(&mut self, code_hash: [u8; 32]) -> Result<()> {
+            self.only_admin()?;
             set_code_hash(&code_hash).unwrap_or_else(|err| {
                 panic!(
                     "Failed to `set_code_hash` to {:?} due to {:?}",
@@ -584,6 +521,7 @@ pub mod asset_forwarder {
                 )
             });
             debug_println!("Switched code hash to {:?}.", code_hash);
+            Ok(())
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -665,7 +603,7 @@ pub mod asset_forwarder {
         fn when_not_paused(&self) -> Result<()> {
             if self.get_pause_value() {
                 debug_println!("the gateway contract is paused");
-                return Err(Error::TheGatewayIsPaused());
+                return Err(Error::IsPaused());
             }
             Ok(())
         }
@@ -673,7 +611,48 @@ pub mod asset_forwarder {
         /// Modifier to make a function callable only when the contract is not paused.
         fn when_paused(&self) -> Result<()> {
             if !self.get_pause_value() {
-                return Err(Error::TheGatewayIsUnpaused());
+                return Err(Error::IsUnpaused());
+            }
+            Ok(())
+        }
+
+        fn is_expected_sender(&self, request_sender: InkString) -> Result<()> {
+            let expected_request_sender: Bytes32 = keccak256(&request_sender.as_bytes().to_vec())
+                .try_into()
+                .unwrap();
+            if expected_request_sender != self.get_router_middleware_base() {
+                return Err(Error::InvalidSenderOrSrcChainId());
+            }
+            Ok(())
+        }
+
+        fn is_in_limit(&self, amount: u128) -> Result<()> {
+            if amount > MAX_TRANSFER_SIZE {
+                return Err(Error::AmountToLarge());
+            }
+            Ok(())
+        }
+
+        fn is_not_executed(&self, message_hash: Bytes32) -> Result<()> {
+            let exec_record: bool = self.get_execute_record(message_hash);
+            if exec_record {
+                return Err(Error::AlreadyExecuted());
+            }
+            Ok(())
+        }
+
+        fn only_admin(&self) -> Result<()> {
+            let caller = Self::env().caller();
+            if !self.has_role(ADMIN_ROLE.to_vec(), caller) {
+                return Err(Error::OnlyAdmin());
+            }
+            Ok(())
+        }
+
+        fn only_resource_setter(&self) -> Result<()> {
+            let caller = Self::env().caller();
+            if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
+                return Err(Error::OnlyResourceSetter());
             }
             Ok(())
         }

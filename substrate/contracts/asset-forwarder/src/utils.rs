@@ -1,24 +1,16 @@
 pub mod utils {
-
-    use crate::types::types::{Error, Result};
-    use core::str::FromStr;
-    use ethabi::{decode, ParamType, Token};
+    use crate::types::types::{Error, RelayData, RelayDataMessage, Result};
+    use ethabi::ethereum_types::U256;
+    use ethabi::{decode, encode, ParamType, Token};
     use ink::prelude::boxed::Box as InkBox;
     use ink::prelude::format as InkFormat;
     use ink::prelude::string::String as InkString;
 
+    use crate::types::types::Bytes32;
+    use ink::env::hash::{HashOutput, Keccak256};
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::primitives::AccountId;
-    use ink::storage::traits::StorageLayout;
-    use scale::KeyedVec;
-
-    use ink::env::{debug_println, ecdsa_recover, ecdsa_to_eth_address};
-
-    use crate::types::types::{Bytes20, Bytes32};
-    use ink::env::hash::{HashOutput, Keccak256};
-
-    // use ink_prelude::string::String as InkString;
 
     pub fn keccak256(input: &InkVec<u8>) -> Bytes32 {
         let mut checkpoint = <Keccak256 as HashOutput>::Type::default(); // 256-bit buffer
@@ -46,6 +38,12 @@ pub mod utils {
     pub fn get_account_id_to_vec(account_id: &AccountId) -> [u8; 32] {
         let array_data: [u8; 32] = *account_id.clone().as_ref();
         array_data
+    }
+
+    pub fn get_account_id_from_vec(account_id: InkVec<u8>) -> Result<AccountId> {
+        let array_data: [u8; 32] = account_id.try_into().unwrap();
+        let account = AccountId::try_from(array_data).expect("You should handle this properly.");
+        Ok(account)
     }
 
     pub(crate) fn decode_ireceive_packet(
@@ -110,5 +108,64 @@ pub mod utils {
         }
 
         return (recipient, tokens_array, amounts_array);
+    }
+
+    pub(crate) fn get_i_relay_msg_hash(
+        relay_data: &RelayData,
+        self_account_id: &AccountId,
+    ) -> Result<Bytes32> {
+        let amount_token: Token = Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
+        let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
+        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
+        let dest_token: Token =
+            Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
+        let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
+        let contract_address: Token = Token::Bytes(get_account_id_to_vec(self_account_id).to_vec());
+
+        let encoded_data: InkVec<u8> = encode(&[
+            amount_token,
+            src_chain_id_token,
+            deposit_id_token,
+            dest_token,
+            recipient_token,
+            contract_address,
+        ]);
+
+        let msg_hash = keccak256(&encoded_data).try_into();
+        if msg_hash.is_err() {
+            return Err(Error::MessageHashCalculateError());
+        }
+        Ok(msg_hash.unwrap())
+    }
+
+    pub(crate) fn get_i_relay_message_msg_hash(
+        relay_data: &RelayDataMessage,
+        self_account_id: &AccountId,
+    ) -> Result<Bytes32> {
+        let amount_token: Token = Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
+        let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
+        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
+        let dest_token: Token =
+            Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
+        let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
+        let contract_address: Token =
+            Token::Bytes(get_account_id_to_vec(&self_account_id).to_vec());
+        let message_token: Token = Token::Bytes(relay_data.message.clone());
+
+        let encoded_data: InkVec<u8> = encode(&[
+            amount_token,
+            src_chain_id_token,
+            deposit_id_token,
+            dest_token,
+            recipient_token,
+            contract_address,
+            message_token,
+        ]);
+
+        let msg_hash = keccak256(&encoded_data).try_into();
+        if msg_hash.is_err() {
+            return Err(Error::MessageHashCalculateError());
+        }
+        Ok(msg_hash.unwrap())
     }
 }
