@@ -76,7 +76,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
-        pub forwarder_router_address: String,
+        pub forwarder_router_address: InkString,
     }
 
     #[ink(event)]
@@ -94,7 +94,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
-        pub forwarder_router_address: String,
+        pub forwarder_router_address: InkString,
     }
 
     /// Event emitted when the valset is updated
@@ -196,9 +196,11 @@ pub mod asset_forwarder {
             amount: u128,
         ) -> Result<()> {
             if token == self.native_token {
-                let value = Self::env().transferred_value();
-                if amount != value {
-                    return Err(Error::InvalidAmount());
+                if from == self.env().caller() {
+                    let value = Self::env().transferred_value();
+                    if amount != value {
+                        return Err(Error::InvalidAmount());
+                    }
                 }
                 if to != self.env().account_id() {
                     return self._transfer_native(to, amount);
@@ -323,7 +325,7 @@ pub mod asset_forwarder {
         pub fn i_relay(
             &mut self,
             relay_data: RelayData,
-            forwarder_router_address: String,
+            forwarder_router_address: InkString,
         ) -> Result<u128> {
             self.when_not_paused()?;
             self.is_in_limit(relay_data.amount.clone())?;
@@ -353,7 +355,7 @@ pub mod asset_forwarder {
         pub fn i_relay_message(
             &mut self,
             relay_data: RelayDataMessage,
-            forwarder_router_address: String,
+            forwarder_router_address: InkString,
         ) -> Result<u128> {
             self.when_not_paused()?;
             self.is_in_limit(relay_data.amount.clone())?;

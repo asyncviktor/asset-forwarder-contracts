@@ -1,15 +1,21 @@
 #![cfg_attr(not(feature = "std"), no_std, no_main)]
 
-pub use self::erc20::{Erc20, Erc20Ref};
+pub use self::erc20::{Erc20 as Erc20Token, Erc20Ref as Erc20TokenRef};
 
 #[ink::contract]
 mod erc20 {
+    use core::ops::Mul;
+
+    use ink::prelude::string::String as InkString;
     use ink::storage::Mapping;
 
     /// A simple ERC-20 contract.
     #[ink(storage)]
     #[derive(Default)]
     pub struct Erc20 {
+        name: InkString,
+        symbol: InkString,
+        decimal: u8,
         /// Total token supply.
         total_supply: Balance,
         /// Mapping from owner to number of owned token.
@@ -56,16 +62,24 @@ mod erc20 {
     impl Erc20 {
         /// Creates a new ERC-20 contract with the specified initial supply.
         #[ink(constructor)]
-        pub fn new(total_supply: Balance) -> Self {
+        pub fn new(
+            name: InkString,
+            symbol: InkString,
+            decimal: u8,
+            mint_to: AccountId,
+            total_supply: Balance,
+        ) -> Self {
             let mut balances = Mapping::default();
-            let caller = Self::env().caller();
-            balances.insert(caller, &total_supply);
+            balances.insert(mint_to, &total_supply.mul(decimal as u128));
             Self::env().emit_event(Transfer {
                 from: None,
-                to: Some(caller),
+                to: Some(mint_to),
                 value: total_supply,
             });
             Self {
+                name,
+                symbol,
+                decimal,
                 total_supply,
                 balances,
                 allowances: Default::default(),
@@ -277,7 +291,14 @@ mod erc20 {
         #[ink::test]
         fn new_works() {
             // Constructor works.
-            let _erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let _erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
 
             // Transfer event triggered during initial construction.
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
@@ -295,7 +316,14 @@ mod erc20 {
         #[ink::test]
         fn total_supply_works() {
             // Constructor works.
-            let erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             // Transfer event triggered during initial construction.
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
             assert_transfer_event(
@@ -312,7 +340,14 @@ mod erc20 {
         #[ink::test]
         fn balance_of_works() {
             // Constructor works
-            let erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             // Transfer event triggered during initial construction
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
             assert_transfer_event(
@@ -331,7 +366,14 @@ mod erc20 {
         #[ink::test]
         fn transfer_works() {
             // Constructor works.
-            let mut erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let mut erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             // Transfer event triggered during initial construction.
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
@@ -362,7 +404,14 @@ mod erc20 {
         #[ink::test]
         fn invalid_transfer_should_fail() {
             // Constructor works.
-            let mut erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let mut erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
             assert_eq!(erc20.balance_of(accounts.bob), 0);
@@ -396,7 +445,14 @@ mod erc20 {
         #[ink::test]
         fn transfer_from_works() {
             // Constructor works.
-            let mut erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let mut erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             // Transfer event triggered during initial construction.
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
@@ -445,7 +501,14 @@ mod erc20 {
 
         #[ink::test]
         fn allowance_must_not_change_on_failed_transfer() {
-            let mut erc20 = Erc20::new(100);
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            let mut erc20 = Erc20::new(
+                InkString::from("erc20"),
+                InkString::from("ERC20"),
+                1,
+                accounts.alice,
+                100,
+            );
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
             // Alice approves Bob for token transfers on her behalf.
@@ -522,131 +585,4 @@ mod erc20 {
             result
         }
     }
-
-    // #[cfg(all(test, feature = "e2e-tests"))]
-    // mod e2e_tests {
-    //     use super::*;
-    //     use ink_e2e::build_message;
-    //     type E2EResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-
-    //     #[ink_e2e::test]
-    //     async fn e2e_transfer(mut client: ink_e2e::Client<C, E>) -> E2EResult<()> {
-    //         // given
-    //         let total_supply = 1_000_000_000;
-    //         let constructor = Erc20Ref::new(total_supply);
-    //         let contract_acc_id = client
-    //             .instantiate("erc20", &ink_e2e::alice(), constructor, 0, None)
-    //             .await
-    //             .expect("instantiate failed")
-    //             .account_id;
-
-    //         // when
-    //         let total_supply_msg = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.total_supply());
-    //         let total_supply_res = client
-    //             .call_dry_run(&ink_e2e::bob(), &total_supply_msg, 0, None)
-    //             .await;
-
-    //         let bob_account = ink_e2e::account_id(ink_e2e::AccountKeyring::Bob);
-    //         let transfer_to_bob = 500_000_000u128;
-    //         let transfer = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.transfer(bob_account.clone(), transfer_to_bob));
-    //         let _transfer_res = client
-    //             .call(&ink_e2e::alice(), transfer, 0, None)
-    //             .await
-    //             .expect("transfer failed");
-
-    //         let balance_of = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.balance_of(bob_account));
-    //         let balance_of_res = client
-    //             .call_dry_run(&ink_e2e::alice(), &balance_of, 0, None)
-    //             .await;
-
-    //         // then
-    //         assert_eq!(
-    //             total_supply,
-    //             total_supply_res.return_value(),
-    //             "total_supply"
-    //         );
-    //         assert_eq!(transfer_to_bob, balance_of_res.return_value(), "balance_of");
-
-    //         Ok(())
-    //     }
-
-    //     #[ink_e2e::test]
-    //     async fn e2e_allowances(mut client: ink_e2e::Client<C, E>) -> E2EResult<()> {
-    //         // given
-    //         let total_supply = 1_000_000_000;
-    //         let constructor = Erc20Ref::new(total_supply);
-    //         let contract_acc_id = client
-    //             .instantiate("erc20", &ink_e2e::bob(), constructor, 0, None)
-    //             .await
-    //             .expect("instantiate failed")
-    //             .account_id;
-
-    //         // when
-
-    //         let bob_account = ink_e2e::account_id(ink_e2e::AccountKeyring::Bob);
-    //         let charlie_account = ink_e2e::account_id(ink_e2e::AccountKeyring::Charlie);
-
-    //         let amount = 500_000_000u128;
-    //         let transfer_from = build_message::<Erc20Ref>(contract_acc_id.clone()).call(|erc20| {
-    //             erc20.transfer_from(bob_account.clone(), charlie_account.clone(), amount)
-    //         });
-    //         let transfer_from_result = client
-    //             .call(&ink_e2e::charlie(), transfer_from, 0, None)
-    //             .await;
-
-    //         assert!(
-    //             transfer_from_result.is_err(),
-    //             "unapproved transfer_from should fail"
-    //         );
-
-    //         // Bob approves Charlie to transfer up to amount on his behalf
-    //         let approved_value = 1_000u128;
-    //         let approve_call = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.approve(charlie_account.clone(), approved_value));
-    //         client
-    //             .call(&ink_e2e::bob(), approve_call, 0, None)
-    //             .await
-    //             .expect("approve failed");
-
-    //         // `transfer_from` the approved amount
-    //         let transfer_from = build_message::<Erc20Ref>(contract_acc_id.clone()).call(|erc20| {
-    //             erc20.transfer_from(bob_account.clone(), charlie_account.clone(), approved_value)
-    //         });
-    //         let transfer_from_result = client
-    //             .call(&ink_e2e::charlie(), transfer_from, 0, None)
-    //             .await;
-    //         assert!(
-    //             transfer_from_result.is_ok(),
-    //             "approved transfer_from should succeed"
-    //         );
-
-    //         let balance_of = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.balance_of(bob_account));
-    //         let balance_of_res = client
-    //             .call_dry_run(&ink_e2e::alice(), &balance_of, 0, None)
-    //             .await;
-
-    //         // `transfer_from` again, this time exceeding the approved amount
-    //         let transfer_from = build_message::<Erc20Ref>(contract_acc_id.clone())
-    //             .call(|erc20| erc20.transfer_from(bob_account.clone(), charlie_account.clone(), 1));
-    //         let transfer_from_result = client
-    //             .call(&ink_e2e::charlie(), transfer_from, 0, None)
-    //             .await;
-    //         assert!(
-    //             transfer_from_result.is_err(),
-    //             "transfer_from exceeding the approved amount should fail"
-    //         );
-
-    //         assert_eq!(
-    //             total_supply - approved_value,
-    //             balance_of_res.return_value(),
-    //             "balance_of"
-    //         );
-
-    //         Ok(())
-    //     }
-    // }
 }

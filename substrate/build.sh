@@ -7,3 +7,5 @@ cd ../lp-token
 cargo contract build --release
 cd ../token
 cargo contract build --release
+cd ../message-handler
+cargo contract build --release

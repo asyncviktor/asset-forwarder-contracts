@@ -1,32 +1,38 @@
 [package]
-name = "user"
+name = "message_handler"
 version = "0.1.0"
-authors = ["Gaurav Agarwal <gaurav@routerprotocol.com>"]
+authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
 edition = "2021"
-description = "Sample User contract implementation for the substrate based chains"
-repository = "https://github.com/router-protocol/router-gateway-contracts.git"
+description = "Sample Message Handler Contract implementation for the substrate based chains"
+repository = "https://github.com/router-protocol/asset-forwarder-contracts.git"
 
 [dependencies]
-ink = { version = "4.0.0-alpha.3", default-features = false }
-hex = { version = "0.4.3", default-features = false }
-
-scale = { package = "parity-scale-codec", version = "3.2.1", default-features = false, features = [
+ink = { version = "4.3", default-features = false }
+scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
     "derive",
 ] }
-scale-info = { version = "2", default-features = false, features = [
+scale-info = { version = "2.6", default-features = false, features = [
     "derive",
 ], optional = true }
 ethabi = { version = "18.0.0", default-features = false }
+hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+ink_e2e = "4.2.0"
+
 
 [lib]
-name = "user"
 path = "src/lib.rs"
-crate-type = [
-    # Used for normal contract Wasm blobs.
-    "cdylib",
-]
 
 [features]
 default = ["std"]
 std = ["ink/std", "scale/std", "scale-info/std"]
 ink-as-dependency = []
+
+[profile.release]
+# debug = true
+# opt-level = 3
+# rpath = false
+# lto = true
+# # TODO: change the following false to true
+overflow-checks = false

@@ -5,3 +5,7 @@
 **/*.rs.bk
 
 target
+types
+artifacts
+node_modules
+.env

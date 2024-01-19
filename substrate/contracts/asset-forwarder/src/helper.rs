@@ -1,6 +1,7 @@
 pub mod helper {
     use crate::types::types::Result;
     use ink::prelude::string::String as InkString;
+    use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::{
         env::{

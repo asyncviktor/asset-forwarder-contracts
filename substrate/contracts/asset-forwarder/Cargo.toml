@@ -1,5 +1,5 @@
 [package]
-name = "asset-forwarder"
+name = "asset_forwarder"
 version = "0.1.0"
 authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
 edition = "2021"

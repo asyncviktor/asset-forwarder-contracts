@@ -3,7 +3,7 @@ members = [
     "contracts/asset-forwarder",
     "contracts/token",
     "contracts/lp-token",
-    # "contracts/message-handler",
+    "contracts/message-handler",
 ]
 exclude = []
 

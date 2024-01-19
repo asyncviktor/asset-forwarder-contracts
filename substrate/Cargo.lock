@@ -222,7 +222,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96d30a06541fbafbc7f82ed10c06164cfbd2c401138f6addd8404629c4b16711"
 
 [[package]]
-name = "asset-forwarder"
+name = "asset_forwarder"
 version = "0.1.0"
 dependencies = [
  "ethabi",
@@ -2630,7 +2630,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b5e6163cb8c49088c2c36f57875e58ccd8c87c7427f7fbd50ea6710b2f3f2e8f"
 
 [[package]]
-name = "lp-token"
+name = "lp_token"
 version = "0.1.0"
 dependencies = [
  "ink",
@@ -2718,6 +2718,18 @@ dependencies = [
  "keccak",
  "rand_core 0.6.4",
  "zeroize",
+]
+
+[[package]]
+name = "message_handler"
+version = "0.1.0"
+dependencies = [
+ "ethabi",
+ "hex",
+ "ink",
+ "ink_e2e",
+ "parity-scale-codec",
+ "scale-info",
 ]
 
 [[package]]
