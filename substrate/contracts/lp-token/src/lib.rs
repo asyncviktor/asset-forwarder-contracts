@@ -165,11 +165,13 @@ pub mod lp_token {
 
         #[ink(message)]
         pub fn burn(&mut self, value: Balance) -> Result<()> {
+            self.total_supply -= value;
             self.transfer(self.zero_address(), value)
         }
 
         #[ink(message)]
         pub fn burn_from(&mut self, from: AccountId, value: Balance) -> Result<()> {
+            self.total_supply -= value;
             self.transfer_from_to(&from, &self.zero_address(), value)
         }
 
@@ -182,6 +184,7 @@ pub mod lp_token {
 
             let to_balance = self.balance_of_impl(&to);
             self.balances.insert(to, &(to_balance + value));
+            self.total_supply += value;
             self.env().emit_event(Transfer {
                 from: Some(self.zero_address()),
                 to: Some(to),
@@ -355,6 +358,10 @@ pub mod lp_token {
 
         type Event = <LpToken as ::ink::reflect::ContractEventBase>::Type;
 
+        fn zero_address() -> AccountId {
+            [0u8; 32].into()
+        }
+
         fn assert_transfer_event(
             event: &ink::env::test::EmittedEvent,
             expected_from: Option<AccountId>,
@@ -407,8 +414,11 @@ pub mod lp_token {
         /// The default constructor does its job.
         #[ink::test]
         fn new_works() {
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
             // Constructor works.
-            let _erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let mut _erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = _erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
 
             // Transfer event triggered during initial construction.
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
@@ -416,7 +426,7 @@ pub mod lp_token {
 
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -425,13 +435,17 @@ pub mod lp_token {
         /// The total supply was applied.
         #[ink::test]
         fn total_supply_works() {
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
             // Constructor works.
-            let erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             // Transfer event triggered during initial construction.
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -442,13 +456,18 @@ pub mod lp_token {
         /// Get the actual balance of an account.
         #[ink::test]
         fn balance_of_works() {
-            // Constructor works
-            let erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            // Constructor works.
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            // Constructor works.
+            let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             // Transfer event triggered during initial construction
             let emitted_events = ink::env::test::recorded_events().collect::<Vec<_>>();
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -462,7 +481,12 @@ pub mod lp_token {
         #[ink::test]
         fn transfer_works() {
             // Constructor works.
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            // Constructor works.
             let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             // Transfer event triggered during initial construction.
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
@@ -477,7 +501,7 @@ pub mod lp_token {
             // Check first transfer event related to ERC-20 instantiation.
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -493,7 +517,12 @@ pub mod lp_token {
         #[ink::test]
         fn invalid_transfer_should_fail() {
             // Constructor works.
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            // Constructor works.
             let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
             assert_eq!(erc20.balance_of(accounts.bob), 0);
@@ -518,7 +547,7 @@ pub mod lp_token {
             assert_eq!(emitted_events.len(), 1);
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -527,7 +556,12 @@ pub mod lp_token {
         #[ink::test]
         fn transfer_from_works() {
             // Constructor works.
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            // Constructor works.
             let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             // Transfer event triggered during initial construction.
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
@@ -560,7 +594,7 @@ pub mod lp_token {
             assert_eq!(emitted_events.len(), 3);
             assert_transfer_event(
                 &emitted_events[0],
-                None,
+                Some(zero_address()),
                 Some(AccountId::from([0x01; 32])),
                 100,
             );
@@ -576,7 +610,12 @@ pub mod lp_token {
 
         #[ink::test]
         fn allowance_must_not_change_on_failed_transfer() {
+            let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
+            // Constructor works.
             let mut erc20 = LpToken::new(InkString::from("NAME"), InkString::from("SYMBOL"), 1);
+            let res = erc20.mint(accounts.alice, 100);
+            assert!(res.is_ok());
+
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
 
             // Alice approves Bob for token transfers on her behalf.

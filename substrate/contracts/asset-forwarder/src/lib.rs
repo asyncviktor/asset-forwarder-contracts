@@ -23,6 +23,7 @@ pub mod asset_forwarder {
     use core::result::Result::Err;
     use core::result::Result::Ok;
     use ink::env::{debug_println, set_code_hash};
+    use ink::prelude::format as ink_format;
     use ink::prelude::string::String as InkString;
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
@@ -30,13 +31,11 @@ pub mod asset_forwarder {
 
     #[ink(event)]
     pub struct FundsDeposited {
-        #[ink(topic)]
         pub partner_id: u128,
         pub amount: u128,
         #[ink(topic)]
         pub dest_chain_id_bytes: Bytes32,
         pub dest_amount: u128,
-        #[ink(topic)]
         pub deposit_id: u128,
         #[ink(topic)]
         pub src_token: AccountId,
@@ -47,13 +46,11 @@ pub mod asset_forwarder {
 
     #[ink(event)]
     pub struct FundsDepositedWithMessage {
-        #[ink(topic)]
         pub partner_id: u128,
         pub amount: u128,
         #[ink(topic)]
         pub dest_chain_id_bytes: Bytes32,
         pub dest_amount: u128,
-        #[ink(topic)]
         pub deposit_id: u128,
         #[ink(topic)]
         pub src_token: AccountId,
@@ -68,9 +65,7 @@ pub mod asset_forwarder {
         #[ink(topic)]
         pub message_hash: Bytes32,
         pub forwarder: AccountId,
-        #[ink(topic)]
         pub nonce: u128,
-        #[ink(topic)]
         pub deposit_id: u128,
         #[ink(topic)]
         pub src_chain_id: Bytes32,
@@ -84,9 +79,7 @@ pub mod asset_forwarder {
         #[ink(topic)]
         pub message_hash: Bytes32,
         pub forwarder: AccountId,
-        #[ink(topic)]
         pub nonce: u128,
-        #[ink(topic)]
         pub deposit_id: u128,
         pub exec_flag: bool,
         pub exec_data: Bytes,
@@ -105,7 +98,6 @@ pub mod asset_forwarder {
         pub fee_amount: u128,
         #[ink(topic)]
         pub deposit_id: u128,
-        #[ink(topic)]
         pub event_nonce: u128,
         pub initiate_withdrawal: bool,
         pub depositor: AccountId,
@@ -114,21 +106,21 @@ pub mod asset_forwarder {
     #[ink(storage)]
     pub struct AssetForwarder {
         // chain_id of this chain
-        pub chain_id: InkString,
+        chain_id: InkString,
         // keccak256(bytes(router_middleware_address))
-        pub router_middleware_base: Bytes32,
+        router_middleware_base: Bytes32,
         // address of gateway contract on this chain
-        pub gateway: AccountId,
+        gateway: AccountId,
         // native_token
-        pub native_token: AccountId,
+        native_token: AccountId,
         // deposit nonce counter
-        pub deposit_nonce: u128,
+        deposit_nonce: u128,
         // hash -> is_executed?
-        pub execute_record: Mapping<Bytes32, bool>,
+        execute_record: Mapping<Bytes32, bool>,
         // mapping to store roles for access control
-        pub roles: Mapping<InkVec<u8>, RoleData>,
+        roles: Mapping<InkVec<u8>, RoleData>,
         // bool suggesting if the contract is paused
-        pub paused: bool,
+        paused: bool,
     }
 
     impl AssetForwarder {
@@ -332,6 +324,7 @@ pub mod asset_forwarder {
 
             let msg_hash: Bytes32 = get_i_relay_msg_hash(&relay_data, &self.env().account_id())?;
             self.is_not_executed(msg_hash.clone())?;
+            self.execute_record.insert(msg_hash.clone(), &true);
 
             let caller = self.env().caller();
             let recipient = get_account_id_from_vec(relay_data.recipient)?;
@@ -342,7 +335,7 @@ pub mod asset_forwarder {
                 message_hash: msg_hash,
                 forwarder: caller,
                 nonce: self.deposit_nonce,
-                deposit_id: self.deposit_nonce,
+                deposit_id: relay_data.deposit_id,
                 src_chain_id: relay_data.src_chain_id,
                 dest_token: relay_data.dest_token,
                 dest_amount: relay_data.amount,
@@ -362,6 +355,7 @@ pub mod asset_forwarder {
 
             let msg_hash = get_i_relay_message_msg_hash(&relay_data, &self.env().account_id())?;
             self.is_not_executed(msg_hash.clone())?;
+            self.execute_record.insert(msg_hash.clone(), &true);
 
             let caller = self.env().caller();
             let recipient = get_account_id_from_vec(relay_data.recipient)?;
@@ -379,7 +373,7 @@ pub mod asset_forwarder {
                 message_hash: msg_hash,
                 forwarder: caller,
                 nonce: self.deposit_nonce,
-                deposit_id: self.deposit_nonce,
+                deposit_id: relay_data.deposit_id,
                 src_chain_id: relay_data.src_chain_id,
                 dest_token: relay_data.dest_token,
                 dest_amount: relay_data.amount,
@@ -516,13 +510,14 @@ pub mod asset_forwarder {
         #[ink(message)]
         pub fn set_code(&mut self, code_hash: [u8; 32]) -> Result<()> {
             self.only_admin()?;
-            set_code_hash(&code_hash).unwrap_or_else(|err| {
-                panic!(
+            let res = set_code_hash(&code_hash);
+            if res.is_err() {
+                return Err(Error::GenericError(ink_format!(
                     "Failed to `set_code_hash` to {:?} due to {:?}",
-                    code_hash, err
-                )
-            });
-            debug_println!("Switched code hash to {:?}.", code_hash);
+                    code_hash,
+                    res.err()
+                )));
+            }
             Ok(())
         }
 
@@ -591,15 +586,6 @@ pub mod asset_forwarder {
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         ///  Modifiers
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-        /// Modifier to make a function callable only when the contract is not paused.
-        fn is_self(&self) -> Result<()> {
-            if self.env().caller() != self.env().account_id() {
-                debug_println!("TheSenderIsMaliciousContract");
-                return Err(Error::TheSenderIsMaliciousContract());
-            }
-            Ok(())
-        }
 
         /// Modifier to make a function callable only when the contract is not paused.
         fn when_not_paused(&self) -> Result<()> {

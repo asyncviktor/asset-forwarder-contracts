@@ -119,18 +119,18 @@ pub mod utils {
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
         let dest_token: Token =
             Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-        let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-        let contract_address: Token = Token::Bytes(get_account_id_to_vec(self_account_id).to_vec());
-
+        let recipient_token: Token = Token::String(get_str_from_account_id(
+            &get_account_id_from_vec(relay_data.recipient.clone())?,
+        ));
+        let contract_address_token: Token = Token::String(get_str_from_account_id(self_account_id));
         let encoded_data: InkVec<u8> = encode(&[
             amount_token,
             src_chain_id_token,
             deposit_id_token,
             dest_token,
             recipient_token,
-            contract_address,
+            contract_address_token,
         ]);
-
         let msg_hash = keccak256(&encoded_data).try_into();
         if msg_hash.is_err() {
             return Err(Error::MessageHashCalculateError());
@@ -147,9 +147,10 @@ pub mod utils {
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
         let dest_token: Token =
             Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-        let recipient_token: Token = Token::Bytes(relay_data.recipient.clone());
-        let contract_address: Token =
-            Token::Bytes(get_account_id_to_vec(&self_account_id).to_vec());
+        let recipient_token: Token = Token::String(get_str_from_account_id(
+            &get_account_id_from_vec(relay_data.recipient.clone())?,
+        ));
+        let contract_address_token: Token = Token::String(get_str_from_account_id(self_account_id));
         let message_token: Token = Token::Bytes(relay_data.message.clone());
 
         let encoded_data: InkVec<u8> = encode(&[
@@ -158,7 +159,7 @@ pub mod utils {
             deposit_id_token,
             dest_token,
             recipient_token,
-            contract_address,
+            contract_address_token,
             message_token,
         ]);
 

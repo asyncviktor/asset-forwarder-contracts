@@ -7,6 +7,7 @@ import LpToken_factory from "../types/constructors/lp_token";
 import MessageHandler_factory from "../types/constructors/message_handler";
 import { getNetwork } from "./config/chain.config";
 import { DeploymentStore, parseCommandLineArgs } from "./utils";
+import { KeyringPair } from "@polkadot/keyring/types";
 
 require("dotenv").config();
 
@@ -48,7 +49,7 @@ async function main() {
   }
 
   if (contract == "token") {
-    //❯ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18"
+    //❯ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18" --net aleph-testnet
     if (cargs.length != 3)
       throw new Error(`Pass contract args as --args "name,symbol,decimal"`);
     cargs.push(deployer.address);
@@ -57,13 +58,13 @@ async function main() {
   }
 
   if (contract == "lp_token") {
-    //❯ ts-node ./scripts/deploy.ts --contract "lp_token" --args "Route,Route,18"
+    //❯ ts-node ./scripts/deploy.ts --contract "lp_token" --args "Route,Route,18" --net aleph-testnet
     if (cargs.length != 3)
       throw new Error(`Pass contract args as --args "name,symbol,decimal"`);
     factory = new LpToken_factory(api, deployer);
   }
 
-  // ts-node ./scripts/deploy.ts --contract "message_handler" --args "5EbbMgLUKNYNjLeoYpwBDMRmeXCQMuUQpbfykvPiLo3mzCa1"
+  // ts-node ./scripts/deploy.ts --contract "message_handler" --args "5EbbMgLUKNYNjLeoYpwBDMRmeXCQMuUQpbfykvPiLo3mzCa1" --net aleph-testnet
   if (contract == "message_handler") {
     if (cargs.length != 1)
       throw new Error(`length != 1 or pass asset forwarder gateway"`);

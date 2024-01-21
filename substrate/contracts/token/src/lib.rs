@@ -70,7 +70,10 @@ mod erc20 {
             total_supply: Balance,
         ) -> Self {
             let mut balances = Mapping::default();
-            balances.insert(mint_to, &total_supply.mul(decimal as u128));
+            balances.insert(
+                mint_to,
+                &total_supply.mul(u128::from(10u128).pow(decimal as u32)),
+            );
             Self::env().emit_event(Transfer {
                 from: None,
                 to: Some(mint_to),
@@ -358,7 +361,7 @@ mod erc20 {
             );
             let accounts = ink::env::test::default_accounts::<ink::env::DefaultEnvironment>();
             // Alice owns all the tokens on contract instantiation
-            assert_eq!(erc20.balance_of(accounts.alice), 100);
+            assert_eq!(erc20.balance_of(accounts.alice), 1000);
             // Bob does not owns tokens
             assert_eq!(erc20.balance_of(accounts.bob), 0);
         }
@@ -427,7 +430,7 @@ mod erc20 {
                 Err(Error::InsufficientBalance)
             );
             // Alice owns all the tokens.
-            assert_eq!(erc20.balance_of(accounts.alice), 100);
+            assert_eq!(erc20.balance_of(accounts.alice), 1000);
             assert_eq!(erc20.balance_of(accounts.bob), 0);
             assert_eq!(erc20.balance_of(accounts.eve), 0);
 

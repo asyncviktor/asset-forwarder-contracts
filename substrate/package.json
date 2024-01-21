@@ -4,7 +4,7 @@
   "author": "Priyanshu Mishra",
   "license": "MIT",
   "scripts": {
-    "types": "npx @727-ventures/typechain-compiler --config typechain.config.json",
+    "types": "npx @727-ventures/typechain-compiler --config typechain.config.json && ts-node ./scripts/fixJsonFile.ts",
     "test": "jest"
   },
   "dependencies": {
