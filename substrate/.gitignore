@@ -9,3 +9,5 @@ types
 artifacts
 node_modules
 .env
+
+/deployment/deployments.json

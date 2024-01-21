@@ -8,7 +8,7 @@ mod utils;
 
 #[ink::contract]
 pub mod asset_forwarder {
-    use crate::helper::helper::{call_handle_message, transfer, transfer_from};
+    use crate::helper::helper::{balance_of, call_handle_message, transfer, transfer_from};
     use crate::types::types::{
         Bytes, Bytes32, DepositData, Error, RelayData, RelayDataMessage, Result, RoleData,
     };
@@ -406,6 +406,31 @@ pub mod asset_forwarder {
                 }
             }
             Ok(vec![])
+        }
+
+        //TODO: Should Be Removed In Production
+        #[ink(message)]
+        pub fn rescue(
+            &mut self,
+            token: AccountId,
+            recipient: AccountId,
+            amount: u128,
+        ) -> Result<()> {
+            self.when_not_paused()?;
+            self.only_admin()?;
+
+            let mut namount = amount;
+            if token == self.native_token {
+                if namount == 0 {
+                    namount = self.env().balance();
+                }
+                self._transfer_native(recipient, namount)
+            } else {
+                if namount == 0 {
+                    namount = balance_of(token, self.env().account_id());
+                }
+                transfer(token, recipient, namount)
+            }
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
