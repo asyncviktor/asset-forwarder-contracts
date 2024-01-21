@@ -4,6 +4,7 @@ use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER, RESOURCE_SETTER},
     contract::AssetForwarder,
     types::{Bytes32, RelayData, RelayDataMessage},
+    utils::get_account_id,
 };
 use near_sdk::{
     env, json_types::U128, test_utils::VMContextBuilder, testing_env, AccountId, Balance,
@@ -43,8 +44,9 @@ fn get_msg_hash(relay_data: RelayData, contract_address: AccountId) -> Bytes32 {
     let src_chain_id_bytes_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
-    let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
+    let recipient_token: Token =
+        Token::String(get_account_id(relay_data.recipient.clone()).to_string());
+    let contract_address_token: Token = Token::String(contract_address.to_string());
 
     let encoded_data: Vec<u8> = encode(&[
         amount_token,
@@ -66,8 +68,9 @@ fn get_msg_hash_irelay_message(
     let src_chain_id_bytes_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
-    let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
+    let recipient_token: Token =
+        Token::String(get_account_id(relay_data.recipient.clone()).to_string());
+    let contract_address_token: Token = Token::String(contract_address.to_string());
     let msg_token: Token = Token::Bytes(relay_data.message);
 
     let encoded_data: Vec<u8> = encode(&[

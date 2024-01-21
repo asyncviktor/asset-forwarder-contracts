@@ -287,8 +287,9 @@ impl AssetForwarder {
         let src_chain_id_token: Token = Token::FixedBytes(data.src_chain_id.to_vec());
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(data.deposit_id)));
         let dest_token: Token = Token::String(data.dest_token.clone().to_string());
-        let recipient_token: Token = Token::Bytes(data.recipient.clone());
-        let contract_address: Token = Token::Bytes(env::current_account_id().as_bytes().to_vec());
+        let recipient_token: Token =
+            Token::String(get_account_id(data.recipient.clone()).to_string());
+        let contract_address: Token = Token::String(env::current_account_id().to_string());
 
         let encoded_data: Vec<u8> = encode(&[
             amount_token,
@@ -430,9 +431,10 @@ impl AssetForwarder {
         let src_chain_id_token: Token = Token::FixedBytes(data.src_chain_id.to_vec());
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(data.deposit_id)));
         let dest_token: Token = Token::String(data.dest_token.clone().to_string());
-        let recipient_token: Token = Token::Bytes(data.recipient.clone());
+        let recipient_token: Token =
+            Token::String(get_account_id(data.recipient.clone()).to_string());
+        let contract_address: Token = Token::String(env::current_account_id().to_string());
         let message_token: Token = Token::Bytes(data.message);
-        let contract_address: Token = Token::Bytes(env::current_account_id().as_bytes().to_vec());
 
         let encoded_data: Vec<u8> = encode(&[
             amount_token,
