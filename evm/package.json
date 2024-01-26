@@ -12,8 +12,8 @@
     "test": "test"
   },
   "files": [
-    "/src/interfaces",
-    "src/dexspan"
+    "contracts/interfaces",
+    "contracts/dexspan"
   ],
   "keywords": [
     "blockchain",
@@ -26,6 +26,7 @@
   "private": false,
   "scripts": {
     "lint": "prettier \"./**\" --write --ignore-unknown",
+    "compile:zkSync": "hardhat compile --network zkSync",
     "compile:tron": "tronbox compile",
     "compile": "forge compile"
   },
