@@ -370,7 +370,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
-        uint256 destAmount,
+        uint256 feeAmount,
         bytes memory message,
         bool isMessage,
         SwapParams memory swapData,
@@ -389,15 +389,18 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             swapData.tokens.length - 1
         ];
         uint256 amount = reserveToken.universalBalanceOf(address(this));
-        reserveToken.universalApprove(address(assetForwarder), amount);
         if (isMessage) {
+            reserveToken.universalApprove(
+                address(assetForwarder),
+                swapData.minReturn
+            );
             assetForwarder.iDepositMessage{
                 value: reserveToken.isETH() ? amount : 0
             }(
                 IAssetForwarder.DepositData(
                     partnerId,
-                    amount,
-                    destAmount,
+                    swapData.minReturn,
+                    swapData.minReturn - feeAmount,
                     address(reserveToken),
                     refundRecipient,
                     destChainIdBytes
@@ -406,12 +409,19 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                 recipient,
                 message
             );
+            if (amount > swapData.minReturn) {
+                reserveToken.universalTransfer(
+                    refundRecipient,
+                    amount - swapData.minReturn
+                );
+            }
         } else {
+            reserveToken.universalApprove(address(assetForwarder), amount);
             assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
                 IAssetForwarder.DepositData(
                     partnerId,
                     amount,
-                    destAmount,
+                    amount - feeAmount,
                     address(reserveToken),
                     refundRecipient,
                     destChainIdBytes
