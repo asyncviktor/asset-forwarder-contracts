@@ -167,6 +167,14 @@
             {
                 "flag": 4002,
                 "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            },
+            {
+                "flag": 19,
+                "address": "0xc66F594268041dB60507F00703b152492fb176E7"
+            },
+            {
+                "flag": 20,
+                "address": "0x7928D4FeA7b2c90C732c10aFF59cf403f0C38246"
             }
         ]
     }
