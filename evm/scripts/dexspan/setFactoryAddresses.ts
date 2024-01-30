@@ -60,7 +60,7 @@ async function createFactoryAddressCallData(web3: any, flagCode: number, factory
 }
 
 async function main() {
-    const chainId = 1;
+    const chainId = 1; // change chain Id here
     const web3 = new Web3(new Web3.providers.HttpProvider("https://rpc.ankr.com/polygon_mumbai"));
 
     const factories: any[] = await fs.readJSON("./scripts/addresses.json")
