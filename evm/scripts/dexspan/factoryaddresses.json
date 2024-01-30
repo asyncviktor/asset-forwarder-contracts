@@ -120,5 +120,54 @@
                 "address": "0x6dd434082EAB5Cd134B33719ec1FF05fE985B97b"
             }
         ]
+    },
+    {
+        "chainId": "8453",
+        "addresses": [
+            {
+                "flag": 2002,
+                "address": "0x59C7C832e96D2568bea6db468C1aAdcbbDa08A52"
+            },
+            {
+                "flag": 4002,
+                "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            }
+        ]
+    },
+    {
+        "chainId": "534352",
+        "addresses": [
+            {
+                "flag": 4002,
+                "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            }
+        ]
+    },
+    {
+        "chainId": "169",
+        "addresses": [
+            {
+                "flag": 4002,
+                "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            }
+        ]
+    },
+    {
+        "chainId": "5000",
+        "addresses": [
+            {
+                "flag": 4002,
+                "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            }
+        ]
+    },
+    {
+        "chainId": "1313161554",
+        "addresses": [
+            {
+                "flag": 4002,
+                "address": "0x6352a56caadC4F1E25CD6c75970Fa768A3304e64"
+            }
+        ]
     }
 ]
