@@ -172,7 +172,7 @@ pub enum AcknowledgementMsg<S> {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HandlerExecMsg {
-    HandlerMsg {
+    HandleMessage {
         dest_token: String,
         amount: Uint128,
         message: Binary,

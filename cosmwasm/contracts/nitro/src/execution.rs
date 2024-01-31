@@ -488,7 +488,6 @@ pub fn deposit_funds_with_message(
 
     msgs.push(SubMsg::new(ibc_transfer));
 
-    let msg_str = str::from_utf8(message.as_slice()).unwrap();
 
     let event = Event::new("FundsDepositedWithMessage")
         .add_attribute("partner_id", partner_id.to_string())
@@ -500,7 +499,7 @@ pub fn deposit_funds_with_message(
         .add_attribute("dest_amount", dest_amount)
         .add_attribute("dest_chain_id", dest_chain_id)
         .add_attribute("dest_token", dest_token)
-        .add_attribute("message", msg_str);
+        .add_attribute("message", message.to_base64());
     
     let res = Response::new().add_submessages(msgs)
         .add_event(event);
@@ -772,7 +771,7 @@ pub fn relay_with_message(
             }
     
             let bank_msg = BankMsg::Send { 
-                to_address: recipient, 
+                to_address: recipient.clone(), 
                 amount: vec![Coin{ denom: denom.clone(), amount}],
             };
     
@@ -786,8 +785,6 @@ pub fn relay_with_message(
         }
 
         let token_addr = deps.api.addr_validate(dest_token.as_str())?;
-        
-        let recipient = recipient.clone();
         let amount = amount;
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
@@ -824,13 +821,12 @@ pub fn relay_with_message(
     INCENTIVE.save(deps.storage, &incentive)?;
 
     // handle the message
-    let msg_handler = MESSAGE_HANDLER.load(deps.storage)?;
-    let handle_msg = HandlerExecMsg::HandlerMsg { 
+    let handle_msg = HandlerExecMsg::HandleMessage { 
         dest_token,
         amount,
         message,
     };
-    let handler_wasm_msg = wasm_execute(msg_handler, &handle_msg, vec![])?;
+    let handler_wasm_msg = wasm_execute(recipient, &handle_msg, vec![])?;
     let submsg = SubMsg::reply_on_success(handler_wasm_msg, HANDLER_DISPATCH_ID);
 
     msgs.push(submsg);
