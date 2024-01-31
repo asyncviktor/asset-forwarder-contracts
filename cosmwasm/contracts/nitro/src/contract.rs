@@ -98,9 +98,9 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
     if version.contract != CONTRACT_NAME.to_string() {
         return Err(StdError::generic_err("Can only upgrade from same type"));
     }
-    if version.version >= CONTRACT_VERSION.to_string() {
-        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
-    }
+    // if version.version >= CONTRACT_VERSION.to_string() {
+    //     return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+    // }
 
     let info_str: String = format!(
         "migrating contract: {}, new_contract_version: {}, contract_name: {}",

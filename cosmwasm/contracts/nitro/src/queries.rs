@@ -1,7 +1,7 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Order, Uint128};
 
 use crate::state::{
-    EXECUTE_RECORD, PAUSE, CHANNEL_ID, NATIVE_TOKEN_INFO_MP, RELAYER_INCENTIVE, DENOM_MP,
+    EXECUTE_RECORD, PAUSE, CHANNEL_ID, NATIVE_TOKEN_INFO_MP, RELAYER_INCENTIVE, DENOM_MP, ROUTER_MIDDLEWARE_BASE,
 };
 use hex;
 use access_control::contract::ac_query;
@@ -22,6 +22,7 @@ pub fn handle_query_msg(
         QueryMsg::WrappedAddress { token } => to_json_binary(&wrapped_address(deps, &token)?),
         QueryMsg::RelayerIncentive {} => to_json_binary(&relayer_incentive(deps)?),
         QueryMsg::TokenDenom { token_addr } => to_json_binary(&get_denom(deps, token_addr)?),
+        QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
     }
 }
 
@@ -80,3 +81,8 @@ pub fn get_denom(deps: Deps, token_addr: String) -> StdResult<String> {
     Ok(denom)
 }
 
+pub fn get_middleware_contract(deps: Deps) -> StdResult<String> {
+    let middleware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
+
+    Ok(middleware_contract)
+}

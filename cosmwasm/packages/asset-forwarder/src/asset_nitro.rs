@@ -84,6 +84,9 @@ pub enum ExecuteMsg {
     },
     UpdateWrappedAddresses {
         wrapped_addresses: Vec<WrappedNativeTokenInfo>
+    },
+    UpdateMiddleware {
+        router_middleware_contract: String,
     }
 }
 
@@ -152,7 +155,8 @@ pub enum QueryMsg {
     RelayerIncentive {},
     TokenDenom {
         token_addr: String,
-    }
+    },
+    Middleware {},
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

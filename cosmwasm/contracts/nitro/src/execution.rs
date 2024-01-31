@@ -1,5 +1,6 @@
 
 use std::vec;
+use std::str;
 
 use cosmwasm_std::{
     DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, SubMsg, Coin,
@@ -175,6 +176,7 @@ pub fn handle_exec_msg(
         ExecuteMsg::UpdateWrappedAddresses {
             wrapped_addresses,
         } => update_wrapped_addresses(deps, env, info, wrapped_addresses),
+        ExecuteMsg::UpdateMiddleware { router_middleware_contract } => update_middleware_contract(deps, env, info, router_middleware_contract),
 	}
 }
 
@@ -218,7 +220,7 @@ pub fn deposit_funds(
 
     if is_native(&src_token) {
         if transfer_amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, transfer_amount, amount + relayer_incentive)});
         }
 
         incentive -= amount;
@@ -247,7 +249,7 @@ pub fn deposit_funds(
         msgs.push(SubMsg::new(wasm_msg));
     } else {
         if transfer_amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            return Err(ContractError::Custom { err: format!("Funds mismatch. transfer_amount: {:?}, required_amount: {:?}", transfer_amount, relayer_incentive)});
         }
 
         deps.api.addr_validate(src_token.as_str())?;
@@ -486,6 +488,8 @@ pub fn deposit_funds_with_message(
 
     msgs.push(SubMsg::new(ibc_transfer));
 
+    let msg_str = str::from_utf8(message.as_slice()).unwrap();
+
     let event = Event::new("FundsDepositedWithMessage")
         .add_attribute("partner_id", partner_id.to_string())
         .add_attribute("recipient", recipient.to_string())
@@ -496,8 +500,8 @@ pub fn deposit_funds_with_message(
         .add_attribute("dest_amount", dest_amount)
         .add_attribute("dest_chain_id", dest_chain_id)
         .add_attribute("dest_token", dest_token)
-        .add_attribute("message", message.to_string());
-
+        .add_attribute("message", msg_str);
+    
     let res = Response::new().add_submessages(msgs)
         .add_event(event);
 
@@ -1136,4 +1140,18 @@ fn update_wrapped_addresses(
 
     Ok(Response::new()
         .add_attribute("action", "UpdateWrappedAddresses"))
+}
+
+fn update_middleware_contract(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    router_middleware_contract: String,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+
+    ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_contract)?;
+
+    Ok(Response::new()
+        .add_attribute("action", "UpdateConfig"))
 }
