@@ -6,8 +6,6 @@ pub type Bytes = Vec<u8>;
 pub const NONCE: Item<u64> = Item::new("nonce");
 
 pub const GATEWAY_CONTRACT: Item<String> = Item::new("gateway_contract");
-pub const NATIVE_TOKEN_INFO_MP: Map<&str, (String, String)> = Map::new("wrapped_native_token_address");
-pub const DENOM_MP: Map<&str, String> = Map::new("denom_mp");
 
 pub const ROUTER_MIDDLEWARE_BASE: Item<String> = Item::new("router_middleware_base");
 
@@ -33,6 +31,7 @@ pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_accou
 
 pub const RELAYER_INCENTIVE: Item<Uint128> = Item::new("relayer_incentive");
 pub const INCENTIVE: Item<Uint128> = Item::new("incentive");
+pub const RECIPIENT: Item<String> = Item::new("recipient");
 
 
 

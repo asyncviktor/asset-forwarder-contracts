@@ -1,7 +1,7 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Order, Uint128};
 
 use crate::state::{
-    EXECUTE_RECORD, PAUSE, CHANNEL_ID, NATIVE_TOKEN_INFO_MP, RELAYER_INCENTIVE, DENOM_MP, ROUTER_MIDDLEWARE_BASE,
+    EXECUTE_RECORD, PAUSE, CHANNEL_ID, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE,
 };
 use hex;
 use access_control::contract::ac_query;
@@ -19,9 +19,7 @@ pub fn handle_query_msg(
         QueryMsg::AccessControl(ac_msg) => ac_query(deps, ac_msg),
         QueryMsg::IsPaused { chain_id } => to_json_binary(&is_paused(deps, &chain_id)),
         QueryMsg::PausedInfo {} => to_json_binary(&all_pause_info(deps)?),
-        QueryMsg::WrappedAddress { token } => to_json_binary(&wrapped_address(deps, &token)?),
         QueryMsg::RelayerIncentive {} => to_json_binary(&relayer_incentive(deps)?),
-        QueryMsg::TokenDenom { token_addr } => to_json_binary(&get_denom(deps, token_addr)?),
         QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
     }
 }
@@ -59,12 +57,6 @@ pub fn all_pause_info(deps: Deps) -> StdResult<Vec<(String, bool)>> {
     return Ok(pause_info);
 }
 
-pub fn wrapped_address(deps: Deps, token: &str) -> StdResult<(String, String)> {
-    let wrapped_address = NATIVE_TOKEN_INFO_MP.load(deps.storage, token)?;
-
-    Ok(wrapped_address)
-}
-
 pub fn relayer_incentive(deps: Deps) -> StdResult<Uint128> {
     let incentive = RELAYER_INCENTIVE.may_load(deps.storage)?;
 
@@ -73,12 +65,6 @@ pub fn relayer_incentive(deps: Deps) -> StdResult<Uint128> {
     } else {
         Ok(Uint128::zero())
     }
-}
-
-pub fn get_denom(deps: Deps, token_addr: String) -> StdResult<String> {
-    let denom = DENOM_MP.load(deps.storage, token_addr.as_str())?;
-
-    Ok(denom)
 }
 
 pub fn get_middleware_contract(deps: Deps) -> StdResult<String> {

@@ -5,7 +5,7 @@ use crate::error::ContractError;
 
 use cw_utils::parse_reply_execute_data;
 use crate::state::{
-    DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, DEST_TOKEN, SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, INCENTIVE,
+    DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, DEST_TOKEN, SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT,
 };
 use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT, NATIVE_DENOM};
 use router_wasm_bindings::ethabi::{encode, Token};
@@ -93,6 +93,7 @@ pub fn handle_msg_reply(
     let dest_token = DEST_TOKEN.load(deps.storage)?;
     let amount = DEST_AMOUNT.load(deps.storage)?;
     let src_chain_id = SRC_CHAIN_ID.load(deps.storage)?;
+    let recipient = RECIPIENT.load(deps.storage)?;
 
     let event = Event::new("FundsPaidWithMessage")
         .add_attribute("exec_flag", exec_status.to_string())
@@ -104,7 +105,8 @@ pub fn handle_msg_reply(
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_chain_id", src_chain_id)
         .add_attribute("dest_token", dest_token)
-        .add_attribute("dest_amount", amount);
+        .add_attribute("dest_amount", amount)
+        .add_attribute("recipient_address", recipient);
 
     Ok(Response::new().add_submessage(SubMsg::new(ibc_transfer))
         .add_event(event))

@@ -13,9 +13,9 @@ use crate::modifiers::{
 };
 
 use crate::state::{
-    EXECUTE_RECORD, NATIVE_TOKEN_INFO_MP, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, RELAYER_INCENTIVE,
+    EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, RELAYER_INCENTIVE,
     CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
-    VOYAGER_MODULE_ACCOUNT, INCENTIVE, DENOM_MP,
+    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT,
 };
 
 use crate::reply::HANDLER_DISPATCH_ID;
@@ -25,8 +25,6 @@ use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_ty
 use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
 use router_wasm_bindings::types::ChainType;
 use router_wasm_bindings::Bytes;
-
-use astroport::native_coin_wrapper::ExecuteMsg::Wrap;
 
 use cw20::Cw20ExecuteMsg;
 use hex;
@@ -38,7 +36,7 @@ use access_control::modifiers::{
 };
 use asset_forwarder_package::access_control::AccessControlExecuteMsg;
 use asset_forwarder_package::asset_nitro::{
-    ExecuteMsg, EventPacket, HandlerExecMsg, WrappedNativeTokenInfo,
+    ExecuteMsg, EventPacket, HandlerExecMsg,
 };
 use ibc_tracking::msg::MsgTransfer;
 
@@ -173,9 +171,6 @@ pub fn handle_exec_msg(
         ExecuteMsg::Unpause { chains } => unpause_chain(deps, env, info, chains),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
         ExecuteMsg::UpdateRelayerIncentive { amount } => update_relayer_incentive(deps, env, info, amount),
-        ExecuteMsg::UpdateWrappedAddresses {
-            wrapped_addresses,
-        } => update_wrapped_addresses(deps, env, info, wrapped_addresses),
         ExecuteMsg::UpdateMiddleware { router_middleware_contract } => update_middleware_contract(deps, env, info, router_middleware_contract),
 	}
 }
@@ -202,7 +197,7 @@ pub fn deposit_funds(
     recipient: String,
     amount: Uint128,
     dest_amount: Uint128,
-    mut src_token: String,
+    src_token: String,
     dest_token: String,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref(), &dest_chain_id)?;
@@ -215,7 +210,7 @@ pub fn deposit_funds(
 
     let relayer_incentive = RELAYER_INCENTIVE.load(deps.storage)?;
 
-    let transfer_amount = pay_amount(&info, NATIVE_DENOM);
+    let transfer_amount: Uint128 = pay_amount(&info, NATIVE_DENOM);
     let mut incentive = transfer_amount;
 
     if is_native(&src_token) {
@@ -224,13 +219,6 @@ pub fn deposit_funds(
         }
 
         incentive -= amount;
-
-        let token_info = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-
-        let wasm_msg = wasm_execute(token_info.0, &Wrap {}, vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}])?;
-        src_token = token_info.1;
-
-        msgs.push(SubMsg::new(wasm_msg));
     } else if is_ibc(&src_token) {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
@@ -240,19 +228,10 @@ pub fn deposit_funds(
         if ibc_transfer_amount != amount {
             return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
         }
-
-        let token_info = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-
-        let wasm_msg = wasm_execute(token_info.0, &Wrap {}, vec![Coin{ denom: src_token, amount:ibc_transfer_amount}])?;
-        src_token = token_info.1;
-
-        msgs.push(SubMsg::new(wasm_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: format!("Funds mismatch. transfer_amount: {:?}, required_amount: {:?}", transfer_amount, relayer_incentive)});
         }
-
-        deps.api.addr_validate(src_token.as_str())?;
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
             owner: info.sender.to_string(),
@@ -261,15 +240,13 @@ pub fn deposit_funds(
         };
 
         let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
-        
         msgs.push(SubMsg::new(msg));
-
     }
 
     // Send incentive amount to the contract
     let bank_msg = BankMsg::Send { 
         to_address: env.contract.address.to_string(), 
-        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+        amount: info.funds.clone(),
     };
 
     msgs.push(SubMsg::new(bank_msg));
@@ -357,7 +334,7 @@ pub fn deposit_funds_with_message(
     recipient: String,
     amount: Uint128,
     dest_amount: Uint128,
-    mut src_token: String,
+    src_token: String,
     dest_token: String,
     message: Binary,
 ) -> Result<Response, ContractError> {
@@ -380,13 +357,6 @@ pub fn deposit_funds_with_message(
         }
 
         incentive -= amount;
-
-        let token_info  = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-
-        let wasm_msg = wasm_execute(token_info.0, &Wrap {}, info.clone().funds)?;
-        src_token = token_info.1;
-
-        msgs.push(SubMsg::new(wasm_msg));
     } else if is_ibc(&src_token) {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
@@ -396,19 +366,10 @@ pub fn deposit_funds_with_message(
         if ibc_transfer_amount != amount {
             return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
         }
-
-        let token_info = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-
-        let wasm_msg = wasm_execute(token_info.0, &Wrap {}, vec![Coin{ denom: src_token, amount:ibc_transfer_amount}])?;
-        src_token = token_info.1;
-
-        msgs.push(SubMsg::new(wasm_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
-
-        deps.api.addr_validate(src_token.as_str())?;
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
             owner: info.sender.to_string(),
@@ -424,7 +385,7 @@ pub fn deposit_funds_with_message(
     // Send incentive amount to the contract
     let bank_msg = BankMsg::Send { 
         to_address: env.contract.address.to_string(), 
-        amount: vec![Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}],
+        amount: info.funds.clone(),
     };
 
     msgs.push(SubMsg::new(bank_msg));
@@ -565,50 +526,41 @@ pub fn relay(
     let transfer_amount = pay_amount(&info, NATIVE_DENOM);
     let mut incentive = transfer_amount;
 
-    let denom_data = DENOM_MP.may_load(deps.storage, &dest_token)?;
-
-    if let Some(denom) = denom_data {
-        if is_native(&denom) {
-            if transfer_amount < amount + relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-            }
-
-            incentive -= amount;
-
-            let bank_msg = BankMsg::Send { 
-                to_address: recipient, 
-                amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
-            };
-
-            msgs.push(SubMsg::new(bank_msg));
-        } else if is_ibc(&denom) {
-            if transfer_amount < relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
-            }
-
-            let ibc_transfer_amount = pay_amount(&info, &denom);
-            if ibc_transfer_amount != amount {
-                return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
-            }
-
-            let bank_msg = BankMsg::Send { 
-                to_address: recipient, 
-                amount: vec![Coin{ denom: denom.clone(), amount}],
-            };
-
-            msgs.push(SubMsg::new(bank_msg));
-        } else {
-            return Err(ContractError::Custom { err: "invalid destination token".to_string() })
+    if is_native(&dest_token) {
+        if transfer_amount < amount + relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
+
+        incentive -= amount;
+
+        let bank_msg = BankMsg::Send { 
+            to_address: recipient.clone(), 
+            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
+        };
+
+        msgs.push(SubMsg::new(bank_msg));
+    } else if is_ibc(&dest_token) {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
+        }
+
+        let ibc_transfer_amount = pay_amount(&info, &dest_token);
+        if ibc_transfer_amount != amount {
+            return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
+        }
+
+        let bank_msg = BankMsg::Send { 
+            to_address: recipient.clone(), 
+            amount: vec![Coin{ denom: dest_token.clone(), amount}],
+        };
+
+        msgs.push(SubMsg::new(bank_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
 
         let token_addr = deps.api.addr_validate(dest_token.as_str())?;
-        
-        let recipient = recipient;
-        let amount = amount;
 
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
             owner: info.sender.to_string(),
@@ -620,7 +572,7 @@ pub fn relay(
 
         msgs.push(SubMsg::new(msg));
     }
-    
+
     // Send incentive amount to the contract
     let bank_msg = BankMsg::Send { 
         to_address: env.contract.address.to_string(), 
@@ -628,7 +580,7 @@ pub fn relay(
     };
 
     msgs.push(SubMsg::new(bank_msg));
-
+    
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
@@ -676,7 +628,8 @@ pub fn relay(
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_chain_id", src_chain_id)
         .add_attribute("dest_token", dest_token)      
-        .add_attribute("dest_amount", amount);
+        .add_attribute("dest_amount", amount)
+        .add_attribute("recipient_address", recipient);
 
     Ok(Response::new().add_submessages(msgs)
         .add_event(event))
@@ -744,41 +697,35 @@ pub fn relay_with_message(
     let transfer_amount = pay_amount(&info, NATIVE_DENOM);
     let mut incentive = transfer_amount;
 
-    let denom_data = DENOM_MP.may_load(deps.storage, &dest_token)?;
-
-    if let Some(denom) = denom_data {
-        if is_native(&denom) {
-            if transfer_amount < amount + relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-            }
-    
-            incentive -= amount;
-    
-            let bank_msg = BankMsg::Send { 
-                to_address: recipient.clone(), 
-                amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
-            };
-    
-            msgs.push(SubMsg::new(bank_msg));
-        } else if is_ibc(&denom) {
-            if transfer_amount < relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
-            }
-    
-            let ibc_transfer_amount = pay_amount(&info, &denom);
-            if ibc_transfer_amount != amount {
-                return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
-            }
-    
-            let bank_msg = BankMsg::Send { 
-                to_address: recipient.clone(), 
-                amount: vec![Coin{ denom: denom.clone(), amount}],
-            };
-    
-            msgs.push(SubMsg::new(bank_msg));
-        } else {
-            return Err(ContractError::Custom { err: "invalid destination token".to_string() })
+    if is_native(&dest_token) {
+        if transfer_amount < amount + relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
+
+        incentive -= amount;
+
+        let bank_msg = BankMsg::Send { 
+            to_address: recipient.clone(), 
+            amount: vec![Coin{ denom: NATIVE_DENOM.to_string(), amount}],
+        };
+
+        msgs.push(SubMsg::new(bank_msg));
+    } else if is_ibc(&dest_token) {
+        if transfer_amount < relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
+        }
+
+        let ibc_transfer_amount = pay_amount(&info, &dest_token);
+        if ibc_transfer_amount != amount {
+            return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
+        }
+
+        let bank_msg = BankMsg::Send { 
+            to_address: recipient.clone(), 
+            amount: vec![Coin{ denom: dest_token.clone(), amount}],
+        };
+
+        msgs.push(SubMsg::new(bank_msg));
     } else {
         if transfer_amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
@@ -819,6 +766,7 @@ pub fn relay_with_message(
     DEST_AMOUNT.save(deps.storage, &amount.clone())?;
     SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
     INCENTIVE.save(deps.storage, &incentive)?;
+    RECIPIENT.save(deps.storage, &recipient)?;
 
     // handle the message
     let handle_msg = HandlerExecMsg::HandleMessage { 
@@ -864,15 +812,33 @@ pub fn receive(
                     if tokens.len() == amount.len() {
                         for index in 0..tokens.len() {
                             if let Token::Uint(token_amount) = amount[index] {
-                                let token_addr = tokens[index].to_string();
+                                let token = tokens[index].to_string();
+                                let submsg: SubMsg;
 
-                                let transfer_msg = Cw20ExecuteMsg::Transfer { 
-                                    recipient: recipient.clone(),
-                                    amount: Uint128::from(token_amount.as_u128()),
-                                };
-                            
-                                let msg = wasm_execute(token_addr.clone(), &transfer_msg, vec![])?;
-                                let submsg = SubMsg::new(msg);
+                                if is_native(&token) {
+                                    let bank_msg = BankMsg::Send { 
+                                        to_address: recipient.clone(), 
+                                        amount: vec![Coin {denom: NATIVE_DENOM.to_string(), amount: Uint128::from(token_amount.as_u128())}],
+                                    };
+                                
+                                    submsg = SubMsg::new(bank_msg);
+                                } else if is_ibc(&token) {
+                                    let bank_msg = BankMsg::Send { 
+                                        to_address: recipient.clone(), 
+                                        amount: vec![Coin {denom: token, amount: Uint128::from(token_amount.as_u128())}],
+                                    };
+                                
+                                    submsg = SubMsg::new(bank_msg);
+                                } else {
+                                    let transfer_msg = Cw20ExecuteMsg::Transfer { 
+                                        recipient: recipient.clone(),
+                                        amount: Uint128::from(token_amount.as_u128()),
+                                    };
+                                
+                                    let msg = wasm_execute(token, &transfer_msg, vec![])?;
+                                    
+                                    submsg = SubMsg::new(msg);
+                                }
 
                                 msgs.push(submsg);
                             }
@@ -898,7 +864,7 @@ fn deposit_info_update(
 	deps: DepsMut,
     env: &Env,
     info: &MessageInfo,
-    mut src_token: String,
+    src_token: String,
     mut fee_amount: Uint128,
     deposit_id: u64,
     initiate_withdrawal: bool,
@@ -923,13 +889,6 @@ fn deposit_info_update(
             }
     
             incentive -= fee_amount;
-
-            let token_info  = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-    
-            let wasm_msg = wasm_execute(token_info.0, &Wrap {}, vec![Coin{ denom: NATIVE_DENOM.to_string(), amount: fee_amount}])?;
-            msgs.push(SubMsg::new(wasm_msg));
-    
-            src_token = token_info.1;
         } else if is_ibc(&src_token) {
             if transfer_amount < relayer_incentive {
                 return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
@@ -939,13 +898,6 @@ fn deposit_info_update(
             if ibc_transfer_amount != fee_amount {
                 return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
             }
-    
-            let token_info = NATIVE_TOKEN_INFO_MP.load(deps.storage, &src_token)?;
-    
-            let wasm_msg = wasm_execute(token_info.0, &Wrap {}, vec![Coin{ denom: src_token, amount:fee_amount}])?;
-            src_token = token_info.1;
-    
-            msgs.push(SubMsg::new(wasm_msg));
         } else {
             if transfer_amount < relayer_incentive {
                 return Err(ContractError::Custom { err: "insufficient funds".to_string() });
@@ -962,6 +914,14 @@ fn deposit_info_update(
             msgs.push(SubMsg::new(msg));
         }
     }
+
+    // Send incentive amount to the contract
+    let bank_msg = BankMsg::Send { 
+        to_address: env.contract.address.to_string(), 
+        amount: info.funds.clone(),
+    };
+
+    msgs.push(SubMsg::new(bank_msg));
 
     // send deposit info update event to router chain
     let src_chain_id = CHAIN_ID.load(deps.storage)?;
@@ -1110,32 +1070,6 @@ pub fn update_relayer_incentive(
         .add_attribute("action", "Update_relayer_incentive");
 
     Ok(res)
-}
-
-fn update_wrapped_addresses(
-    deps: DepsMut,
-    _env: Env,
-    info: MessageInfo,
-    wrapped_addresses: Vec<WrappedNativeTokenInfo>,
-) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
-    
-    for i in 0..wrapped_addresses.len() {
-        NATIVE_TOKEN_INFO_MP.save(
-            deps.storage,
-            &wrapped_addresses[i].denom,
-            &(wrapped_addresses[i].clone().wrapped_address, wrapped_addresses[i].clone().cw20_address),
-        )?;
-
-        DENOM_MP.save(
-            deps.storage,
-            &wrapped_addresses[i].cw20_address,
-            &wrapped_addresses[i].denom,
-        )?;
-    }
-
-    Ok(Response::new()
-        .add_attribute("action", "UpdateWrappedAddresses"))
 }
 
 fn update_middleware_contract(

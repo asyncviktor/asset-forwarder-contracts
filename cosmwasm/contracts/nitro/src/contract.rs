@@ -12,7 +12,7 @@ use cw2::set_contract_version;
 
 use crate::state::{
     CHAIN_ID, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, MESSAGE_HANDLER, 
-    VOYAGER_MODULE_ACCOUNT, CHANNEL_ID, RELAYER_INCENTIVE, NATIVE_TOKEN_INFO_MP, DENOM_MP,
+    VOYAGER_MODULE_ACCOUNT, CHANNEL_ID, RELAYER_INCENTIVE,
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -50,13 +50,6 @@ pub fn instantiate(
     // Set the channel id from which the packet will be sent
     CHANNEL_ID.save(deps.storage, &msg.channel_id)?;
 
-    for i in 0..msg.native_token_infos.len() {
-        deps.api.addr_validate(&msg.native_token_infos[i].wrapped_address)?;
-        deps.api.addr_validate(&msg.native_token_infos[i].cw20_address)?;
-
-        NATIVE_TOKEN_INFO_MP.save(deps.storage, &msg.native_token_infos[i].denom.as_str(), &(msg.native_token_infos[i].clone().wrapped_address, msg.native_token_infos[i].clone().cw20_address))?;
-        DENOM_MP.save(deps.storage, &msg.native_token_infos[i].cw20_address, &msg.native_token_infos[i].denom)?;
-    }
 
     let gateway_contract = deps.api.addr_validate(&msg.gateway_contract)?;
     GATEWAY_CONTRACT.save(deps.storage, &gateway_contract.to_string())?;

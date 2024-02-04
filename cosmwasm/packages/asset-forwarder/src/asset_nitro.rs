@@ -10,7 +10,6 @@ use schemars::JsonSchema;
 pub struct InstantiateMsg {
     pub owner: String,
     pub chain_id: String,
-    pub native_token_infos: Vec<WrappedNativeTokenInfo>,
     pub gateway_contract: String,
     pub router_middleware_base: String,
     pub channel_id: String,
@@ -82,9 +81,6 @@ pub enum ExecuteMsg {
     UpdateRelayerIncentive {
         amount: Uint128,
     },
-    UpdateWrappedAddresses {
-        wrapped_addresses: Vec<WrappedNativeTokenInfo>
-    },
     UpdateMiddleware {
         router_middleware_contract: String,
     }
@@ -149,13 +145,7 @@ pub enum QueryMsg {
         chain_id: String,
     },
     PausedInfo {},
-    WrappedAddress {
-        token: String,
-    },
     RelayerIncentive {},
-    TokenDenom {
-        token_addr: String,
-    },
     Middleware {},
 }
 
@@ -179,13 +169,6 @@ pub enum HandlerExecMsg {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub struct WrappedNativeTokenInfo {
-    pub denom: String,
-    pub wrapped_address: String,
-    pub cw20_address: String,
-}
 
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
