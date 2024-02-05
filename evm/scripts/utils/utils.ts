@@ -1,9 +1,9 @@
 require("dotenv").config();
 const config = require("./tron.config.json");
 const TronWeb = require("tronweb");
+import { Interface } from "ethers";
 import * as fs from "fs";
 import * as fse from "fs-extra";
-import { Interface } from "@ethersproject/abi";
 
 export class DeploymentStore {
   storePath: string = `deployment/deployments.json`;
@@ -61,7 +61,7 @@ export class ExtraTronWeb {
   chainId: string;
   privateKey: string | undefined;
   constructor(net: string) {
-    if (net != "shasta" && net != "nile") throw new Error("Invalid network");
+    if (net != "shasta" && net != "nile" && net != "mainnet") throw new Error("Invalid network");
     this.privateKey = process.env.PRIVATE_KEY_SHASTA;
     if (!this.privateKey) throw new Error("Add PRIVATE_KEY_SHASTA in .env");
 
@@ -227,7 +227,7 @@ export class ExtraTronWeb {
     initializer = initializer ?? "initialize";
 
     try {
-      const fragment = contractInterface.getFunction(initializer);
+      const fragment = contractInterface.getFunction(initializer) || "";
       return contractInterface.encodeFunctionData(fragment, args);
     } catch (e: unknown) {
       if (e instanceof Error) {

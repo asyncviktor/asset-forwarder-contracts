@@ -3,13 +3,13 @@ pragma solidity 0.8.18;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
-import "../src/mock/Native.sol";
-import "../src/AssetForwarder.sol";
-import "../src/ERC20Upgradable.sol";
-import "../src/interfaces/IAssetForwarder.sol";
+import "../contracts/mock/Native.sol";
+import "../contracts/AssetForwarder.sol";
+import "../contracts/ERC20Upgradable.sol";
+import "../contracts/interfaces/IAssetForwarder.sol";
 
-import "../src/mock/Interactor.sol";
-import "../src/mock/Dummy.sol";
+import "../contracts/mock/Interactor.sol";
+import "../contracts/mock/Dummy.sol";
 
 contract AssetForwarderTest is Test {
     AssetForwarder public assetForwarder;

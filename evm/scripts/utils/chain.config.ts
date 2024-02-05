@@ -17,6 +17,7 @@ const chainIds = {
   arbitrum: 42161,
   arbitrum_rinkeby: 421611,
   arbitrumGoerli: 421613,
+  arbitrumSepolia: 421614,
   fantom_testnet: 4002,
   optimism: 10,
   optimism_kovan: 69,

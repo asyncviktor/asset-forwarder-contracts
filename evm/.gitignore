@@ -24,3 +24,6 @@ deployment
 build/contracts
 
 temp.txt
+
+artifacts-zk
+cache-zk

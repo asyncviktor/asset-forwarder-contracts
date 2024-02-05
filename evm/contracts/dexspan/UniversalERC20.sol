@@ -25,7 +25,8 @@ library UniversalERC20 {
         }
 
         if (isETH(token)) {
-            payable(address(uint160(to))).transfer(amount);
+            (bool success, ) = payable(address(uint160(to))).call{value: amount}("");
+            assert(success == true);
         } else {
             TransferHelper.safeTransfer(address(token), to, amount);
             return true;
@@ -48,10 +49,12 @@ library UniversalERC20 {
                 "Wrong usage of ETH.universalTransferFrom()"
             );
             if (to != address(this)) {
-                payable(address(uint160(to))).transfer(amount);
+                (bool success, ) = payable(address(uint160(to))).call{value: amount}("");
+                assert(success == true);
             }
             if (msg.value > amount) {
-                payable(msg.sender).transfer(msg.value.sub(amount));
+                (bool success, ) = payable(msg.sender).call{value: msg.value.sub(amount)}("");
+                assert(success == true);
             }
         } else {
             TransferHelper.safeTransferFrom(address(token), from, to, amount);
@@ -69,7 +72,8 @@ library UniversalERC20 {
         if (isETH(token)) {
             if (msg.value > amount) {
                 // Return remainder if exist
-                payable(msg.sender).transfer(msg.value.sub(amount));
+                (bool success, ) = payable(msg.sender).call{value: msg.value.sub(amount)}("");
+                assert(success == true);
             }
         } else {
             TransferHelper.safeTransferFrom(

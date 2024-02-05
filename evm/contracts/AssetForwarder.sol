@@ -293,7 +293,8 @@ contract AssetForwarder is
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
-            payable(relayData.recipient).transfer(relayData.amount);
+            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            assert(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -327,7 +328,8 @@ contract AssetForwarder is
 
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
-            payable(relayData.recipient).transfer(relayData.amount);
+            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            assert(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -381,7 +383,10 @@ contract AssetForwarder is
             if (!isNative(tokens[i]))
                 IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
                 //slither-disable-next-line arbitrary-send-eth
-            else payable(recipient).transfer(amounts[i]);
+            else {
+                (bool success, ) = payable(recipient).call{value: amounts[i]}("");
+                assert(success == true);
+            }
         }
         return "";
     }
@@ -400,7 +405,8 @@ contract AssetForwarder is
         address token
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
-            payable(msg.sender).transfer(address(this).balance);
+            (bool success, ) = payable(msg.sender).call{value: address(this).balance}("");
+            assert(success == true);
         } else {
             IERC20(token).safeTransfer(
                 msg.sender,
@@ -440,6 +446,7 @@ contract AssetForwarder is
         );
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
-        payable(msg.sender).transfer(withdrawalAmount);
+        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
+            assert(success == true);
     }
 }
