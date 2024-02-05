@@ -3,7 +3,7 @@ pragma solidity 0.8.18;
 
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 
-contract IDexSpanConsts {
+contract DexSpanFlags {
     // flags = FLAG_DISABLE_UNISWAP + FLAG_DISABLE_BANCOR + ...
     uint256 internal constant FLAG_DISABLE_UNISWAP = 0x400;
     uint256 internal constant FLAG_DISABLE_SPLIT_RECALCULATION = 0x800000000000;
@@ -16,10 +16,9 @@ contract IDexSpanConsts {
     uint256 internal constant FLAG_DISABLE_QUICKSWAP = 0x40000000000;
     uint256 internal constant FLAG_DISABLE_SUSHISWAP = 0x1000000;
     uint256 internal constant FLAG_DISABLE_ONEINCH = 0x100000;
-    bytes4 internal constant SWAP_MULTI_WITH_RECEPIENT_SELECTOR = 0xe738aa8d;
 }
 
-abstract contract IDexSpan is IDexSpanConsts {
+abstract contract IDexSpan is DexSpanFlags {
     function getExpectedReturn(
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,

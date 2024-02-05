@@ -9,12 +9,14 @@ import "./interfaces/IAssetForwarder.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
+import "./MultiCaller.sol";
 
 contract AssetForwarder is
     AccessControl,
     ReentrancyGuard,
     Pausable,
-    IAssetForwarder
+    IAssetForwarder,
+    MultiCaller
 {
     using SafeERC20 for IERC20;
 
@@ -38,7 +40,7 @@ contract AssetForwarder is
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
 
-    address private constant ETH_ADDRESS =
+    address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
     event CommunityPaused(address indexed pauser, uint256 stakedAmount);
@@ -112,13 +114,13 @@ contract AssetForwarder is
     }
 
     function isNative(address token) internal pure returns (bool) {
-        return token == ETH_ADDRESS;
+        return token == NATIVE_ADDRESS;
     }
 
     function setDestDetails(
         bytes32[] memory _destChainIdBytes,
         DestDetails[] memory _destDetails
-    ) public onlyRole(DEFAULT_ADMIN_ROLE) {
+    ) public onlyRole(RESOURCE_SETTER) {
         require(
             _destChainIdBytes.length == _destDetails.length,
             "invalid length"
@@ -164,36 +166,32 @@ contract AssetForwarder is
 
     // TODO: Docs Update
     function iDeposit(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes calldata recipient,
-        address srcToken,
-        uint256 amount,
-        uint256 destAmount,
-        bytes calldata destToken
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+        if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(srcToken)) {
-            if (amount != msg.value) revert InvalidAmount();
+        if (isNative(depositData.srcToken)) {
+            if (depositData.amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
+            depositData.srcToken = address(wrappedNativeToken);
         } else {
-            IERC20(srcToken).safeTransferFrom(
+            IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                amount
+                depositData.amount
             );
         }
 
         emit FundsDeposited(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            destAmount,
+            depositData.partnerId,
+            depositData.amount,
+            depositData.destChainIdBytes,
+            depositData.destAmount,
             ++depositNonce,
-            srcToken,
-            msg.sender,
+            depositData.srcToken,
+            depositData.refundRecipient,
             recipient,
             destToken
         );
@@ -212,7 +210,7 @@ contract AssetForwarder is
                 0,
                 depositId,
                 ++depositNonce,
-                initiatewithdrawal,
+                true,
                 msg.sender
             );
             return;
@@ -234,51 +232,47 @@ contract AssetForwarder is
             feeAmount,
             depositId,
             ++depositNonce,
-            initiatewithdrawal,
+            false,
             msg.sender
         );
     }
 
     function iDepositMessage(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes calldata recipient,
-        address srcToken,
-        uint256 amount,
-        uint256 destAmount,
-        bytes calldata destToken,
+        DepositData memory depositData,
+        bytes memory destToken,
+        bytes memory recipient,
         bytes memory message
     ) external payable nonReentrant whenNotPaused {
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+        if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(srcToken)) {
-            if (amount != msg.value) revert InvalidAmount();
+        if (isNative(depositData.srcToken)) {
+            if (depositData.amount != msg.value) revert InvalidAmount();
             wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
+            depositData.srcToken = address(wrappedNativeToken);
         } else {
-            IERC20(srcToken).safeTransferFrom(
+            IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
                 address(this),
-                amount
+                depositData.amount
             );
         }
+
         emit FundsDepositedWithMessage(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            destAmount,
+            depositData.partnerId,
+            depositData.amount,
+            depositData.destChainIdBytes,
+            depositData.destAmount,
             ++depositNonce,
-            srcToken,
+            depositData.srcToken,
             recipient,
-            msg.sender,
+            depositData.refundRecipient,
             destToken,
             message
         );
     }
 
     function iRelay(
-        RelayData memory relayData,
-        string memory forwarderRouterAddress
+        RelayData memory relayData
     ) external payable nonReentrant whenNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
@@ -308,17 +302,11 @@ contract AssetForwarder is
             );
         }
 
-        emit FundsPaid(
-            messageHash,
-            msg.sender,
-            ++depositNonce,
-            forwarderRouterAddress
-        );
+        emit FundsPaid(messageHash, msg.sender, ++depositNonce);
     }
 
     function iRelayMessage(
-        RelayDataMessage memory relayData,
-        string memory forwarderRouterAddress
+        RelayDataMessage memory relayData
     ) external payable nonReentrant whenNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
@@ -366,7 +354,6 @@ contract AssetForwarder is
             messageHash,
             msg.sender,
             ++depositNonce,
-            forwarderRouterAddress,
             execFlag,
             execData
         );
@@ -390,18 +377,13 @@ contract AssetForwarder is
 
         if (count != amounts.length) revert InvalidRefundData();
 
-        for (uint256 i = 0; i < tokens.length; i++) {
-            IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
+        for (uint256 i = 0; i < count; i++) {
+            if (!isNative(tokens[i]))
+                IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
+                //slither-disable-next-line arbitrary-send-eth
+            else payable(recipient).transfer(amounts[i]);
         }
         return "";
-    }
-
-    function bytesToAddress(
-        bytes memory bys
-    ) private pure returns (address addr) {
-        assembly {
-            addr := mload(add(bys, 20))
-        }
     }
 
     function isContract(address addr) internal view returns (bool) {
