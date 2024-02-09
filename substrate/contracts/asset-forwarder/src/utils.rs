@@ -18,13 +18,10 @@ pub mod utils {
         checkpoint
     }
 
-    // pub fn get_str_from_account_id(account_id: &AccountId) -> Result<InkString> {
-    //     let slice: &[u8; 32] = account_id.as_ref();
-    //     let ss58_address = sp_core::crypto::AccountId32::from_slice(slice).unwrap();
-    //     Ok(ss58_address.to_ss58check())
-    // }
-
-    pub fn get_account_id_from_str(str_account: &str) -> Result<AccountId> {
+    pub fn get_account_id_from_str(mut str_account: &str) -> Result<AccountId> {
+        if str_account.starts_with("0x") {
+            str_account = &str_account[2..];
+        }
         let bytes: InkVec<u8> = hex::decode(str_account).unwrap();
         let array_data: [u8; 32] = bytes.try_into().unwrap();
         let account = AccountId::try_from(array_data).expect("You should handle this properly.");

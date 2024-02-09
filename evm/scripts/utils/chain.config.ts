@@ -32,6 +32,7 @@ const chainIds = {
   scrollTestnet: 534353,
   lineaTestnet: 59140,
   okx1: 195,
+  artheraTestnet: 10243,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -68,6 +69,9 @@ function getChainConfig(network: keyof typeof chainIds) {
     case "okx1":
       url = "https://x1testrpc.okx.com/";
       break;
+    case "artheraTestnet":
+      url = "https://rpc-test.arthera.net";
+      break;
     default:
       throw new Error("Chain Unknown, Add It in chain.config.ts");
   }
@@ -87,6 +91,7 @@ export const config = {
     arbitrumGoerli: getChainConfig("arbitrumGoerli"),
     lineaTestnet: getChainConfig("lineaTestnet"),
     okx1: getChainConfig("okx1"),
+    artheraTestnet: getChainConfig("artheraTestnet"),
   },
   etherscan: {
     apiKey: {
@@ -100,6 +105,7 @@ export const config = {
       scrollTestnet: "QAE2JD7XIBCYB6Z6GSKNJIHKZ8XGVYM8AI",
       arbitrumGoerli: "6XEVXPKF5RMB577JNKKHWZ3M72Q7ZN1KN8",
       lineaTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
+      artheraTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
     },
   },
 };

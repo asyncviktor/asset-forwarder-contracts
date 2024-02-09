@@ -1,5 +1,6 @@
 import fse from "fs-extra";
 import fs from "fs";
+import { ApiPromise } from "@polkadot/api";
 
 export function parseCommandLineArgs(): any {
   const parsedArgs: any = {};
@@ -102,4 +103,16 @@ export class DeploymentStore {
 
     fs.writeFileSync(this.storePath, JSON.stringify(deploymentData));
   }
+}
+
+export function ss558AccountIdToHexEncodedString(
+  api: ApiPromise,
+  accountId: string
+): string {
+  return (
+    "0x" +
+    Buffer.from(
+      api.registry.createType("AccountId", accountId).toU8a()
+    ).toString("hex")
+  );
 }

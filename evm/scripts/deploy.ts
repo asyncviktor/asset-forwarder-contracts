@@ -8,11 +8,11 @@ import { parseCommandLineArgs } from "./utils/utils";
 async function deployContract() {
   const AssetForwarderAbi = await fs.readFile(
     path.join(__dirname, "../build/bindings/abi/AssetForwarder.abi"),
-    "utf-8"
+    "utf-8",
   );
   const AssetForwarderBytecode = await fs.readFile(
     path.join(__dirname, "../build/bindings/bin/AssetForwarder.bin"),
-    "utf-8"
+    "utf-8",
   );
   let { privateKey, args, network } = parseCommandLineArgs(process.argv);
   const networkInfo = config.networks[network];
@@ -34,12 +34,12 @@ async function deployContract() {
   const gateway = chainConfig.gateway;
 
   console.log("Asset Forwarder Deployment Started");
-  const provider = new ethers.providers.JsonRpcProvider(networkInfo.url);
+  const provider = new ethers.JsonRpcProvider(networkInfo.url);
   const signer = new ethers.Wallet(privateKey, provider);
   const Contract = new ethers.ContractFactory(
     JSON.parse(AssetForwarderAbi),
     AssetForwarderBytecode,
-    signer
+    signer,
   );
 
   const contract = await Contract.deploy(
@@ -48,14 +48,10 @@ async function deployContract() {
     usdc,
     usdcTokenMessenger,
     middleware,
-    chainId.toString(),
     50000,
-    {
-      gasLimit: 3951893,
-    }
   );
-  await contract.deployed();
-  const assetForwarderAddress = contract.address;
+  await contract.waitForDeployment();
+  const assetForwarderAddress = await contract.getAddress();
   console.log("Contract deployed to: ", assetForwarderAddress);
 
   if (assetForwarderAddress) {

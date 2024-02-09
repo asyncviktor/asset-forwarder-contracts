@@ -6,12 +6,16 @@ import Token_factory from "../types/constructors/token";
 import LpToken_factory from "../types/constructors/lp_token";
 import MessageHandler_factory from "../types/constructors/message_handler";
 import { getNetwork } from "./config/chain.config";
-import { DeploymentStore, parseCommandLineArgs } from "./utils";
+import {
+  DeploymentStore,
+  parseCommandLineArgs,
+  ss558AccountIdToHexEncodedString,
+} from "./utils";
 import { KeyringPair } from "@polkadot/keyring/types";
 
 require("dotenv").config();
 
-// ts-node ./scripts/deploy.ts --args "aleph-testnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,5EbbMgLUKNYNjLeoYpwBDMRmeXCQMuUQpbfykvPiLo3mzCa1" --net aleph-testnet
+// ts-node ./scripts/deploy.ts --args "aleph-testnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,5CGtWsjqiJF6RTojLB7XcHQb6XdZUPfXUPCbS5AC8rz9DGyF" --net aleph-testnet
 async function main() {
   const store = new DeploymentStore();
   let { net, env, contract, args } = parseCommandLineArgs();
@@ -91,12 +95,22 @@ async function main() {
   const { address, result } = await factory.new(...cargs, {
     gasLimit: gasRequired,
   });
-  console.log("|| Asset Forwarder Contract Deployed With Address: ", address);
+  const { block } = await api.rpc.chain.getBlock(result.blockHash);
+  console.log(
+    `[ ${contract.toUpperCase()} Contract Deployed With SS58 Address: `,
+    address,
+    ", HexAddress: ",
+    ss558AccountIdToHexEncodedString(api, address),
+    ", BlockNumber: ",
+    block.header.number.toString(),
+    " ]"
+  );
 
-  await store.store(env, network.id, "AssetFowarder", "", "", {
+  await store.store(env, network.id, contract, "", "", {
     address: address,
     txHash: result.txHash,
     blockHash: result.blockHash,
+    blockNumber: block.header.number.toString(),
     creationTime: Date.now(),
   });
 
