@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.18;
 
 import "@openzeppelin/contracts/security/Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
@@ -341,7 +341,7 @@ contract AssetForwarder is
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call(
+            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -349,8 +349,6 @@ contract AssetForwarder is
                     relayData.message
                 )
             );
-            if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
-                revert MessageExcecutionFailedWithLowGas();
         }
         emit FundsPaidWithMessage(
             messageHash,
@@ -365,7 +363,7 @@ contract AssetForwarder is
         string calldata requestSender,
         bytes memory packet,
         string calldata
-    ) external returns (bytes memory) {
+    ) external {
         if (msg.sender != address(gatewayContract)) revert InvalidGateway();
         if (routerMiddlewareBase != keccak256(bytes(requestSender)))
             revert InvalidRequestSender();
@@ -388,7 +386,6 @@ contract AssetForwarder is
                 assert(success == true);
             }
         }
-        return "";
     }
 
     function isContract(address addr) internal view returns (bool) {
@@ -402,16 +399,14 @@ contract AssetForwarder is
     // TODO: do we need this? We should not have it like this as this will
     // not be decentralized. We should have withdraw fees instead.
     function rescue(
-        address token
+        address token,
+        uint256 amount
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
-            (bool success, ) = payable(msg.sender).call{value: address(this).balance}("");
+            (bool success, ) = payable(msg.sender).call{value: amount, gas: gasleft()}("");
             assert(success == true);
         } else {
-            IERC20(token).safeTransfer(
-                msg.sender,
-                IERC20(token).balanceOf(address(this))
-            );
+            token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
         }
     }
 
