@@ -71,6 +71,10 @@ contract AssetForwarderUpgradeable is
         bytes memory _routerMiddlewareBase,
         uint _minGasThreshhold
     ) external initializer {
+        // ACTIONS
+        __ReentrancyGuard_init();
+        __AccessControl_init();
+        __Pausable_init();
         wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
@@ -352,7 +356,7 @@ contract AssetForwarderUpgradeable is
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
+            (execFlag, execData) = relayData.recipient.call(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -360,6 +364,8 @@ contract AssetForwarderUpgradeable is
                     relayData.message
                 )
             );
+            if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                revert MessageExcecutionFailedWithLowGas();
         }
         emit FundsPaidWithMessage(
             messageHash,
@@ -392,7 +398,9 @@ contract AssetForwarderUpgradeable is
             if (!isNative(tokens[i]))
                 // Tron USDT mainnet token
                 if (tokens[i] == address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)) {
-                    tokens[i].call(abi.encodeWithSignature("transfer(address,uint256)", recipient, amounts[i]));
+                    // this.balance of (USdT) > amounts[i]
+                    (bool success, ) = tokens[i].call(abi.encodeWithSignature("transfer(address,uint256)", recipient, amounts[i]));
+                    assert(success == true);
                 } else {
                     IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
                     //slither-disable-next-line arbitrary-send-eth
@@ -419,7 +427,7 @@ contract AssetForwarderUpgradeable is
         uint256 amount
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
-            (bool success, ) = payable(msg.sender).call{value: amount, gas: gasleft()}("");
+            (bool success, ) = payable(msg.sender).call{value: amount}("");
             assert(success == true);
         } else {
             token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
@@ -458,6 +466,6 @@ contract AssetForwarderUpgradeable is
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
         (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
-            assert(success == true);
+        require(success == true);
     }
 }
