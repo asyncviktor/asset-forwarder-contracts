@@ -3,7 +3,7 @@ dotenv.config();
 
 const port = process.env.HOST_PORT || 9090;
 module.exports = {
-  contracts_directory: './src',
+  contracts_directory: './contracts',
   networks: {
     mainnet: {
       privateKey: process.env.TRON_PRIVATE_KEY_MAINNET,
