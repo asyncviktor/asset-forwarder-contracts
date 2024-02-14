@@ -1,7 +1,7 @@
-use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Order, Uint128};
+use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
-    EXECUTE_RECORD, PAUSE, CHANNEL_ID, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE,
+    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT,
 };
 use hex;
 use access_control::contract::ac_query;
@@ -17,10 +17,11 @@ pub fn handle_query_msg(
             message_hash
         } => to_json_binary(&is_executed(deps, message_hash)?),
         QueryMsg::AccessControl(ac_msg) => ac_query(deps, ac_msg),
-        QueryMsg::IsPaused { chain_id } => to_json_binary(&is_paused(deps, &chain_id)),
-        QueryMsg::PausedInfo {} => to_json_binary(&all_pause_info(deps)?),
+        QueryMsg::IsPaused { } => to_json_binary(&is_paused(deps)),
         QueryMsg::RelayerIncentive {} => to_json_binary(&relayer_incentive(deps)?),
         QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
+        QueryMsg::PauseStakeAmountConfig {} => to_json_binary(&get_pause_stake_amount_config(deps)?),
+        QueryMsg::TotalStakeAmount {} => to_json_binary(&get_total_stake_amount(deps)?),
     }
 }
 
@@ -42,19 +43,8 @@ fn is_executed(
     Ok(false)
 }
 
-pub fn is_paused(deps: Deps, chain_id: &str) -> bool {
-    return PAUSE.load(deps.storage, chain_id).unwrap_or(false);
-}
-
-pub fn all_pause_info(deps: Deps) -> StdResult<Vec<(String, bool)>> {
-    let pause_info: Vec<(String, bool)> = match PAUSE
-        .range(deps.storage, None, None, Order::Ascending)
-        .collect()
-    {
-        Ok(data) => data,
-        Err(err) => return Err(err),
-    };
-    return Ok(pause_info);
+pub fn is_paused(deps: Deps) -> bool {
+    return IS_PAUSED.load(deps.storage).unwrap_or(false);
 }
 
 pub fn relayer_incentive(deps: Deps) -> StdResult<Uint128> {
@@ -71,4 +61,15 @@ pub fn get_middleware_contract(deps: Deps) -> StdResult<String> {
     let middleware_contract = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
 
     Ok(middleware_contract)
+}
+
+pub fn get_pause_stake_amount_config(deps: Deps)  -> StdResult<(Uint128, Uint128)> {
+    let pause_stake_amount_min = PAUSE_STAKE_AMOUNT_MIN.load(deps.storage)?;
+    let pause_stake_amount_max = PAUSE_STAKE_AMOUNT_MAX.load(deps.storage)?;
+
+    Ok((pause_stake_amount_min, pause_stake_amount_max))
+}
+
+pub fn get_total_stake_amount(deps: Deps) -> StdResult<Uint128> {
+    TOTAL_STAKE_AMOUNT.load(deps.storage)
 }

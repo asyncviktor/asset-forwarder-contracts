@@ -1,11 +1,9 @@
 use cosmwasm_std::{Deps, StdError, StdResult};
 
-use crate::state::{
-    PAUSE,
-};
+use crate::state::IS_PAUSED;
 
-pub fn is_chain_paused_modifier(deps: Deps, chain_id: &str) -> StdResult<()> {
-    let is_paused: bool = PAUSE.load(deps.storage, chain_id).unwrap_or(false);
+pub fn is_chain_paused_modifier(deps: Deps) -> StdResult<()> {
+    let is_paused: bool = IS_PAUSED.load(deps.storage).unwrap_or(false);
 
     if is_paused == false {
         return StdResult::Err(StdError::GenericErr {
@@ -15,8 +13,8 @@ pub fn is_chain_paused_modifier(deps: Deps, chain_id: &str) -> StdResult<()> {
     Ok(())
 }
 
-pub fn is_chain_unpaused_modifier(deps: Deps, chain_id: &str) -> StdResult<()> {
-    let is_paused: bool = PAUSE.load(deps.storage, chain_id).unwrap_or(false);
+pub fn is_chain_unpaused_modifier(deps: Deps) -> StdResult<()> {
+    let is_paused: bool = IS_PAUSED.load(deps.storage).unwrap_or(false);
 
     if is_paused == true {
         return StdResult::Err(StdError::GenericErr {

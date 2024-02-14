@@ -14,8 +14,8 @@ use crate::modifiers::{
 
 use crate::state::{
     EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, RELAYER_INCENTIVE,
-    CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, PAUSE, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
-    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT,
+    CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
+    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT,
 };
 
 use crate::reply::HANDLER_DISPATCH_ID;
@@ -61,7 +61,8 @@ pub fn handle_exec_msg(
 			amount,
             dest_amount,
             src_token,
-            dest_token
+            dest_token,
+            refund_recipient,
 		} => deposit_funds(
 			deps,
 			&env,
@@ -73,6 +74,7 @@ pub fn handle_exec_msg(
             dest_amount,
             src_token,
             dest_token,
+            refund_recipient
 		),
         ExecuteMsg::IDepositMessage {
 			partner_id,
@@ -83,6 +85,7 @@ pub fn handle_exec_msg(
             src_token,
             dest_token,
             message,
+            refund_recipient,
 		} => deposit_funds_with_message(
 			deps,
 			&env,
@@ -95,6 +98,7 @@ pub fn handle_exec_msg(
             src_token,
             dest_token,
             message,
+            refund_recipient,
 		),
         ExecuteMsg::IRelay { 
             dest_token,
@@ -167,11 +171,15 @@ pub fn handle_exec_msg(
             info,
             channel_id,
         ),
-        ExecuteMsg::Pause { chains } => pause_chain(deps, env, info, chains),
-        ExecuteMsg::Unpause { chains } => unpause_chain(deps, env, info, chains),
+        ExecuteMsg::Pause { } => pause_chain(deps, env, info),
+        ExecuteMsg::Unpause { } => unpause_chain(deps, env, info),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
         ExecuteMsg::UpdateRelayerIncentive { amount } => update_relayer_incentive(deps, env, info, amount),
         ExecuteMsg::UpdateMiddleware { router_middleware_contract } => update_middleware_contract(deps, env, info, router_middleware_contract),
+        ExecuteMsg::UpdatePauseStakeAmountConfig {
+            pause_stake_amount_min,
+            pause_stake_amount_max,
+        } => update_pause_stake_amount_config(deps, env, info, pause_stake_amount_min, pause_stake_amount_max),
 	}
 }
 
@@ -199,12 +207,15 @@ pub fn deposit_funds(
     dest_amount: Uint128,
     src_token: String,
     dest_token: String,
+    refund_recipient: String,
 ) -> Result<Response, ContractError> {
-    is_chain_unpaused_modifier(deps.as_ref(), &dest_chain_id)?;
+    is_chain_unpaused_modifier(deps.as_ref())?;
 
     if amount > Uint128::from(MAX_TRANSFER_SIZE) {
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
+
+    deps.api.addr_validate(&refund_recipient)?;
 
     let mut msgs: Vec<SubMsg> = Vec::new();
 
@@ -280,8 +291,8 @@ pub fn deposit_funds(
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
-        depositor: info.sender.to_string(),
-        partner_id: 0,
+        depositor: refund_recipient,
+        partner_id: partner_id.try_into().unwrap(),
         message: Binary(vec![]),
         deposit_with_message: false,
         dest_token: dest_token_addr,
@@ -337,12 +348,15 @@ pub fn deposit_funds_with_message(
     src_token: String,
     dest_token: String,
     message: Binary,
+    refund_recipient: String,
 ) -> Result<Response, ContractError> {
-    is_chain_unpaused_modifier(deps.as_ref(), &dest_chain_id)?;
+    is_chain_unpaused_modifier(deps.as_ref())?;
 
     if amount > Uint128::from(MAX_TRANSFER_SIZE) {
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
+
+    deps.api.addr_validate(&refund_recipient)?;
 
     let mut msgs: Vec<SubMsg> = Vec::new();
 
@@ -419,8 +433,8 @@ pub fn deposit_funds_with_message(
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
-        depositor: info.sender.to_string(),
-        partner_id: 0,
+        depositor: refund_recipient,
+        partner_id: partner_id.try_into().unwrap(),
         message: message.clone(),
         deposit_with_message: true,
         dest_token: dest_token_addr,
@@ -479,8 +493,7 @@ pub fn relay(
     recipient: String,
     forwarder_router_address: String,
 ) -> Result<Response, ContractError> {
-    let chain_id = CHAIN_ID.load(deps.storage)?;
-    is_chain_unpaused_modifier(deps.as_ref(), &chain_id)?;
+    is_chain_unpaused_modifier(deps.as_ref())?;
 
     if amount > Uint128::from(MAX_TRANSFER_SIZE) {
         return Err(ContractError::Custom { err: "amount too large".to_string() });
@@ -584,6 +597,8 @@ pub fn relay(
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
+    let chain_id = CHAIN_ID.load(deps.storage)?;
+
     let packet_msg = EventPacket::FundPaidEventPacket { 
         src_chain_id: chain_id.to_string(), 
         src_timestamp: env.block.time.seconds(), 
@@ -648,8 +663,7 @@ pub fn relay_with_message(
     message: Binary,
     forwarder_router_address: String,
 ) -> Result<Response, ContractError> {
-    let chain_id = CHAIN_ID.load(deps.storage)?;
-    is_chain_unpaused_modifier(deps.as_ref(), &chain_id)?;
+    is_chain_unpaused_modifier(deps.as_ref())?;
 
     if amount > Uint128::from(MAX_TRANSFER_SIZE) {
         return Err(ContractError::Custom { err: "amount too large".to_string() });
@@ -861,6 +875,8 @@ fn deposit_info_update(
     deposit_id: u64,
     initiate_withdrawal: bool,
 ) -> Result<Response, ContractError> {
+    is_chain_unpaused_modifier(deps.as_ref())?;
+
     let mut msgs: Vec<SubMsg> = Vec::new();
 
     let transfer_amount = pay_amount(&info, NATIVE_DENOM);
@@ -888,7 +904,7 @@ fn deposit_info_update(
     
             let ibc_transfer_amount = pay_amount(&info, &src_token);
             if ibc_transfer_amount != fee_amount {
-                return Err(ContractError::Custom { err: "insufficient ibc funds".to_string() });
+                return Err(ContractError::Custom { err: "incorrect ibc funds amount".to_string() });
             }
         } else {
             if transfer_amount < relayer_incentive {
@@ -1007,22 +1023,28 @@ pub fn pause_chain(
     deps: DepsMut,
     _env: Env,
     info: MessageInfo,
-    chains: Vec<String>,
 ) -> Result<Response, ContractError> {
-    has_pauser_role_modifier(deps.as_ref(), &info)?;
+    is_chain_unpaused_modifier(deps.as_ref())?;
 
-    for i in 0..chains.len() {
-        is_chain_unpaused_modifier(deps.as_ref(), &chains[i])?;
+    let pause_stake_amount = pay_amount(&info, NATIVE_DENOM);
 
-        PAUSE.save(deps.storage, &chains[i], &true)?;
+    let mut total_staked_amount = TOTAL_STAKE_AMOUNT.load(deps.storage).unwrap_or(Uint128::zero());
+    let pause_stake_amount_min = PAUSE_STAKE_AMOUNT_MIN.load(deps.storage)?;
+    let pause_stake_amount_max = PAUSE_STAKE_AMOUNT_MAX.load(deps.storage)?;
+
+    if pause_stake_amount < pause_stake_amount_min || pause_stake_amount > pause_stake_amount_max {
+        return Err(ContractError::Custom { err: "Stake amount out of range".to_string() })
     }
 
-    let event_name: String = String::from("Pause");
-    let pause_event: Event = Event::new(event_name);
+    total_staked_amount = total_staked_amount + pause_stake_amount;
 
+    TOTAL_STAKE_AMOUNT.save(deps.storage, &total_staked_amount)?;
+
+    IS_PAUSED.save(deps.storage, &true)?;
+    
     let res = Response::new()
         .add_attribute("action", "Pause")
-        .add_event(pause_event);
+        .add_event(Event::new(String::from("Pause")));
     Ok(res)
 }
 
@@ -1030,21 +1052,16 @@ pub fn unpause_chain(
     deps: DepsMut,
     _env: Env,
     info: MessageInfo,
-    chains: Vec<String>,
 ) -> Result<Response, ContractError> {
     has_pauser_role_modifier(deps.as_ref(), &info)?;
 
-    for i in 0..chains.len() {
-        is_chain_paused_modifier(deps.as_ref(), &chains[i])?;
-        PAUSE.save(deps.storage, &chains[i], &false)?;
-    }
-
-    let event_name: String = String::from("Unpause");
-    let unpause_event: Event = Event::new(event_name);
+    is_chain_paused_modifier(deps.as_ref())?;
+    IS_PAUSED.save(deps.storage, &false)?;
 
     let res = Response::new()
         .add_attribute("action", "Unpause")
-        .add_event(unpause_event);
+        .add_event(Event::new(String::from("Unpause")));
+
     Ok(res)
 }
 
@@ -1076,4 +1093,20 @@ fn update_middleware_contract(
 
     Ok(Response::new()
         .add_attribute("action", "UpdateConfig"))
+}
+
+fn update_pause_stake_amount_config(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+    pause_stake_amount_in: Uint128,
+    pause_stake_amount_out: Uint128,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+
+    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_in)?;
+    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_out)?;
+
+    Ok(Response::new()
+        .add_attribute("action", "Update configs for pause stake amount"))
 }

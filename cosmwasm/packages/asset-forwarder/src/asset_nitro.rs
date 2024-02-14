@@ -16,6 +16,8 @@ pub struct InstantiateMsg {
     pub msg_handler: String,
     pub voyager_module_account: String,
     pub relayer_incentive: Uint128,
+    pub pause_stake_amount_min: Uint128,
+    pub pause_stake_amount_max: Uint128,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -29,6 +31,7 @@ pub enum ExecuteMsg {
         dest_amount: Uint128,
         src_token: String,
         dest_token: String,
+        refund_recipient: String,
     },
     IDepositMessage {
         partner_id: u128,
@@ -39,6 +42,7 @@ pub enum ExecuteMsg {
         src_token: String,
         dest_token: String,
         message: Binary,
+        refund_recipient: String,
     },
     IRelay {
         dest_token: String,
@@ -72,17 +76,17 @@ pub enum ExecuteMsg {
         channel_id: String,
     },
     AccessControl(AccessControlExecuteMsg),
-    Pause {
-        chains: Vec<String>,
-    },
-    Unpause {
-        chains: Vec<String>,
-    },
+    Pause { },
+    Unpause { },
     UpdateRelayerIncentive {
         amount: Uint128,
     },
     UpdateMiddleware {
         router_middleware_contract: String,
+    },
+    UpdatePauseStakeAmountConfig {
+        pause_stake_amount_min: Uint128,
+        pause_stake_amount_max: Uint128,
     }
 }
 
@@ -141,12 +145,11 @@ pub enum QueryMsg {
         message_hash: Binary,
     },
     AccessControl(AccessControlQueryMsg),
-    IsPaused {
-        chain_id: String,
-    },
-    PausedInfo {},
+    IsPaused {},
     RelayerIncentive {},
     Middleware {},
+    PauseStakeAmountConfig {},
+    TotalStakeAmount {},
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

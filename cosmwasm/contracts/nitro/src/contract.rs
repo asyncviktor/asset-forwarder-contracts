@@ -1,5 +1,5 @@
 use cosmwasm_std::{
-    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult, StdError, Reply,
+    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Reply, Response, StdError, StdResult, Uint128
 };
 use crate::error::ContractError;
 use asset_forwarder_package::common::{DEFAULT_ADMIN_ROLE, PAUSER_ROLE, RESOURCE_SETTER_ROLE};
@@ -11,8 +11,7 @@ use access_control::contract::{init_access_control, set_up_role};
 use cw2::set_contract_version;
 
 use crate::state::{
-    CHAIN_ID, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, DEPOSIT_NONCE, MESSAGE_HANDLER, 
-    VOYAGER_MODULE_ACCOUNT, CHANNEL_ID, RELAYER_INCENTIVE,
+    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, MESSAGE_HANDLER, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -47,10 +46,6 @@ pub fn instantiate(
 
     CHAIN_ID.save(deps.storage, &msg.chain_id)?;
 
-    // Set the channel id from which the packet will be sent
-    CHANNEL_ID.save(deps.storage, &msg.channel_id)?;
-
-
     let gateway_contract = deps.api.addr_validate(&msg.gateway_contract)?;
     GATEWAY_CONTRACT.save(deps.storage, &gateway_contract.to_string())?;
 
@@ -64,6 +59,10 @@ pub fn instantiate(
     VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
 
     RELAYER_INCENTIVE.save(deps.storage, &msg.relayer_incentive)?;
+    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &msg.pause_stake_amount_max)?;
+    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &msg.pause_stake_amount_min)?;
+    TOTAL_STAKE_AMOUNT.save(deps.storage, &Uint128::zero())?;
+
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
     Ok(Response::new().add_attribute("action", "Asset Forwarder instantiated"))

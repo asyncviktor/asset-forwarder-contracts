@@ -10,7 +10,7 @@ pub const GATEWAY_CONTRACT: Item<String> = Item::new("gateway_contract");
 pub const ROUTER_MIDDLEWARE_BASE: Item<String> = Item::new("router_middleware_base");
 
 pub const CHAIN_ID: Item<String> = Item::new("chain_id");
-pub const PAUSE: Map<&str, bool> = Map::new("pause_config");
+pub const IS_PAUSED: Item<bool> = Item::new("pause_config");
 
 pub const EXECUTE_RECORD: Map<&str, bool> = Map::new("message_executed");
 pub const CHANNEL_ID: Item<String> = Item::new("channel_id");
@@ -32,6 +32,10 @@ pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_accou
 pub const RELAYER_INCENTIVE: Item<Uint128> = Item::new("relayer_incentive");
 pub const INCENTIVE: Item<Uint128> = Item::new("incentive");
 pub const RECIPIENT: Item<String> = Item::new("recipient");
+
+pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
+pub const PAUSE_STAKE_AMOUNT_MIN: Item<Uint128> = Item::new("pause_stake_amount_min");
+pub const PAUSE_STAKE_AMOUNT_MAX: Item<Uint128> = Item::new("pause_stake_amount_max");
 
 
 
