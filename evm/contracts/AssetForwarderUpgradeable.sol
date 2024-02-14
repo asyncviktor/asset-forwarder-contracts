@@ -219,7 +219,7 @@ contract AssetForwarderUpgradeable is
         bool initiatewithdrawal
     ) external payable nonReentrant whenNotPaused {
         if (initiatewithdrawal) {
-            assert(msg.value == 0);
+            require(msg.value == 0);
             emit DepositInfoUpdate(
                 srcToken,
                 0,
@@ -309,7 +309,7 @@ contract AssetForwarderUpgradeable is
 
             //slither-disable-next-line arbitrary-send-eth
             (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
-            assert(success == true);
+            require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -344,7 +344,7 @@ contract AssetForwarderUpgradeable is
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
             (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
-            assert(success == true);
+            require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -398,16 +398,16 @@ contract AssetForwarderUpgradeable is
             if (!isNative(tokens[i]))
                 // Tron USDT mainnet token
                 if (tokens[i] == address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)) {
-                    // this.balance of (USdT) > amounts[i]
+                    // balance check will be handled by require operation
                     (bool success, ) = tokens[i].call(abi.encodeWithSignature("transfer(address,uint256)", recipient, amounts[i]));
-                    assert(success == true);
+                    require(success == true);
                 } else {
                     IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
                     //slither-disable-next-line arbitrary-send-eth
                 }
             else {
                 (bool success, ) = payable(recipient).call{value: amounts[i]}("");
-                assert(success == true);
+                require(success == true);
             }
         }
     }
@@ -428,7 +428,7 @@ contract AssetForwarderUpgradeable is
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
             (bool success, ) = payable(msg.sender).call{value: amount}("");
-            assert(success == true);
+            require(success == true);
         } else {
             token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
         }
