@@ -7,7 +7,8 @@ import * as fs from "fs-extra";
 import * as path from "path";
 
 // ts-node ./scripts/deployTron.ts --net "nile" --env "alpha" --args TKnsRpwVUduvGk7NqE8Xr6UCsuSs4r3uAS,TJKaR9z8S2rwoa9ebnzxSX4KeEfkS5QVKL,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,50000
-// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args TMaytdK1v1D1Z2kYh2oXVsRzd7JA75Lx33,0x5b9b33c581eca950dbce418c4dc346fec5c4c033,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,2494104990,50000
+// ts-node ./scripts/deployTron.ts --net "nile" --env "alpha" --args TKnsRpwVUduvGk7NqE8Xr6UCsuSs4r3uAS,TJKaR9z8S2rwoa9ebnzxSX4KeEfkS5QVKL,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,50000
+// ts-node ./scripts/deployTron.ts --net "shasta" --env "testnet" --args 0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x0000000000000000000000000000000000000000,0x726F75746572313266796B6D327868673563657332766D6634713261656D3863393538657876337630776D7672737061387A75637264776A6564736A6E6E787A74,50000
 // ts-node ./scripts/deployTron.ts --args _wrappedNativeTokenAddress,_gatewayContract,_usdcAddress,_tokenMessenger,_routerMiddlewareBase,_chainId,_minGasThreshhold --proxy 1
 async function main() {
   console.log("Asset Forwarder Deployment Started:");
@@ -29,6 +30,7 @@ async function main() {
   switch (proxy.toLowerCase()) {
     case "0":
     case "no":
+    case "false":
       AssetForwarderJson = await fs.readJSON(
         path.join(__dirname, "../build/contracts/AssetForwarder.json"),
       );
@@ -51,15 +53,17 @@ async function main() {
       break;
     case "1":
     case "yes":
+    case "true":
       AssetForwarderJson = await fs.readJSON(
         path.join(
           __dirname,
           "../build/contracts/AssetForwarderUpgradeable.json",
         ),
       );
-      assetForwarderResponse = await etronWeb.deployWithParams(
+      assetForwarderResponse = await etronWeb.deployProxy(
         {
-          feeLimit: 10000000000,
+          feeLimit: 15000_000_000,
+          callValue: 0,
           userFeePercentage: 100,
           abi: AssetForwarderJson.abi,
           bytecode: AssetForwarderJson.bytecode,
