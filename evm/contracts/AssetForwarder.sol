@@ -204,7 +204,7 @@ contract AssetForwarder is
         bool initiatewithdrawal
     ) external payable nonReentrant whenNotPaused {
         if (initiatewithdrawal) {
-            assert(msg.value == 0);
+            require(msg.value == 0);
             emit DepositInfoUpdate(
                 srcToken,
                 0,
@@ -294,7 +294,7 @@ contract AssetForwarder is
 
             //slither-disable-next-line arbitrary-send-eth
             (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
-            assert(success == true);
+            require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -329,7 +329,7 @@ contract AssetForwarder is
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
             (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
-            assert(success == true);
+            require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
                 msg.sender,
@@ -341,7 +341,7 @@ contract AssetForwarder is
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
+            (execFlag, execData) = relayData.recipient.call(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -349,6 +349,8 @@ contract AssetForwarder is
                     relayData.message
                 )
             );
+            if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                revert MessageExcecutionFailedWithLowGas();
         }
         emit FundsPaidWithMessage(
             messageHash,
@@ -383,7 +385,7 @@ contract AssetForwarder is
                 //slither-disable-next-line arbitrary-send-eth
             else {
                 (bool success, ) = payable(recipient).call{value: amounts[i]}("");
-                assert(success == true);
+                require(success == true);
             }
         }
     }
@@ -403,8 +405,8 @@ contract AssetForwarder is
         uint256 amount
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
-            (bool success, ) = payable(msg.sender).call{value: amount, gas: gasleft()}("");
-            assert(success == true);
+            (bool success, ) = payable(msg.sender).call{value: amount}("");
+            require(success == true);
         } else {
             token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
         }
@@ -442,6 +444,6 @@ contract AssetForwarder is
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
         (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
-            assert(success == true);
+            require(success == true);
     }
 }
