@@ -1,8 +1,10 @@
 use cosmwasm_std::{
-    entry_point, DepsMut, Env, Ibc3ChannelOpenResponse, IbcBasicResponse, IbcChannelCloseMsg,
-    IbcChannelConnectMsg, IbcChannelOpenMsg, IbcChannelOpenResponse, IbcOrder, IbcPacketAckMsg,
-    IbcPacketReceiveMsg, IbcPacketTimeoutMsg, IbcReceiveResponse, Never, StdError, StdResult,
+    entry_point, DepsMut, Env, Event, Ibc3ChannelOpenResponse, IbcBasicResponse, IbcChannelCloseMsg, IbcChannelConnectMsg, IbcChannelOpenMsg, IbcPacketReceiveMsg,
+    IbcChannelOpenResponse, IbcOrder, IbcPacketAckMsg, IbcPacketTimeoutMsg, IbcReceiveResponse, Never, Response, StdError, StdResult,
 };
+
+use ibc_tracking::IbcTrackingError;
+use crate::state::load_and_remove_awaiting_ibc_transfer;
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 
@@ -89,6 +91,41 @@ pub fn ibc_packet_timeout(
     _env: Env,
     _msg: IbcPacketTimeoutMsg,
 ) -> StdResult<IbcBasicResponse> {
-    let response = IbcBasicResponse::new().add_attribute("action", "ibc_packet_timeout");
+    let response = IbcBasicResponse::new()
+        .add_attribute("action", "ibc_packet_timeout");
+
     Ok(response)
+}
+
+pub fn receive_ack(
+    deps: DepsMut,
+    _env: Env,
+    source_channel: String,
+    sequence: u64,
+    success: bool,
+) -> Result<Response, IbcTrackingError> {
+    if success {
+        // need to load awaiting transfer in order to remove it
+        let _ = load_and_remove_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
+        return Ok(Response::new());
+    }
+
+    return Ok(Response::new()
+        .add_event(Event::new("Failed IBC requests")
+        .add_attribute("channel", source_channel)
+        .add_attribute("sequence", sequence.to_string())
+    ));
+}
+
+pub fn receive_timeout(
+    _deps: DepsMut,
+    _env: Env,
+    source_channel: String,
+    sequence: u64,
+) -> Result<Response, IbcTrackingError> {
+    return Ok(Response::new()
+        .add_event(Event::new("Failed IBC requests")
+        .add_attribute("channel", source_channel)
+        .add_attribute("sequence", sequence.to_string())
+    ));
 }

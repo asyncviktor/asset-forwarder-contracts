@@ -1,5 +1,7 @@
 use cw_storage_plus::{Item, Map};
-use cosmwasm_std::Uint128;
+use cosmwasm_std::{Uint128, Storage, StdResult};
+use asset_forwarder_package::asset_nitro::EventPacket;
+use cosmwasm_schema::cw_serde;
 
 pub type Bytes = Vec<u8>;
 
@@ -37,6 +39,57 @@ pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
 pub const PAUSE_STAKE_AMOUNT_MIN: Item<Uint128> = Item::new("pause_stake_amount_min");
 pub const PAUSE_STAKE_AMOUNT_MAX: Item<Uint128> = Item::new("pause_stake_amount_max");
 
+const IBC_TRANSFER_REPLY_STATE: Item<IbcTransferState> = Item::new("ibc_transfer_reply_state");
+const AWAITING_IBC_TRANSFERS: Map<(&str, u64), IbcTransferState> =
+    Map::new("awaiting_ibc_transfers");
 
+#[cw_serde]
+pub struct IbcTransferState {
+    pub packet: EventPacket,
+    pub channel: String,
+}
 
+pub fn store_ibc_transfer_reply_state(
+    storage: &mut dyn Storage,
+    data: &IbcTransferState,
+) -> StdResult<()> {
+    IBC_TRANSFER_REPLY_STATE.save(storage, data)
+}
+
+pub fn load_ibc_transfer_reply_state(
+    storage: &mut dyn Storage,
+) -> StdResult<IbcTransferState> {
+    let data = IBC_TRANSFER_REPLY_STATE.load(storage)?;
+    IBC_TRANSFER_REPLY_STATE.remove(storage);
+
+    Ok(data)
+}
+
+pub fn store_awaiting_ibc_transfer(
+    storage: &mut dyn Storage,
+    sequence: u64,
+    data: &IbcTransferState,
+) -> StdResult<()> {
+    AWAITING_IBC_TRANSFERS.save(storage, (&data.channel, sequence), data)
+}
+
+pub fn load_and_remove_awaiting_ibc_transfer(
+    storage: &mut dyn Storage,
+    channel: &str,
+    sequence: u64,
+) -> StdResult<IbcTransferState> {
+    let data = AWAITING_IBC_TRANSFERS.load(storage, (channel, sequence))?;
+    AWAITING_IBC_TRANSFERS.remove(storage, (channel, sequence));
+
+    Ok(data)
+}
+pub fn load_awaiting_ibc_transfer(
+    storage: &mut dyn Storage,
+    channel: &str,
+    sequence: u64,
+) -> StdResult<IbcTransferState> {
+    let data = AWAITING_IBC_TRANSFERS.load(storage, (channel, sequence))?;
+
+    Ok(data)
+}
 

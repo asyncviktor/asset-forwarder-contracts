@@ -1,9 +1,12 @@
 use cosmwasm_std::{Uint128, Binary};
 use crate::access_control::{AccessControlExecuteMsg, AccessControlQueryMsg};
+use ibc_tracking::msg::IBCLifecycleComplete;
+
 pub type Bytes = Vec<u8>;
 
 use crate::{Deserialize, Serialize};
 use schemars::JsonSchema;
+use cosmwasm_schema::cw_serde;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -74,6 +77,11 @@ pub enum ExecuteMsg {
     },
     UpdateChannelId {
         channel_id: String,
+    },
+    WithdrawStakeAmount {},
+    SendPendingEvent {
+        channel: String,
+        sequence: u64,
     },
     AccessControl(AccessControlExecuteMsg),
     Pause { },
@@ -172,9 +180,14 @@ pub enum HandlerExecMsg {
     }
 }
 
-
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub struct MigrateMsg {
+}
+
+
+#[cw_serde]
+pub enum SudoMsg {
+    #[serde(rename = "ibc_lifecycle_complete")]
+    IBCLifecycleComplete(IBCLifecycleComplete),
 }

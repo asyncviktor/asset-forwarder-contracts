@@ -4,7 +4,7 @@ use asset_forwarder_package::access_control::{
 };
 
 use cosmwasm_std::{
-    to_json_binary, Binary, CustomMsg, CustomQuery, Deps, Event, Order, StdError, StdResult,
+    to_json_binary, Binary, CustomMsg, CustomQuery, Deps, Event, StdError, StdResult, Order,
 };
 
 use cosmwasm_std::{DepsMut, Response};

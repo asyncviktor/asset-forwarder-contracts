@@ -1,7 +1,8 @@
 use cosmwasm_std::StdError;
 use thiserror::Error;
+use ibc_tracking::IbcTrackingError;
 
-#[derive(Error, Debug, PartialEq)]
+#[derive(Error, Debug)]
 pub enum ContractError {
     #[error("{0}")]
     Std(#[from] StdError),  
@@ -14,4 +15,7 @@ pub enum ContractError {
 
     #[error("Insufficient funds")]
     InsufficientFunds {},
+
+    #[error("{0}")]
+    IbcTrackingError(#[from] IbcTrackingError),
 }

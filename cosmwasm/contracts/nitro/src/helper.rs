@@ -1,4 +1,5 @@
 use cosmwasm_std::{Binary, StdResult, Uint64, Uint128, MessageInfo};
+pub const NATIVE: &str = "native";
 
 pub fn string_to_u64(nstr: String) -> StdResult<u64> {
     let n = Uint64::try_from(nstr.as_str())?;
@@ -19,4 +20,21 @@ pub fn pay_amount(info: &MessageInfo, denom: &str) -> Uint128 {
         .find(|c| c.denom == denom)
         .map(|m| m.amount)
         .unwrap_or(Uint128::zero())
+}
+
+
+pub fn is_native(token: &String) -> bool {
+    if token.as_str() == NATIVE {
+        return true
+    }
+
+    false
+}
+
+pub fn is_ibc(token: &String) -> bool {
+    if token.starts_with("ibc/") {
+        return true
+    }
+
+    false
 }

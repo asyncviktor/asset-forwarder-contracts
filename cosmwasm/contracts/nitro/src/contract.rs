@@ -4,11 +4,12 @@ use cosmwasm_std::{
 use crate::error::ContractError;
 use asset_forwarder_package::common::{DEFAULT_ADMIN_ROLE, PAUSER_ROLE, RESOURCE_SETTER_ROLE};
 use asset_forwarder_package::access_control::InstantiateMsg as AcInstantiateMsg;
-use asset_forwarder_package::asset_nitro::{ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg,};
+use asset_forwarder_package::asset_nitro::{ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg, SudoMsg};
 
 use access_control::contract::{init_access_control, set_up_role};
 
 use cw2::set_contract_version;
+use ibc_tracking::msg::IBCLifecycleComplete;
 
 use crate::state::{
     CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, MESSAGE_HANDLER, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
@@ -17,6 +18,7 @@ use crate::state::{
 use crate::execution::handle_exec_msg;
 use crate::queries::handle_query_msg;
 use crate::reply::handle_reply;
+use crate::ibc::{receive_timeout, receive_ack};
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 const CONTRACT_NAME: &str = "asset-forwarder-contracts";
@@ -109,4 +111,20 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, ContractError> {
     handle_reply(deps, env, reply)
+}
+
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn sudo(deps: DepsMut, env: Env, msg: SudoMsg) -> Result<Response, ContractError> {
+    match msg {
+        SudoMsg::IBCLifecycleComplete(IBCLifecycleComplete::IBCAck {
+            channel,
+            sequence,
+            success,
+            ..
+        }) => receive_ack(deps, env, channel, sequence, success).map_err(|e| e.into()),
+        SudoMsg::IBCLifecycleComplete(IBCLifecycleComplete::IBCTimeout { channel, sequence }) => {
+            receive_timeout(deps, env, channel, sequence).map_err(|e| e.into())
+        }
+    }
 }
