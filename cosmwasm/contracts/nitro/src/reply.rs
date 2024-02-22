@@ -7,10 +7,10 @@ use crate::error::ContractError;
 use cw_utils::parse_reply_execute_data;
 use crate::state::{
     DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, CHAIN_ID, MESSAGE_HASH, CHANNEL_ID, DEPOSIT_ID, DEST_AMOUNT, 
-    DEST_TOKEN, SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, IbcTransferState,
+    DEST_TOKEN, SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, DENOM, IbcTransferState,
     load_ibc_transfer_reply_state, store_awaiting_ibc_transfer, store_ibc_transfer_reply_state,
 };
-use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT, NATIVE_DENOM};
+use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT};
 use router_wasm_bindings::ethabi::{encode, Token};
 use asset_forwarder_package::asset_nitro::EventPacket;
 use ibc_tracking::{
@@ -96,11 +96,12 @@ pub fn handle_msg_reply(
 
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
     let incentive = INCENTIVE.load(deps.storage)?;
+    let denom = DENOM.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: NATIVE_DENOM.to_string(), amount: incentive}.into()),
+        token: Some(Coin { denom, amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,

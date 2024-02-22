@@ -12,7 +12,7 @@ use cw2::set_contract_version;
 use ibc_tracking::msg::IBCLifecycleComplete;
 
 use crate::state::{
-    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, MESSAGE_HANDLER, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
+    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, MESSAGE_HANDLER, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -60,7 +60,6 @@ pub fn instantiate(
 
     VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
 
-    RELAYER_INCENTIVE.save(deps.storage, &msg.relayer_incentive)?;
     PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &msg.pause_stake_amount_max)?;
     PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &msg.pause_stake_amount_min)?;
     TOTAL_STAKE_AMOUNT.save(deps.storage, &Uint128::zero())?;

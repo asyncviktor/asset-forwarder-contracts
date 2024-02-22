@@ -31,9 +31,10 @@ pub const DEST_AMOUNT: Item<Uint128> = Item::new("dest_amount");
 pub const SRC_CHAIN_ID: Item<String> = Item::new("src_chain_id");
 pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_account");
 
-pub const RELAYER_INCENTIVE: Item<Uint128> = Item::new("relayer_incentive");
+pub const IBC_RELAYER_INCENTIVE: Map<&str, Uint128> = Map::new("relayer_incentive");
 pub const INCENTIVE: Item<Uint128> = Item::new("incentive");
 pub const RECIPIENT: Item<String> = Item::new("recipient");
+pub const DENOM: Item<String> = Item::new("denom");
 
 pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
 pub const PAUSE_STAKE_AMOUNT_MIN: Item<Uint128> = Item::new("pause_stake_amount_min");

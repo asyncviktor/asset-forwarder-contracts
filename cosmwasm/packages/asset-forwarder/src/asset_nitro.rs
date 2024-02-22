@@ -18,7 +18,6 @@ pub struct InstantiateMsg {
     pub channel_id: String,
     pub msg_handler: String,
     pub voyager_module_account: String,
-    pub relayer_incentive: Uint128,
     pub pause_stake_amount_min: Uint128,
     pub pause_stake_amount_max: Uint128,
 }
@@ -87,6 +86,7 @@ pub enum ExecuteMsg {
     Pause { },
     Unpause { },
     UpdateRelayerIncentive {
+        denom: String,
         amount: Uint128,
     },
     UpdateMiddleware {
@@ -154,7 +154,9 @@ pub enum QueryMsg {
     },
     AccessControl(AccessControlQueryMsg),
     IsPaused {},
-    RelayerIncentive {},
+    RelayerIncentive {
+        denom: String,
+    },
     Middleware {},
     PauseStakeAmountConfig {},
     TotalStakeAmount {},

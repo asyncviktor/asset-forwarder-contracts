@@ -1,8 +1,9 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
-    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT,
+    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT,
 };
+use crate::execution::DEFAULT_INCENTIVE;
 use hex;
 use access_control::contract::ac_query;
 use asset_forwarder_package::asset_nitro::QueryMsg;
@@ -18,7 +19,7 @@ pub fn handle_query_msg(
         } => to_json_binary(&is_executed(deps, message_hash)?),
         QueryMsg::AccessControl(ac_msg) => ac_query(deps, ac_msg),
         QueryMsg::IsPaused { } => to_json_binary(&is_paused(deps)),
-        QueryMsg::RelayerIncentive {} => to_json_binary(&relayer_incentive(deps)?),
+        QueryMsg::RelayerIncentive { denom } => to_json_binary(&relayer_incentive(deps, denom)?),
         QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
         QueryMsg::PauseStakeAmountConfig {} => to_json_binary(&get_pause_stake_amount_config(deps)?),
         QueryMsg::TotalStakeAmount {} => to_json_binary(&get_total_stake_amount(deps)?),
@@ -47,14 +48,10 @@ pub fn is_paused(deps: Deps) -> bool {
     return IS_PAUSED.load(deps.storage).unwrap_or(false);
 }
 
-pub fn relayer_incentive(deps: Deps) -> StdResult<Uint128> {
-    let incentive = RELAYER_INCENTIVE.may_load(deps.storage)?;
+pub fn relayer_incentive(deps: Deps, denom: String) -> StdResult<Uint128> {
+    let incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
-    if let Some(incentive_val) = incentive {
-        return Ok(incentive_val)
-    } else {
-        Ok(Uint128::zero())
-    }
+    Ok(incentive)
 }
 
 pub fn get_middleware_contract(deps: Deps) -> StdResult<String> {
