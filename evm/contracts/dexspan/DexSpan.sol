@@ -388,10 +388,10 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable reserveToken = swapData.tokens[
             swapData.tokens.length - 1
         ];
-        uint256 amount = reserveToken.universalBalanceOf(address(this));
 
         // swapAndDeposit
         if (depositType == 0) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(address(assetForwarder), amount);
             assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
                 IAssetForwarder.DepositData(
@@ -410,6 +410,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
         // swapAndDepositWithMessage
         if (depositType == 1) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(
                 address(assetForwarder),
                 swapData.minReturn
@@ -441,22 +442,14 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         // swapAndDepositUSDC : Circle Flow
         if (depositType == 2) {
             //NOTE: here reserveToken should be usdc
-            reserveToken.universalApprove(
-                address(assetForwarder),
-                swapData.minReturn
-            );
-            assetForwarder.iDepositUSDC{value: amount}(
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
+            reserveToken.universalApprove(address(assetForwarder), amount);
+            assetForwarder.iDepositUSDC{value: address(this).balance}(
                 partnerId,
                 destChainIdBytes,
                 bytes32(recipient),
-                swapData.minReturn
+                amount
             );
-            if (amount > swapData.minReturn) {
-                reserveToken.universalTransfer(
-                    refundRecipient,
-                    amount - swapData.minReturn
-                );
-            }
             return;
         }
     }
