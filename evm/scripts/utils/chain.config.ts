@@ -36,6 +36,10 @@ const chainIds = {
   kyotoTestnet: 1998,
   holeskyTestnet: 17000,
   blastSepoliaTestnet: 168587773,
+  vgTestnet: 78600,
+  katlaTestnet: 167008,
+  metisSepolia: 59901,
+  mordorTestnet: 63,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -98,6 +102,21 @@ function getChainConfig(network: keyof typeof chainIds) {
       api = "https://api-goerli.etherscan.io/api";
       explorerUrl = "https://docs.etherscan.io/v/goerli-etherscan/";
       break;
+    case "katlaTestnet":
+      url = "https://rpc.katla.taiko.xyz";
+      api = "https://blockscoutapi.katla.taiko.xyz/api";
+      explorerUrl = "https://explorer.katla.taiko.xyz/";
+      break;
+    case "metisSepolia":
+      url = "https://sepolia.rpc.metisdevops.link/";
+      api = "https://sepolia.explorer.metisdevops.link/api";
+      explorerUrl = "https://sepolia.explorer.metisdevops.link/";
+      break;
+    case "mordorTestnet":
+      url = "https://rpc.mordor.etccooperative.org";
+      api = "https://etc-mordor.blockscout.com/api/";
+      explorerUrl = "https://etc-mordor.blockscout.com/";
+      break;
     default:
       throw new Error("Chain Unknown, Add It in chain.config.ts");
   }
@@ -124,6 +143,9 @@ export const config = {
     holeskyTestnet: getChainConfig("holeskyTestnet"),
     blastSepoliaTestnet: getChainConfig("blastSepoliaTestnet"),
     goerli: getChainConfig("goerli"),
+    katlaTestnet: getChainConfig("katlaTestnet"),
+    metisSepolia: getChainConfig("metisSepolia"),
+    mordorTestnet: getChainConfig("mordorTestnet"),
   },
   etherscan: {
     apiKey: {
@@ -141,6 +163,9 @@ export const config = {
       kyotoTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
       holeskyTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
       blastSepoliaTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      katlaTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      metisSepolia: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      mordorTestnet: "FF9TZXKT2JWZ68M2EJH1FGCX13IB7ZKPUZ",
     },
   },
 };

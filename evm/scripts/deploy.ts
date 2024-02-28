@@ -36,10 +36,11 @@ async function deployContract() {
   const middleware = gchainConfig.middleware;
   const weth = chainConfig.weth;
   const gateway = chainConfig.gateway;
-
   console.log("Asset Forwarder Deployment Started");
+
   const provider = new ethers.JsonRpcProvider(networkInfo.url);
   const signer = new ethers.Wallet(privateKey, provider);
+
   const Contract = new ethers.ContractFactory(
     JSON.parse(AssetForwarderAbi),
     AssetForwarderBytecode,
@@ -55,21 +56,21 @@ async function deployContract() {
 
   // cast abi-encode "constructor(address,address,address,address,bytes,uint)" 0xa1ea0b2354f5a344110af2b6ad68e75545009a03 0xfbe6d1e711cc2bc241dfa682cbbff6d68bf62e67 0x0000000000000000000000000000000000000000 0x0000000000000000000000000000000000000000 0x726f757465723137686c656c7263637875746e7065367530677732746b35326636656b7277656e6d7a39616d796868667371327632346d686b7a71757577753939 50000
 
-  // const contract = await Contract.deploy(
-  //   weth,
-  //   gateway,
-  //   usdc,
-  //   usdcTokenMessenger,
-  //   middleware,
-  //   50000,
-  // );
-  // await contract.waitForDeployment();
-  // const assetForwarderAddress = await contract.getAddress();
-  // console.log("Contract deployed to: ", assetForwarderAddress);
+  const contract = await Contract.deploy(
+    weth,
+    gateway,
+    usdc,
+    usdcTokenMessenger,
+    middleware,
+    50000,
+  );
+  await contract.waitForDeployment();
+  const assetForwarderAddress = await contract.getAddress();
+  console.log("Contract deployed to: ", assetForwarderAddress);
 
   // return;
   // const assetForwarderAddress = "0x55e904161891fFe7A06FE98a350045E66CA2BB80";
-  const assetForwarderAddress = "0x8fb132f5a0be987e460eeea00c43ef63cc519f49";
+  // const assetForwarderAddress = "0x8fb132f5a0be987e460eeea00c43ef63cc519f49";
   if (assetForwarderAddress) {
     if (!config.etherscan.apiKey[network])
       throw new Error("apiKey not found, add in chain.config.ts");

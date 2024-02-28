@@ -370,9 +370,9 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
+        uint8 depositType,
         uint256 feeAmount,
         bytes memory message,
-        bool isMessage,
         SwapParams memory swapData,
         address refundRecipient
     ) public payable {
@@ -389,7 +389,27 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             swapData.tokens.length - 1
         ];
         uint256 amount = reserveToken.universalBalanceOf(address(this));
-        if (isMessage) {
+
+        // swapAndDeposit
+        if (depositType == 0) {
+            reserveToken.universalApprove(address(assetForwarder), amount);
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    amount - feeAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
+                swapData.destToken,
+                recipient
+            );
+            return;
+        }
+
+        // swapAndDepositWithMessage
+        if (depositType == 1) {
             reserveToken.universalApprove(
                 address(assetForwarder),
                 swapData.minReturn
@@ -415,20 +435,29 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount - swapData.minReturn
                 );
             }
-        } else {
-            reserveToken.universalApprove(address(assetForwarder), amount);
-            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
-                IAssetForwarder.DepositData(
-                    partnerId,
-                    amount,
-                    amount - feeAmount,
-                    address(reserveToken),
-                    refundRecipient,
-                    destChainIdBytes
-                ),
-                swapData.destToken,
-                recipient
+            return;
+        }
+
+        // swapAndDepositUSDC : Circle Flow
+        if (depositType == 2) {
+            //NOTE: here reserveToken should be usdc
+            reserveToken.universalApprove(
+                address(assetForwarder),
+                swapData.minReturn
             );
+            assetForwarder.iDepositUSDC{value: amount}(
+                partnerId,
+                destChainIdBytes,
+                bytes32(recipient),
+                swapData.minReturn
+            );
+            if (amount > swapData.minReturn) {
+                reserveToken.universalTransfer(
+                    refundRecipient,
+                    amount - swapData.minReturn
+                );
+            }
+            return;
         }
     }
 
