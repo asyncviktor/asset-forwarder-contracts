@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.18;
 
-import "@openzeppelin/contracts/security/Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./ReentrancyGuard.sol";
@@ -14,7 +13,6 @@ import "./MultiCaller.sol";
 contract AssetForwarder is
     AccessControl,
     ReentrancyGuard,
-    Pausable,
     IAssetForwarder,
     MultiCaller
 {
@@ -39,12 +37,15 @@ contract AssetForwarder is
     uint256 public pauseStakeAmountMax;
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
+    bool public depositPause = false;
+    bool public relayPause = false;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
     event CommunityPaused(address indexed pauser, uint256 stakedAmount);
-
+    event Paused(address account, uint256 pauseType);
+    event Unpaused(address account, uint256 pauseType);
     error MessageAlreadyExecuted();
     error InvalidGateway();
     error InvalidRequestSender();
@@ -53,6 +54,18 @@ contract AssetForwarder is
     error AmountTooLarge();
     error MessageExcecutionFailedWithLowGas();
     error InvalidFee();
+
+    // modifiers Start
+    modifier whenDepositNotPaused() {
+        require(!depositPause, "Deposit: paused");
+        _;
+    }
+
+    modifier whenRelayNotPaused() {
+        require(!relayPause, "Relay: paused");
+        _;
+    }
+    // modifiers End
 
     constructor(
         address _wrappedNativeTokenAddress,
@@ -103,14 +116,38 @@ contract AssetForwarder is
         tokenMessenger = ITokenMessenger(_tokenMessenger);
     }
 
-    function pause() external onlyRole(PAUSER) whenNotPaused {
-        _pause();
+    function pause(bool _depositPause, bool _relayPause) external onlyRole(PAUSER) {
+        _pause(_depositPause, _relayPause);
+    }
+    
+    function _pause(bool _depositPause, bool _relayPause) internal {
+        if (_depositPause) {
+            require(!depositPause, "Deposits are already paused");
+            depositPause = true;
+            emit Paused(msg.sender, 0);
+        }
+        if (_relayPause) {
+            require(!relayPause, "Deposits are already paused");
+            relayPause = true;
+            emit Paused(msg.sender, 1);
+        }
     }
 
-    /// @notice Unpauses deposits on the handler.
-    /// @notice Only callable by an address that currently has the PAUSER role.
-    function unpause() external onlyRole(PAUSER) whenPaused {
-        _unpause();
+    function unpause(bool _depositUnpause, bool _relayUnpause) external onlyRole(PAUSER) {
+        _unpause(_depositUnpause, _relayUnpause);
+    }
+
+    function _unpause(bool _depositUnpause, bool _relayUnpause) internal {
+        if (_depositUnpause) {
+            require(depositPause, "Deposits are already unpaused");
+            depositPause = false;
+            emit Unpaused(msg.sender, 0);
+        }
+        if (_relayUnpause) {
+            require(relayPause, "Deposits are already unpaused");
+            relayPause = false;
+            emit Unpaused(msg.sender, 1);
+        }
     }
 
     function isNative(address token) internal pure returns (bool) {
@@ -135,7 +172,7 @@ contract AssetForwarder is
         bytes32 destChainIdBytes,
         bytes32 recipient,
         uint256 amount
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused() {
         require(
             destDetails[destChainIdBytes].isSet && usdc != address(0),
             "usdc not supported either on src on dst chain"
@@ -169,7 +206,7 @@ contract AssetForwarder is
         DepositData memory depositData,
         bytes memory destToken,
         bytes memory recipient
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         if (isNative(depositData.srcToken)) {
@@ -202,7 +239,7 @@ contract AssetForwarder is
         uint256 feeAmount,
         uint256 depositId,
         bool initiatewithdrawal
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (initiatewithdrawal) {
             require(msg.value == 0);
             emit DepositInfoUpdate(
@@ -242,7 +279,7 @@ contract AssetForwarder is
         bytes memory destToken,
         bytes memory recipient,
         bytes memory message
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         if (isNative(depositData.srcToken)) {
@@ -273,7 +310,7 @@ contract AssetForwarder is
 
     function iRelay(
         RelayData memory relayData
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenRelayNotPaused() {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         bytes32 messageHash = keccak256(
@@ -308,7 +345,7 @@ contract AssetForwarder is
 
     function iRelayMessage(
         RelayDataMessage memory relayData
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenRelayNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
         // Check is message is already executed
@@ -416,7 +453,7 @@ contract AssetForwarder is
         isCommunityPauseEnabled = !isCommunityPauseEnabled;
     }
 
-    function communityPause() external payable whenNotPaused {
+    function communityPause() external payable whenDepositNotPaused whenRelayNotPaused() {
         // Check if msg.value is within the allowed range
         require(isCommunityPauseEnabled, "Community pause is disabled");
         require(
@@ -431,7 +468,7 @@ contract AssetForwarder is
         uint256 newTotalStakedAmount = totalStakedAmount + msg.value;
         totalStakedAmount = newTotalStakedAmount;
 
-        _pause();
+        _pause(true, true);
 
         emit CommunityPaused(msg.sender, msg.value);
     }
