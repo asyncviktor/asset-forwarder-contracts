@@ -444,7 +444,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             //NOTE: here reserveToken should be usdc
             uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(address(assetForwarder), amount);
-            assetForwarder.iDepositUSDC{value: address(this).balance}(
+            // any extra fee will be left over here
+            assetForwarder.iDepositUSDC{value: msg.value}(
                 partnerId,
                 destChainIdBytes,
                 bytes32(recipient),
