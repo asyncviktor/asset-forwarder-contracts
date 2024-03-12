@@ -57,7 +57,6 @@ contract AssetForwarderTest is Test {
         relayFee = 1000000000000000000;
 
         assetForwarder = new AssetForwarder(
-            address(native),
             gatewayContract,
             address(native), // usdc
             address(native), // tokenmessager
@@ -375,7 +374,8 @@ contract AssetForwarderTest is Test {
         assetForwarder.update(3, address(0), "", newMin, newMax);
         uint256 initialAmount1 = assetForwarder.pauseStakeAmountMin() + 1;
         assetForwarder.communityPause{value: initialAmount1}();
-        assertTrue(assetForwarder.paused());
+        assertTrue(assetForwarder.depositPause());
+        assertTrue(assetForwarder.relayPause());
         assertEq(assetForwarder.totalStakedAmount(), initialAmount1);
     }
 

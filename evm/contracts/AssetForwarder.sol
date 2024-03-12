@@ -18,7 +18,6 @@ contract AssetForwarder is
 {
     using SafeERC20 for IERC20;
 
-    IWETH public immutable wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
     // address of USDC
@@ -68,14 +67,12 @@ contract AssetForwarder is
     // modifiers End
 
     constructor(
-        address _wrappedNativeTokenAddress,
         address _gatewayContract,
         address _usdcAddress,
         address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
         uint _minGasThreshhold
     ) {
-        wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
         usdc = _usdcAddress;
@@ -116,10 +113,13 @@ contract AssetForwarder is
         tokenMessenger = ITokenMessenger(_tokenMessenger);
     }
 
-    function pause(bool _depositPause, bool _relayPause) external onlyRole(PAUSER) {
+    function pause(
+        bool _depositPause,
+        bool _relayPause
+    ) external onlyRole(PAUSER) {
         _pause(_depositPause, _relayPause);
     }
-    
+
     function _pause(bool _depositPause, bool _relayPause) internal {
         if (_depositPause) {
             require(!depositPause, "Deposits are already paused");
@@ -133,7 +133,10 @@ contract AssetForwarder is
         }
     }
 
-    function unpause(bool _depositUnpause, bool _relayUnpause) external onlyRole(PAUSER) {
+    function unpause(
+        bool _depositUnpause,
+        bool _relayUnpause
+    ) external onlyRole(PAUSER) {
         _unpause(_depositUnpause, _relayUnpause);
     }
 
@@ -172,7 +175,7 @@ contract AssetForwarder is
         bytes32 destChainIdBytes,
         bytes32 recipient,
         uint256 amount
-    ) external payable nonReentrant whenDepositNotPaused() {
+    ) external payable nonReentrant whenDepositNotPaused {
         require(
             destDetails[destChainIdBytes].isSet && usdc != address(0),
             "usdc not supported either on src on dst chain"
@@ -211,8 +214,6 @@ contract AssetForwarder is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -255,8 +256,6 @@ contract AssetForwarder is
         if (feeAmount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         if (isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -284,8 +283,6 @@ contract AssetForwarder is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -310,7 +307,7 @@ contract AssetForwarder is
 
     function iRelay(
         RelayData memory relayData
-    ) external payable nonReentrant whenRelayNotPaused() {
+    ) external payable nonReentrant whenRelayNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         bytes32 messageHash = keccak256(
@@ -330,7 +327,9 @@ contract AssetForwarder is
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -365,7 +364,9 @@ contract AssetForwarder is
 
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -421,7 +422,9 @@ contract AssetForwarder is
                 IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
                 //slither-disable-next-line arbitrary-send-eth
             else {
-                (bool success, ) = payable(recipient).call{value: amounts[i]}("");
+                (bool success, ) = payable(recipient).call{value: amounts[i]}(
+                    ""
+                );
                 require(success == true);
             }
         }
@@ -445,7 +448,13 @@ contract AssetForwarder is
             (bool success, ) = payable(msg.sender).call{value: amount}("");
             require(success == true);
         } else {
-            token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
+            token.call(
+                abi.encodeWithSignature(
+                    "transfer(address,uint256)",
+                    msg.sender,
+                    amount
+                )
+            );
         }
     }
 
@@ -453,7 +462,12 @@ contract AssetForwarder is
         isCommunityPauseEnabled = !isCommunityPauseEnabled;
     }
 
-    function communityPause() external payable whenDepositNotPaused whenRelayNotPaused() {
+    function communityPause()
+        external
+        payable
+        whenDepositNotPaused
+        whenRelayNotPaused
+    {
         // Check if msg.value is within the allowed range
         require(isCommunityPauseEnabled, "Community pause is disabled");
         require(
@@ -480,7 +494,9 @@ contract AssetForwarder is
         );
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
-        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
-            require(success == true);
+        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}(
+            ""
+        );
+        require(success == true);
     }
 }
