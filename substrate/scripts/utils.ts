@@ -116,3 +116,10 @@ export function ss558AccountIdToHexEncodedString(
     ).toString("hex")
   );
 }
+
+export function ss558AccountIdFromHexEncodedString(
+  api: ApiPromise,
+  accountId: string
+): string {
+  return api.registry.createType("AccountId", accountId).toString();
+}

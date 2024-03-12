@@ -15,7 +15,7 @@ mod tests {
     use crate::asset_forwarder::AssetForwarder;
     use crate::types::types::{Bytes20, Bytes32, RelayData, Result};
     use crate::utils::utils::{
-        get_account_id_from_str, get_i_relay_msg_hash, get_str_from_account_id, keccak256,
+        get_account_id_from_str, get_hex_str_from_account_id, get_i_relay_msg_hash, keccak256,
     };
     use ethabi::{encode, Token};
     use ink::prelude::string::String as InkString;

@@ -18,7 +18,8 @@ pub mod asset_forwarder {
     };
 
     use crate::constants::{
-        ADMIN_ROLE, MAX_TRANSFER_SIZE, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER,
+        ADMIN_ROLE, CONTRACT_NAME, MAX_TRANSFER_SIZE, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER,
+        VERSION,
     };
     use core::result::Result::Err;
     use core::result::Result::Ok;
@@ -121,6 +122,8 @@ pub mod asset_forwarder {
         roles: Mapping<InkVec<u8>, RoleData>,
         // bool suggesting if the contract is paused
         paused: bool,
+        // contract info, use for migrating
+        ver: (InkString, InkString), // (name,version)
     }
 
     impl AssetForwarder {
@@ -143,6 +146,7 @@ pub mod asset_forwarder {
                 execute_record: Mapping::default(),
                 roles: Mapping::default(),
                 paused: false,
+                ver: (InkString::from(CONTRACT_NAME), InkString::from(VERSION)),
             };
 
             let mut members: InkVec<AccountId> = InkVec::new();
@@ -535,6 +539,16 @@ pub mod asset_forwarder {
         #[ink(message)]
         pub fn set_code(&mut self, code_hash: [u8; 32]) -> Result<()> {
             self.only_admin()?;
+            let ver = self.get_contract_ver();
+            // ensure we are migrating from an allowed contract
+            if ver.0 != InkString::from(CONTRACT_NAME) {
+                return Err(Error::InvalidContractType());
+            }
+            // note: better to do proper semver compare, but string compare *usually* works
+            if ver.1 >= InkString::from(VERSION) {
+                return Err(Error::InvalidVersion());
+            }
+
             let res = set_code_hash(&code_hash);
             if res.is_err() {
                 return Err(Error::GenericError(ink_format!(
@@ -606,6 +620,11 @@ pub mod asset_forwarder {
         #[ink(message)]
         pub fn get_gateway(&self) -> AccountId {
             self.gateway.clone()
+        }
+
+        #[ink(message)]
+        pub fn get_contract_ver(&self) -> (InkString, InkString) {
+            self.ver.clone()
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
