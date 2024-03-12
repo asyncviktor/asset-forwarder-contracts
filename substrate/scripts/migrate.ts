@@ -1,27 +1,26 @@
 import { ApiPromise, WsProvider, Keyring } from "@polkadot/api";
-import { Abi, CodePromise, CodeRx } from "@polkadot/api-contract";
-import fs from "fs";
-
 import AssetForwarder from "../types/contracts/asset_forwarder";
 import Token from "../types/contracts/token";
 import LpToken from "../types/contracts/lp_token";
 import MessageHandler from "../types/contracts/message_handler";
 import { getNetwork } from "./config/chain.config";
 import { DeploymentStore, parseCommandLineArgs } from "./utils";
-import { Hash } from "@polkadot/types/interfaces";
-import { ContractFile as MessageHandlerContractFile } from "../types/contract-info/message_handler";
-import { ContractFile as AssetForwarderContractFile } from "../types/contract-info/asset_forwarder";
-import { ContractFile as TokenContractFile } from "../types/contract-info/token";
-import { ContractFile as LpTokenContractFile } from "../types/contract-info/lp_token";
-import { Code } from "@polkadot/api-contract/base";
 
 require("dotenv").config();
 
-// ts-node ./scripts/migrate.ts --contract "asset_forwarder" --address "5C96SAQdJsMPKHvgB7wcB44o5p9RKzwqhYGXmPgSVW8xcDLJ" --net aleph-testnet
+// cargo contract upload ./artifacts/asset_forwarder.contract --url wss://ws.test.azero.dev --suri //Alice --execute
+// ts-node ./scripts/migrate.ts --contract "asset_forwarder" --address "5EgJT6VE2SgQRdEWA82bnR92mTidmS8RPjurQ4McEC4gwUUp" --net aleph-testnet --hash 0xa64d35ac80afce789e622326c8432079b036152a602d435f4142916ca3e75823
 async function main() {
   const store = new DeploymentStore();
-  let { net, contract, address } = parseCommandLineArgs();
+  let { net, contract, address, hash } = parseCommandLineArgs();
   if (!net) throw new Error("network undefined, pass as --net");
+
+  if (!hash) {
+    // Upload Code: cargo contract upload ./artifacts/dapp.contract --url wss://ws.test.azero.dev --suri //Alice --execute
+    throw new Error(
+      "For know pls upload code and pass as --hash, to upload : cargo contract upload ./artifacts/dapp.contract --url wss://ws.test.azero.dev --suri //Alice --execute"
+    );
+  }
 
   const network = getNetwork(net);
   if (!network) throw new Error("Invalid Network!!");
@@ -44,71 +43,29 @@ async function main() {
   const deployer = keyring.addFromMnemonic(process.env.MNEMONIC);
 
   let instance: any;
-  let __contract: any;
   //   let factory: any;
   switch (contract) {
     case "asset_forwarder":
       instance = new AssetForwarder(address, deployer, api);
-      __contract = JSON.parse(AssetForwarderContractFile);
       break;
     case "token":
       instance = new Token(address, deployer, api);
-      __contract = JSON.parse(TokenContractFile);
       break;
     case "lp_token":
       instance = new LpToken(address, deployer, api);
-      __contract = JSON.parse(LpTokenContractFile);
       break;
     case "message_handler":
       instance = new MessageHandler(address, deployer, api);
-      __contract = JSON.parse(MessageHandlerContractFile);
       break;
   }
 
-  const contractRaw = JSON.parse(
-    fs.readFileSync(__dirname + `/../artifacts/${contract}.contract`, "utf8")
-  );
-  const contractAbi = new Abi(contractRaw);
-
-  const deployedHash: Hash = await new Promise(async (resolve, reject) => {
-    const unsub = await api.tx.contracts
-      .uploadCode(contractAbi.info.source.wasm, null, "Enforced") //Enforced ,Relaxed
-      .signAndSend(deployer, (result) => {
-        if (result.isFinalized) {
-          unsub();
-          resolve(result.txHash);
-        }
-        if (result.isError) {
-          unsub();
-          reject(result);
-        }
-      });
-  });
-
-  console.dir(api.tx.contracts.uploadCode, { depth: null });
-  console.log(CodePromise);
-
-  // PalletContractsWasmDeterminisn
-  // const tx = new CodePromise(api, __contract, __contract.source.wasm);
-  // console.log(tx.registry.setHasher);
-
-  // console.log("|| New Code Uploaded", code, " ||");
-
-  // //
-  const tx = await instance.tx.setCode(deployedHash.toU8a());
+  const tx = await instance.tx.setCode(hash);
   console.log(
     `Contract Upgraded | TxHash: `,
     tx.txHash,
     ", BlockHash: ",
     tx.blockHash
   );
-
-  //   await store.store(env, network.id, "AssetFowarder", "", "", {
-  //     address: address,
-  //     txHash: result.txHash,
-  //     blockHash: result.blockHash,
-  //     creationTime: Date.now(),
-  //   });
   process.exit(1);
 }
 

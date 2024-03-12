@@ -27,7 +27,7 @@ export async function irelay(
     srcChainId: Array.from(
       Uint8Array.from(Buffer.from(srcChainIdBytes.slice(2), "hex"))
     ),
-    depositId: 0,
+    depositId: 10000,
     destToken: token,
     recipient: Array.from(account.addressRaw),
   };
@@ -196,12 +196,9 @@ function get_msg_hash(
       relayData.amount,
       toHex(relayData.srcChainId),
       relayData.depositId,
-      ss558AccountIdToHexEncodedString(
-        api,
-        relayData.destToken.toString()
-      ).slice(2),
-      toHex(relayData.recipient).slice(2),
-      toHex(contractAddress).slice(2),
+      ss558AccountIdToHexEncodedString(api, relayData.destToken.toString()),
+      toHex(relayData.recipient),
+      toHex(contractAddress),
     ]
   );
   return ethers.keccak256(msg);
@@ -219,12 +216,9 @@ function get_msg_hash_with_message(
       relayData.amount,
       toHex(relayData.srcChainId),
       relayData.depositId,
-      ss558AccountIdToHexEncodedString(
-        api,
-        relayData.destToken.toString()
-      ).slice(2),
-      toHex(relayData.recipient).slice(2),
-      toHex(contractAddress).slice(2),
+      ss558AccountIdToHexEncodedString(api, relayData.destToken.toString()),
+      toHex(relayData.recipient),
+      toHex(contractAddress),
       toHex(relayData.message),
     ]
   );

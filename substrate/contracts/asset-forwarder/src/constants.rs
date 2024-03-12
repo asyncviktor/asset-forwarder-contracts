@@ -6,3 +6,6 @@ pub const RESOURCE_SETTER: &[u8] = b"RESOURCE_SETTER";
 pub const NATIVE_TOKEN: [u8; 32] = [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ];
+
+pub const CONTRACT_NAME: &str = "Asset Forwarder";
+pub const VERSION: &str = "1.0.0";

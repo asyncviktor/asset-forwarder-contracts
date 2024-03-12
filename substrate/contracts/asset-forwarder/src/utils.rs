@@ -8,6 +8,7 @@ pub mod utils {
 
     use crate::types::types::Bytes32;
     use ink::env::hash::{HashOutput, Keccak256};
+    use ink::prelude::format;
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::primitives::AccountId;
@@ -28,8 +29,8 @@ pub mod utils {
         Ok(account)
     }
 
-    pub fn get_str_from_account_id(account_id: &AccountId) -> InkString {
-        hex::encode(account_id)
+    pub fn get_hex_str_from_account_id(account_id: &AccountId) -> InkString {
+        format!("0x{}", hex::encode(account_id))
     }
 
     pub fn get_account_id_to_vec(account_id: &AccountId) -> [u8; 32] {
@@ -115,11 +116,12 @@ pub mod utils {
         let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
         let dest_token: Token =
-            Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-        let recipient_token: Token = Token::String(get_str_from_account_id(
+            Token::String(get_hex_str_from_account_id(&relay_data.dest_token.clone()));
+        let recipient_token: Token = Token::String(get_hex_str_from_account_id(
             &get_account_id_from_vec(relay_data.recipient.clone())?,
         ));
-        let contract_address_token: Token = Token::String(get_str_from_account_id(self_account_id));
+        let contract_address_token: Token =
+            Token::String(get_hex_str_from_account_id(self_account_id));
         let encoded_data: InkVec<u8> = encode(&[
             amount_token,
             src_chain_id_token,
@@ -143,11 +145,12 @@ pub mod utils {
         let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
         let dest_token: Token =
-            Token::String(get_str_from_account_id(&relay_data.dest_token.clone()));
-        let recipient_token: Token = Token::String(get_str_from_account_id(
+            Token::String(get_hex_str_from_account_id(&relay_data.dest_token.clone()));
+        let recipient_token: Token = Token::String(get_hex_str_from_account_id(
             &get_account_id_from_vec(relay_data.recipient.clone())?,
         ));
-        let contract_address_token: Token = Token::String(get_str_from_account_id(self_account_id));
+        let contract_address_token: Token =
+            Token::String(get_hex_str_from_account_id(self_account_id));
         let message_token: Token = Token::Bytes(relay_data.message.clone());
 
         let encoded_data: InkVec<u8> = encode(&[
