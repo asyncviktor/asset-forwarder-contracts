@@ -344,7 +344,7 @@ contract AssetForwarder is
 
         bytes memory execData;
         bool execFlag;
-        if (isContract(relayData.recipient) && relayData.message.length > 0)
+        if (isContract(relayData.recipient) && relayData.message.length > 0) {
             (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
@@ -353,6 +353,10 @@ contract AssetForwarder is
                     relayData.message
                 )
             );
+            if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                revert MessageExcecutionFailedWithLowGas();
+        }
+
         emit FundsPaidWithMessage(
             messageHash,
             msg.sender,
