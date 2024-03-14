@@ -18,7 +18,9 @@ export async function isend(
   let amount = 1;
   let destAmount = 100000000;
   const tokenInstance = new Token(token, account, api);
+
   const assetForwarderInstance = new AssetForwarder(contract, account, api);
+
   await increaseAllowanceIfNotThere(account, api, contract, token, amount);
 
   const beforeBalance = (await tokenInstance.query.balanceOf(contract)).value
@@ -48,13 +50,17 @@ export async function isend(
     Array.from(Uint8Array.from(Buffer.from(destToken.slice(2), "hex"))),
     Array.from(Uint8Array.from(Buffer.from(recipient.slice(2), "hex")))
   );
+  const { block } = await api.rpc.chain.getBlock(tx.blockHash);
   console.log(
     `|| iDeposit tx sent with txHash: `,
     tx.txHash,
     ", BlockHash: ",
     tx.blockHash,
+    ", BlockNumber: ",
+    block.header.number.toString(),
     " ||"
   );
+  console.log(tx.events[0]);
 
   const aftersBalance = (await tokenInstance.query.balanceOf(contract)).value
     .unwrap()
@@ -149,13 +155,17 @@ export async function isend_with_message(
     Array.from(Uint8Array.from(Buffer.from(recipient.slice(2), "hex"))),
     Array.from(Uint8Array.from(Buffer.from(message.slice(2), "hex")))
   );
+  const { block } = await api.rpc.chain.getBlock(tx.blockHash);
   console.log(
     `|| iDepositMessage tx sent with txHash: `,
     tx.txHash,
     ", BlockHash: ",
     tx.blockHash,
+    ", BlockNumber: ",
+    block.header.number.toString(),
     " ||"
   );
+  console.log(tx.events[0]);
 
   const aftersBalance = (await tokenInstance.query.balanceOf(contract)).value
     .unwrap()
@@ -226,6 +236,8 @@ export async function isend_info_update(
   console.log("IdepositInfoUpdate: Sending tx");
   const depositId = 1;
   const initiateWithdrawal = false;
+  if (initiateWithdrawal && amount > 0)
+    throw new Error("initiateWithdrawal is true, fee amount should be zero");
 
   const beforeEventNonce = (
     await assetForwarderInstance.query.getDepositNonce()
@@ -250,10 +262,16 @@ export async function isend_info_update(
   const aftersBalance = (await tokenInstance.query.balanceOf(contract)).value
     .unwrap()
     .toNumber();
-  assert(
-    aftersBalance - beforeBalance == amount,
-    "AssetForwarder: beforeBalance + amount != aftersBalance "
-  );
+  if (!initiateWithdrawal)
+    assert(
+      aftersBalance - beforeBalance == amount,
+      "AssetForwarder: beforeBalance + amount != aftersBalance, in case of incresing fee"
+    );
+  else
+    assert(
+      aftersBalance == beforeBalance,
+      "AssetForwarder: aftersBalance != beforeBalance, in case of withdrawal"
+    );
 
   // assert event
   assert(

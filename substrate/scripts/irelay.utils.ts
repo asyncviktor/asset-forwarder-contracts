@@ -47,12 +47,16 @@ export async function irelay(
     relayData,
     forwarderAddress
   );
+  const { block } = await api.rpc.chain.getBlock(tx.blockHash);
   console.log(
     `|| iRelay: Sent With TxHash: `,
     tx.txHash,
     ", BlockHash: ",
-    tx.blockHash
+    tx.blockHash,
+    ", BlockNumber: ",
+    block.header.number.toString()
   );
+  console.log(tx.events[0]);
 
   // assert event
   assert(tx.events[0].name == "FundsPaid", "tx.events[0].name == FundsPaid");
@@ -133,12 +137,17 @@ export async function irelay_with_message(
     relayData,
     forwarderAddress
   );
+  const { block } = await api.rpc.chain.getBlock(tx.blockHash);
   console.log(
     `|| iRelay: Sent With TxHash: `,
     tx.txHash,
     ", BlockHash: ",
-    tx.blockHash
+    tx.blockHash,
+    ", BlockNumber: ",
+    block.header.number.toString()
   );
+  console.log(tx.events[0]);
+
   // assert event
   assert(
     tx.events[0].name == "FundsPaidWithMessage",

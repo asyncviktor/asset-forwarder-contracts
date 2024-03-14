@@ -21,6 +21,7 @@ pub mod asset_forwarder {
         ADMIN_ROLE, CONTRACT_NAME, MAX_TRANSFER_SIZE, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER,
         VERSION,
     };
+    use crate::utils::_get_utf8_bytes_to_string;
     use core::result::Result::Err;
     use core::result::Result::Ok;
     use ink::env::{debug_println, set_code_hash};
@@ -204,9 +205,9 @@ pub mod asset_forwarder {
                 Ok(())
             } else {
                 if from == self.env().account_id() {
-                    transfer(token, to, amount)
+                    transfer(token, to, amount, &[])
                 } else {
-                    transfer_from(token, from, to, amount)
+                    transfer_from(token, from, to, amount, &[])
                 }
             }
         }
@@ -215,7 +216,7 @@ pub mod asset_forwarder {
         ///  Interactions
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0x6022c00b)]
         pub fn ideposit_info_update(
             &mut self,
             src_token: AccountId,
@@ -227,7 +228,7 @@ pub mod asset_forwarder {
             if initiate_withdrawal {
                 self.env().emit_event(DepositInfoUpdate {
                     src_token,
-                    fee_amount,
+                    fee_amount: 0,
                     deposit_id,
                     event_nonce: self.deposit_nonce,
                     initiate_withdrawal,
@@ -255,7 +256,7 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0xb82eb775)]
         pub fn i_deposit(
             &mut self,
             deposit_data: DepositData,
@@ -285,7 +286,7 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0x8df3c14b)]
         pub fn i_deposit_message(
             &mut self,
             deposit_data: DepositData,
@@ -388,25 +389,27 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
-        #[ink(message)]
+        #[ink(message, selector = 0x258404e2)]
         pub fn i_receive(
             &mut self,
-            request_sender: InkString,
-            packet: InkVec<u8>,
-            src_chain_id: InkString,
+            request_sender: Bytes,
+            packet: Bytes,
+            src_chain_id: Bytes,
         ) -> Result<InkVec<u8>> {
             self.when_not_paused()?;
-            self.is_expected_sender(request_sender)?;
+            self.is_expected_sender(&request_sender)?;
 
             let (recipient, tokens_array, amounts_array) = decode_ireceive_packet(&packet);
             if tokens_array.len() != amounts_array.len() {
                 return Err(Error::InvalidRefundData());
             }
             for idx in 0..tokens_array.len() {
-                if tokens_array[idx] != self.native_token {
-                    transfer(tokens_array[idx], recipient, amounts_array[idx])?;
-                } else {
-                    self._transfer_native(recipient, amounts_array[idx])?;
+                if amounts_array[idx] > 0 {
+                    if tokens_array[idx] != self.native_token {
+                        transfer(tokens_array[idx], recipient, amounts_array[idx], &[])?;
+                    } else {
+                        self._transfer_native(recipient, amounts_array[idx])?;
+                    }
                 }
             }
             Ok(vec![])
@@ -433,7 +436,7 @@ pub mod asset_forwarder {
                 if namount == 0 {
                     namount = balance_of(token, self.env().account_id());
                 }
-                transfer(token, recipient, namount)
+                transfer(token, recipient, namount, &[])
             }
         }
 
@@ -648,10 +651,12 @@ pub mod asset_forwarder {
             Ok(())
         }
 
-        fn is_expected_sender(&self, request_sender: InkString) -> Result<()> {
-            let expected_request_sender: Bytes32 = keccak256(&request_sender.as_bytes().to_vec())
-                .try_into()
-                .unwrap();
+        fn is_expected_sender(&self, request_sender: &Bytes) -> Result<()> {
+            let request_sender_str = _get_utf8_bytes_to_string(request_sender);
+            let expected_request_sender: Bytes32 =
+                keccak256(&request_sender_str.as_bytes().to_vec())
+                    .try_into()
+                    .unwrap();
             if expected_request_sender != self.get_router_middleware_base() {
                 return Err(Error::InvalidSenderOrSrcChainId());
             }

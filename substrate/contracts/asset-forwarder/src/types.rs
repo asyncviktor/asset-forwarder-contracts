@@ -84,3 +84,5 @@ pub mod types {
         InvalidVersion(),
     }
 }
+
+pub use types::*;

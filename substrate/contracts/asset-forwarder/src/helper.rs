@@ -1,6 +1,5 @@
 pub mod helper {
     use crate::types::types::Result;
-    use ink::prelude::string::String as InkString;
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::{
@@ -11,13 +10,21 @@ pub mod helper {
         primitives::AccountId,
     };
 
+    const HANDLE_MESSAGE_SELECTOR: [u8; 4] = [211, 177, 220, 236]; // 0xd3b1dcec;
+
+    //    https://github.com/w3f/PSPs/blob/master/PSPs/psp-22.md
+    const TRANSFER_FROM_SELECTOR: [u8; 4] = [84, 179, 199, 110]; // 0x54b3c76e;
+    const BALANCE_OF_SELECTOR: [u8; 4] = [101, 104, 56, 47]; // 0x6568382f;
+    const APPROVE_SELECTOR: [u8; 4] = [178, 15, 27, 189]; // 0xb20f1bbd
+    const TRANSFER_SELECTOR: [u8; 4] = [219, 32, 249, 245]; //0xdb20f9f5
+
     #[allow(dead_code)]
     pub(crate) fn balance_of(token: AccountId, address: AccountId) -> u128 {
         build_call::<DefaultEnvironment>()
             .call(token)
             .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("balance_of")))
-                    .push_arg(address),
+                ExecutionInput::new(Selector::from(BALANCE_OF_SELECTOR))
+                    .push_arg::<&AccountId>(&address),
             )
             .returns::<u128>()
             .invoke()
@@ -29,14 +36,16 @@ pub mod helper {
         from: AccountId,
         to: AccountId,
         amount: u128,
+        data: &[u8],
     ) -> Result<()> {
         Ok(build_call::<DefaultEnvironment>()
             .call(token)
             .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer_from")))
-                    .push_arg(from)
-                    .push_arg(to)
-                    .push_arg(amount),
+                ExecutionInput::new(Selector::from(TRANSFER_FROM_SELECTOR))
+                    .push_arg::<&AccountId>(&from)
+                    .push_arg::<&AccountId>(&to)
+                    .push_arg::<u128>(amount)
+                    .push_arg::<&[u8]>(data),
             )
             .returns::<()>()
             .invoke())
@@ -47,59 +56,28 @@ pub mod helper {
         Ok(build_call::<DefaultEnvironment>()
             .call(token)
             .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("approve")))
-                    .push_arg(to)
-                    .push_arg(amount),
+                ExecutionInput::new(Selector::from(APPROVE_SELECTOR))
+                    .push_arg::<&AccountId>(&to)
+                    .push_arg::<u128>(amount),
             )
             .returns::<()>()
             .invoke())
     }
 
     #[allow(dead_code)]
-    pub(crate) fn transfer(token: AccountId, to: AccountId, amount: u128) -> Result<()> {
+    pub(crate) fn transfer(
+        token: AccountId,
+        to: AccountId,
+        amount: u128,
+        data: &[u8],
+    ) -> Result<()> {
         Ok(build_call::<DefaultEnvironment>()
             .call(token)
             .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("transfer")))
-                    .push_arg(to)
-                    .push_arg(amount),
-            )
-            .returns::<()>()
-            .invoke())
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn mint(token: AccountId, to: AccountId, amount: u128) -> Result<()> {
-        Ok(build_call::<DefaultEnvironment>()
-            .call(token)
-            .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("mint")))
-                    .push_arg(to)
-                    .push_arg(amount),
-            )
-            .returns::<()>()
-            .invoke())
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn burn(token: AccountId, amount: u128) -> Result<()> {
-        Ok(build_call::<DefaultEnvironment>()
-            .call(token)
-            .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("burn"))).push_arg(amount),
-            )
-            .returns::<()>()
-            .invoke())
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn burn_from(token: AccountId, from: AccountId, amount: u128) -> Result<()> {
-        Ok(build_call::<DefaultEnvironment>()
-            .call(token)
-            .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("burn_from")))
-                    .push_arg(from)
-                    .push_arg(amount),
+                ExecutionInput::new(Selector::from(TRANSFER_SELECTOR))
+                    .push_arg::<&AccountId>(&to)
+                    .push_arg::<u128>(amount)
+                    .push_arg::<&[u8]>(data),
             )
             .returns::<()>()
             .invoke())
@@ -115,39 +93,10 @@ pub mod helper {
         let res = build_call::<DefaultEnvironment>()
             .call(callee)
             .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("handle_message")))
-                    .push_arg(dest_token)
-                    .push_arg(amount)
-                    .push_arg(message),
-            )
-            .returns::<InkVec<u8>>()
-            .try_invoke();
-        let mut exec_flag = false;
-        let mut exec_data: InkVec<u8> = vec![];
-        if res.is_ok() {
-            exec_flag = true;
-            let res = res.unwrap();
-            if res.is_ok() {
-                exec_data = res.unwrap();
-            }
-        }
-        (exec_flag, exec_data)
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn call_i_receive(
-        handler_acc_id: AccountId,
-        request_sender: InkString,
-        packet: InkVec<u8>,
-        src_chain_id: InkString,
-    ) -> (bool, InkVec<u8>) {
-        let res = build_call::<DefaultEnvironment>()
-            .call(handler_acc_id)
-            .exec_input(
-                ExecutionInput::new(Selector::new(ink::selector_bytes!("i_receive")))
-                    .push_arg(request_sender)
-                    .push_arg(packet)
-                    .push_arg(src_chain_id),
+                ExecutionInput::new(Selector::from(HANDLE_MESSAGE_SELECTOR))
+                    .push_arg::<&AccountId>(&dest_token)
+                    .push_arg::<u128>(amount)
+                    .push_arg::<&InkVec<u8>>(&message),
             )
             .returns::<InkVec<u8>>()
             .try_invoke();

@@ -72,7 +72,7 @@ pub mod message_handler {
             )
         }
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0xd3b1dcec)]
         pub fn handle_message(
             &mut self,
             token_sent: AccountId,

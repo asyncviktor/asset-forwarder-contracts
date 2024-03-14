@@ -1,10 +1,10 @@
 pub mod utils {
-    use crate::types::types::{Error, RelayData, RelayDataMessage, Result};
+    use crate::types::types::{Bytes, Error, RelayData, RelayDataMessage, Result};
     use ethabi::ethereum_types::U256;
     use ethabi::{decode, encode, ParamType, Token};
     use ink::prelude::boxed::Box as InkBox;
     use ink::prelude::format as InkFormat;
-    use ink::prelude::string::String as InkString;
+    use ink::prelude::string::String;
 
     use crate::types::types::Bytes32;
     use ink::env::hash::{HashOutput, Keccak256};
@@ -12,6 +12,11 @@ pub mod utils {
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::primitives::AccountId;
+
+    // get bytes to string
+    pub fn _get_utf8_bytes_to_string(bytes_string: &Bytes) -> String {
+        String::from_utf8_lossy(&bytes_string.as_slice()).into()
+    }
 
     pub fn keccak256(input: &InkVec<u8>) -> Bytes32 {
         let mut checkpoint = <Keccak256 as HashOutput>::Type::default(); // 256-bit buffer
@@ -29,7 +34,7 @@ pub mod utils {
         Ok(account)
     }
 
-    pub fn get_hex_str_from_account_id(account_id: &AccountId) -> InkString {
+    pub fn get_hex_str_from_account_id(account_id: &AccountId) -> String {
         format!("0x{}", hex::encode(account_id))
     }
 
@@ -57,7 +62,7 @@ pub mod utils {
         );
 
         if decoded_data.is_err() {
-            let format_str: InkString = InkFormat!("deposit: could not decode payload into recipient,tokens and amounts. Error in decoding: {:?}", decoded_data.unwrap_err());
+            let format_str: String = InkFormat!("deposit: could not decode payload into recipient,tokens and amounts. Error in decoding: {:?}", decoded_data.unwrap_err());
             panic!("{}", &format_str);
         }
         let decoded = decoded_data.unwrap();
@@ -170,3 +175,5 @@ pub mod utils {
         Ok(msg_hash.unwrap())
     }
 }
+
+pub use utils::*;
