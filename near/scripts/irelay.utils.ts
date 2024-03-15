@@ -54,7 +54,6 @@ export async function irelay(
   balance = await tokenInstance.ft_balance_of({
     account_id: account.accountId,
   });
-
   console.log(`Token: Current Balance -- ${account.accountId} : ${balance} !!`);
 
   const forwarderAddress = "forwarder.testnet";
@@ -62,26 +61,13 @@ export async function irelay(
     amount,
     src_chain_id:
       "0x3433313133000000000000000000000000000000000000000000000000000000",
-    deposit_id: 0,
-    dest_token: ethers.toUtf8Bytes(token),
-    recipient: ethers.toUtf8Bytes("powxconsensus.testnet"),
+    deposit_id: 2,
+    dest_token: token,
+    recipient: "powxconsensus.testnet",
   };
   const msg = get_irelay_payload(relayData, forwarderAddress);
   await register_if_not_registered(tokenInstance, [recipient, contract]);
-
-  // const msg_hash = get_msg_hash(relayData, ethers.toUtf8Bytes(contract));
-  // console.log(msg_hash);
-
-  // const hexBytes = msg_hash.slice(2);
-  // const byteArray: number[] = [];
-  // for (let i = 0; i < hexBytes.length; i += 2) {
-  //     const byte = parseInt(hexBytes.slice(i, i + 2), 16);
-  //     byteArray.push(byte);
-  // }
-  // console.log(byteArray);
-
-  //[221,193,33,118,72,39,37,212,36,235,77,150,130,119,237,60,188,34,106,182,250,123,23,59,220,154,150,68,1,112,191,236]
-
+  const msg_hash = get_msg_hash(relayData, contract);
   console.log("IRelay: Sending tx");
   //@ts-ignore
   const tx = await tokenInstance.ft_transfer_call(
@@ -94,6 +80,7 @@ export async function irelay(
     1
   );
   console.log(tx);
+  console.log("msg_hash should be: ", ethers.getBytes(msg_hash));
 }
 
 export async function irelay_with_message(
@@ -138,18 +125,17 @@ export async function irelay_with_message(
     src_chain_id:
       "0x3433313133000000000000000000000000000000000000000000000000000000",
     deposit_id: 0,
-    dest_token: ethers.toUtf8Bytes(token),
-    recipient: ethers.toUtf8Bytes(recipient),
+    dest_token: token,
+    recipient: recipient,
     message: new ethers.AbiCoder().encode(
       ["string"],
       ["hello message handler"]
     ),
   };
   const msg = get_irelay_with_message_payload(relayData, forwarderAddress);
-
   //@ts-ignore, check if
   await register_if_not_registered(tokenInstance, [recipient, contract]);
-
+  const msg_hash = get_msg_hash_with_message(relayData, contract);
   console.log("IRelayWithMessage: Sending tx");
   //@ts-ignore
   const tx = await tokenInstance.ft_transfer_call(
@@ -162,6 +148,7 @@ export async function irelay_with_message(
     1
   );
   console.log(tx);
+  console.log("msg_hash should be: ", ethers.getBytes(msg_hash));
 }
 
 // --- ----- ---- utils
@@ -174,8 +161,8 @@ function get_irelay_payload(relayData: RelayData, forwarderAddress: string) {
       [
         relayData.src_chain_id,
         relayData.deposit_id,
-        relayData.dest_token,
-        relayData.recipient,
+        ethers.toUtf8Bytes(relayData.dest_token),
+        ethers.toUtf8Bytes(relayData.recipient),
       ],
       forwarderAddress,
     ]
@@ -194,8 +181,8 @@ function get_irelay_with_message_payload(
       [
         relayData.src_chain_id,
         relayData.deposit_id,
-        relayData.dest_token,
-        relayData.recipient,
+        ethers.toUtf8Bytes(relayData.dest_token),
+        ethers.toUtf8Bytes(relayData.recipient),
         relayData.message,
       ],
       forwarderAddress,
@@ -206,7 +193,7 @@ function get_irelay_with_message_payload(
 function get_msg_hash(relayData: RelayData, contractAddress: string) {
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint256", "bytes32", "uint256", "bytes", "bytes", "bytes"],
+    ["uint256", "bytes32", "uint256", "string", "string", "string"],
     [
       relayData.amount,
       relayData.src_chain_id,
@@ -225,7 +212,7 @@ function get_msg_hash_with_message(
 ) {
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint256", "bytes32", "uint256", "bytes", "bytes", "bytes", "bytes"],
+    ["uint256", "bytes32", "uint256", "string", "string", "string", "bytes"],
     [
       relayData.amount,
       relayData.src_chain_id,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -64,6 +64,7 @@ contract AssetForwarder is
         require(!relayPause, "Relay: paused");
         _;
     }
+
     // modifiers End
 
     constructor(
@@ -379,7 +380,7 @@ contract AssetForwarder is
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call(
+            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -390,6 +391,7 @@ contract AssetForwarder is
             if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
                 revert MessageExcecutionFailedWithLowGas();
         }
+
         emit FundsPaidWithMessage(
             messageHash,
             msg.sender,
@@ -420,7 +422,6 @@ contract AssetForwarder is
         for (uint256 i = 0; i < count; i++) {
             if (!isNative(tokens[i]))
                 IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
-                //slither-disable-next-line arbitrary-send-eth
             else {
                 (bool success, ) = payable(recipient).call{value: amounts[i]}(
                     ""
