@@ -31,6 +31,15 @@ const chainIds = {
   mantleTestnet: 5001,
   scrollTestnet: 534353,
   lineaTestnet: 59140,
+  okx1: 195,
+  artheraTestnet: 10243,
+  kyotoTestnet: 1998,
+  holeskyTestnet: 17000,
+  blastSepoliaTestnet: 168587773,
+  vgTestnet: 78600,
+  katlaTestnet: 167008,
+  metisSepolia: 59901,
+  mordorTestnet: 63,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -45,9 +54,10 @@ if (!infuraApiKey) {
 }
 
 function getChainConfig(network: keyof typeof chainIds) {
-  let url = "";
+  let url = "",
+    api = "",
+    explorerUrl = "";
   url = "https://" + network + ".infura.io/v3/" + infuraApiKey;
-
   switch (network) {
     case "lineaTestnet":
       url = "https://rpc.goerli.linea.build";
@@ -57,12 +67,55 @@ function getChainConfig(network: keyof typeof chainIds) {
       break;
     case "scrollTestnet":
       url = "https://alpha-rpc.scroll.io/l2";
+      api = "https://blockscout.scroll.io/api";
+      explorerUrl = "https://blockscout.scroll.io/";
       break;
     case "mantleTestnet":
       url = "https://rpc.testnet.mantle.xyz/";
+      api = "https://explorer.testnet.mantle.xyz/api";
+      explorerUrl = "https://explorer.testnet.mantle.xyz/";
       break;
     case "polygonMumbai":
       url = "https://rpc.ankr.com/polygon";
+      break;
+    case "okx1":
+      url = "https://x1testrpc.okx.com/";
+      break;
+    case "artheraTestnet":
+      url = "https://rpc-test.arthera.net";
+      break;
+    case "kyotoTestnet":
+      url = "https://rpc.testnet.kyotoprotocol.io:8545";
+      break;
+    case "holeskyTestnet":
+      url = "https://ethereum-holesky.publicnode.com";
+      api = "https://api-holesky.etherscan.io/api";
+      break;
+    case "blastSepoliaTestnet":
+      url = "https://sepolia.blast.io";
+      api =
+        "https://api.routescan.io/v2/network/testnet/evm/168587773/etherscan";
+      explorerUrl = "https://testnet.blastscan.io/";
+      break;
+    case "goerli":
+      url = "https://goerli.infura.io/v3/91531d5460e34331a77e37156c61e223";
+      api = "https://api-goerli.etherscan.io/api";
+      explorerUrl = "https://docs.etherscan.io/v/goerli-etherscan/";
+      break;
+    case "katlaTestnet":
+      url = "https://rpc.katla.taiko.xyz";
+      api = "https://blockscoutapi.katla.taiko.xyz/api";
+      explorerUrl = "https://explorer.katla.taiko.xyz/";
+      break;
+    case "metisSepolia":
+      url = "https://sepolia.rpc.metisdevops.link/";
+      api = "https://sepolia.explorer.metisdevops.link/api";
+      explorerUrl = "https://sepolia.explorer.metisdevops.link/";
+      break;
+    case "mordorTestnet":
+      url = "https://rpc.mordor.etccooperative.org";
+      api = "https://etc-mordor.blockscout.com/api/";
+      explorerUrl = "https://etc-mordor.blockscout.com/";
       break;
     default:
       throw new Error("Chain Unknown, Add It in chain.config.ts");
@@ -72,6 +125,8 @@ function getChainConfig(network: keyof typeof chainIds) {
     accounts: [`${process.env.PRIVATE_KEY}`],
     chainId: chainIds[network],
     url,
+    api,
+    explorerUrl,
   };
 }
 
@@ -82,19 +137,35 @@ export const config = {
     scrollTestnet: getChainConfig("scrollTestnet"),
     arbitrumGoerli: getChainConfig("arbitrumGoerli"),
     lineaTestnet: getChainConfig("lineaTestnet"),
+    okx1: getChainConfig("okx1"),
+    artheraTestnet: getChainConfig("artheraTestnet"),
+    kyotoTestnet: getChainConfig("kyotoTestnet"),
+    holeskyTestnet: getChainConfig("holeskyTestnet"),
+    blastSepoliaTestnet: getChainConfig("blastSepoliaTestnet"),
+    goerli: getChainConfig("goerli"),
+    katlaTestnet: getChainConfig("katlaTestnet"),
+    metisSepolia: getChainConfig("metisSepolia"),
+    mordorTestnet: getChainConfig("mordorTestnet"),
   },
   etherscan: {
     apiKey: {
       polygonMumbai: "YBTWTE1HPM8G48435PW911BJWQ954BPP1F",
       ropsten: "FF9TZXKT2JWZ68M2EJH1FGCX13IB7ZKPUZ",
       avalancheFujiTestnet: "QAE2JD7XIBCYB6Z6GSKNJIHKZ8XGVYM8AI",
-      sepolia: "12585f3cbbec4e18acf81cdc798f58a4",
-      goerli: "FF9TZXKT2JWZ68M2EJH1FGCX13IB7ZKPUZ",
+      sepolia: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      goerli: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
       dogechainTestnet: "QAE2JD7XIBCYB6Z6GSKNJIHKZ8XGVYM8AI",
       mantleTestnet: "fa7e1f1c-058b-4070-93dc-0fa53c15c2c3",
       scrollTestnet: "QAE2JD7XIBCYB6Z6GSKNJIHKZ8XGVYM8AI",
       arbitrumGoerli: "6XEVXPKF5RMB577JNKKHWZ3M72Q7ZN1KN8",
       lineaTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
+      artheraTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
+      kyotoTestnet: "N6YZUFXQEVHDJ3Z5SEMDIBWVKW96UBX4B8",
+      holeskyTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      blastSepoliaTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      katlaTestnet: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      metisSepolia: "2GCDSTNXT5YGH4NPGI6M97VQIC533R1MBZ",
+      mordorTestnet: "FF9TZXKT2JWZ68M2EJH1FGCX13IB7ZKPUZ",
     },
   },
 };

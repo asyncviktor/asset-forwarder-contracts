@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/utils/math/SafeMath.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -370,9 +370,9 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
+        uint8 depositType,
         uint256 feeAmount,
         bytes memory message,
-        bool isMessage,
         SwapParams memory swapData,
         address refundRecipient
     ) public payable {
@@ -388,8 +388,29 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable reserveToken = swapData.tokens[
             swapData.tokens.length - 1
         ];
-        uint256 amount = reserveToken.universalBalanceOf(address(this));
-        if (isMessage) {
+
+        // swapAndDeposit
+        if (depositType == 0) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
+            reserveToken.universalApprove(address(assetForwarder), amount);
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    amount - feeAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
+                swapData.destToken,
+                recipient
+            );
+            return;
+        }
+
+        // swapAndDepositWithMessage
+        if (depositType == 1) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(
                 address(assetForwarder),
                 swapData.minReturn
@@ -415,20 +436,22 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount - swapData.minReturn
                 );
             }
-        } else {
+            return;
+        }
+
+        // swapAndDepositUSDC : Circle Flow
+        if (depositType == 2) {
+            //NOTE: here reserveToken should be usdc
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(address(assetForwarder), amount);
-            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
-                IAssetForwarder.DepositData(
-                    partnerId,
-                    amount,
-                    amount - feeAmount,
-                    address(reserveToken),
-                    refundRecipient,
-                    destChainIdBytes
-                ),
-                swapData.destToken,
-                recipient
+            // any extra fee will be left over here
+            assetForwarder.iDepositUSDC{value: msg.value}(
+                partnerId,
+                destChainIdBytes,
+                bytes32(recipient),
+                amount
             );
+            return;
         }
     }
 

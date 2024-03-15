@@ -1,0 +1,28 @@
+[package]
+name = "token"
+version = "0.1.0"
+authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
+edition = "2021"
+description = "Token implementation for the substrate based chains"
+repository = "https://github.com/router-protocol/router-gateway-contracts.git"
+
+[dependencies]
+ink = { version = "4.3.0", default-features = false }
+openbrush = { version = "4.0.0-beta", git = "https://github.com/Brushfam/openbrush-contracts", default-features = false, features = [
+    "psp22",
+] }
+scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
+    "derive",
+] }
+scale-info = { version = "2.6", default-features = false, features = [
+    "derive",
+], optional = true }
+
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["std"]
+std = ["ink/std", "scale/std", "scale-info/std", "openbrush/std"]
+ink-as-dependency = []

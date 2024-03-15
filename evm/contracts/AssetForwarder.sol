@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/security/Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
@@ -293,7 +293,9 @@ contract AssetForwarder is
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             assert(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -328,7 +330,9 @@ contract AssetForwarder is
 
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             assert(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -341,7 +345,7 @@ contract AssetForwarder is
         bytes memory execData;
         bool execFlag;
         if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call(
+            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -352,6 +356,7 @@ contract AssetForwarder is
             if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
                 revert MessageExcecutionFailedWithLowGas();
         }
+
         emit FundsPaidWithMessage(
             messageHash,
             msg.sender,
@@ -382,9 +387,10 @@ contract AssetForwarder is
         for (uint256 i = 0; i < count; i++) {
             if (!isNative(tokens[i]))
                 IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
-                //slither-disable-next-line arbitrary-send-eth
             else {
-                (bool success, ) = payable(recipient).call{value: amounts[i]}("");
+                (bool success, ) = payable(recipient).call{value: amounts[i]}(
+                    ""
+                );
                 assert(success == true);
             }
         }
@@ -402,15 +408,19 @@ contract AssetForwarder is
     // TODO: do we need this? We should not have it like this as this will
     // not be decentralized. We should have withdraw fees instead.
     function rescue(
-        address token
+        address token,
+        uint256 amount
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
         if (isNative(token)) {
-            (bool success, ) = payable(msg.sender).call{value: address(this).balance}("");
+            (bool success, ) = payable(msg.sender).call{value: amount}("");
             assert(success == true);
         } else {
-            IERC20(token).safeTransfer(
-                msg.sender,
-                IERC20(token).balanceOf(address(this))
+            (bool success, ) = token.call(
+                abi.encodeWithSignature(
+                    "transfer(address,uint256)",
+                    msg.sender,
+                    amount
+                )
             );
         }
     }
@@ -446,7 +456,9 @@ contract AssetForwarder is
         );
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
-        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
-            assert(success == true);
+        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}(
+            ""
+        );
+        assert(success == true);
     }
 }

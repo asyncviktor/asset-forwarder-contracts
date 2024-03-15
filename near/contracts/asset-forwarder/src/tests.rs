@@ -4,6 +4,7 @@ use crate::{
     constants::{ADMIN_ROLE, MAX_TRANSFER_SIZE, PAUSER, RESOURCE_SETTER},
     contract::AssetForwarder,
     types::{Bytes32, RelayData, RelayDataMessage},
+    utils::get_account_id,
 };
 use near_sdk::{
     env, json_types::U128, test_utils::VMContextBuilder, testing_env, AccountId, Balance,
@@ -43,8 +44,9 @@ fn get_msg_hash(relay_data: RelayData, contract_address: AccountId) -> Bytes32 {
     let src_chain_id_bytes_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
-    let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
+    let recipient_token: Token =
+        Token::String(get_account_id(relay_data.recipient.clone()).to_string());
+    let contract_address_token: Token = Token::String(contract_address.to_string());
 
     let encoded_data: Vec<u8> = encode(&[
         amount_token,
@@ -66,8 +68,9 @@ fn get_msg_hash_irelay_message(
     let src_chain_id_bytes_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
     let dest_token_token: Token = Token::String(relay_data.dest_token.to_string());
-    let recipient_token: Token = Token::Bytes(relay_data.recipient);
-    let contract_address_token: Token = Token::Bytes(contract_address.as_bytes().to_vec());
+    let recipient_token: Token =
+        Token::String(get_account_id(relay_data.recipient.clone()).to_string());
+    let contract_address_token: Token = Token::String(contract_address.to_string());
     let msg_token: Token = Token::Bytes(relay_data.message);
 
     let encoded_data: Vec<u8> = encode(&[
@@ -90,6 +93,7 @@ fn get_isend_payload(
     src_token: AccountId,
     dest_amount: U128,
     dst_token: Vec<u8>,
+    refund_address: AccountId,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(1u32));
     let partner_id_token: Token = Token::Uint(U256::from(u128::from(partner_id.clone())));
@@ -98,15 +102,19 @@ fn get_isend_payload(
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
     let dst_token_token: Token = Token::Bytes(dst_token);
+    let refund_address_token: Token = Token::String(refund_address.to_string());
 
     encode(&[
         request_type_token,
-        partner_id_token,
-        dest_chain_id_bytes_token,
-        recipient_token,
-        src_token_token,
-        dest_amount_token,
+        Token::Tuple(vec![
+            partner_id_token,
+            dest_amount_token,
+            src_token_token,
+            refund_address_token,
+            dest_chain_id_bytes_token,
+        ]),
         dst_token_token,
+        recipient_token,
     ])
 }
 
@@ -117,6 +125,7 @@ fn get_isend_payload_with_message(
     src_token: AccountId,
     dest_amount: U128,
     dst_token: Vec<u8>,
+    refund_address: AccountId,
     message: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(2u32));
@@ -127,15 +136,19 @@ fn get_isend_payload_with_message(
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
     let message_token: Token = Token::Bytes(message);
     let dst_token_token: Token = Token::Bytes(dst_token);
+    let refund_address_token: Token = Token::String(refund_address.to_string());
 
     encode(&[
         request_type_token,
-        partner_id_token,
-        dest_chain_id_bytes_token,
-        recipient_token,
-        src_token_token,
-        dest_amount_token,
+        Token::Tuple(vec![
+            partner_id_token,
+            dest_amount_token,
+            src_token_token,
+            refund_address_token,
+            dest_chain_id_bytes_token,
+        ]),
         dst_token_token,
+        recipient_token,
         message_token,
     ])
 }
@@ -265,6 +278,8 @@ fn test_near_deposit() {
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
     let native_token: AccountId = AccountId::from_str("native").unwrap();
+    let refund_recipient: AccountId = AccountId::from_str("refund_recipient").unwrap();
+
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
 
     set_context(&env::predecessor_account_id().to_string(), 1000000_u128);
@@ -278,6 +293,7 @@ fn test_near_deposit() {
         native_token.clone(),
         dest_amount,
         dest_token,
+        refund_recipient,
     );
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
 
@@ -296,6 +312,7 @@ fn cannot_deposit_native_on_paused_contract() {
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let partner_id: U128 = U128::from(1u128);
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
+    let refund_recipient: AccountId = AccountId::from_str("refund_recipient").unwrap();
 
     set_context(&env::predecessor_account_id().to_string(), 1000000_u128);
 
@@ -309,6 +326,7 @@ fn cannot_deposit_native_on_paused_contract() {
         native_token.clone(),
         dest_amount,
         dest_token,
+        refund_recipient,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -321,6 +339,7 @@ fn cannot_deposit_native_with_invalid_amount() {
         init_asset_forwarder(vec![env::predecessor_account_id()]);
     let recipient: Vec<u8> = "recipient".as_bytes().to_vec();
     let dest_token: Vec<u8> = "dest_token".as_bytes().to_vec();
+    let refund_recipient: AccountId = AccountId::from_str("refund_recipient").unwrap();
 
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
@@ -340,6 +359,7 @@ fn cannot_deposit_native_with_invalid_amount() {
         native_token.clone(),
         dest_amount,
         dest_token,
+        refund_recipient,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -355,6 +375,7 @@ fn test_token_deposit() {
     let partner_id: U128 = U128::from(1u128);
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
+    let refund_recipient: AccountId = AccountId::from_str("refund_recipient").unwrap();
 
     let dest_amount = U128(999999_u128);
     set_context(&env::predecessor_account_id().to_string(), amount.into());
@@ -366,6 +387,7 @@ fn test_token_deposit() {
         native_token.clone(),
         dest_amount,
         dest_token,
+        refund_recipient,
     );
 
     asset_forwarder.ft_on_transfer(native_token, amount, hex::encode(msg));
@@ -385,6 +407,7 @@ fn test_token_deposit_with_message() {
     let native_token: AccountId = AccountId::from_str("native").unwrap();
     let chain_id_bytes: Bytes32 = Bytes32::from(CHAIN_ID_VEC);
     let message: Vec<u8> = vec![1, 2, 3, 4, 5, 6];
+    let refund_recipient: AccountId = AccountId::from_str("refund_recipient").unwrap();
 
     let dest_amount = U128(999999_u128);
     set_context(&env::predecessor_account_id().to_string(), amount.into());
@@ -396,6 +419,7 @@ fn test_token_deposit_with_message() {
         native_token.clone(),
         dest_amount,
         dest_token,
+        refund_recipient,
         message,
     );
 
@@ -747,8 +771,7 @@ fn cannot_handle_expired_tx_invalid_payload() {
 
 #[test]
 fn test_rescue_funds() {
-    let mut asset_forwarder: AssetForwarder =
-        init_asset_forwarder(vec![env::predecessor_account_id()]);
+    let asset_forwarder: AssetForwarder = init_asset_forwarder(vec![env::predecessor_account_id()]);
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
@@ -766,8 +789,7 @@ fn test_rescue_funds() {
 #[test]
 #[should_panic(expected = "rescue_token: sender must be an admin")]
 fn cannot_rescue_funds_invalid_sender() {
-    let mut asset_forwarder: AssetForwarder =
-        init_asset_forwarder(vec![env::predecessor_account_id()]);
+    let asset_forwarder: AssetForwarder = init_asset_forwarder(vec![env::predecessor_account_id()]);
     let token_addr: AccountId = AccountId::from_str("token").unwrap();
     let amount: U128 = U128::from(100_u128);
     let recipient: AccountId = env::predecessor_account_id();
