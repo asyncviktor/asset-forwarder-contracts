@@ -1,0 +1,40 @@
+[package]
+name = "asset_forwarder"
+version = "0.1.0"
+description = "Created with Anchor"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "asset_forwarder"
+
+[features]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+default = []
+
+[dependencies]
+anchor-lang = { version = "0.29.0", features = ["init-if-needed"] }
+ethabi-solana = { version = "1.0.0", default-features = false, features = [
+    "std",
+] }
+message_handler = { path = "./../../traits/message_handler", features = [
+    "cpi",
+] }
+anchor-spl = "0.29.0"
+# ethabi = { path = "./../../lib/ethabi", default-features = false, features = [
+#     "std",
+# ] }
+
+hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
+libsecp256k1 = "0.7.1"
+num-derive = "0.4.2"
+num-traits = "0.2.18"
+sha3 = "0.10.8"
+bytemuck = { version = "1.14.3", features = ["derive", "min_const_generics"] }
+# dapp = { path = "./../dapp" ,features = ["cpi"]}
+
+[build]
+target = "x86_64-apple-darwin"
