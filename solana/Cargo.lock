@@ -386,6 +386,8 @@ dependencies = [
  "num-derive",
  "num-traits",
  "sha3 0.10.8",
+ "usdc_messenger",
+ "usdc_transmitter",
 ]
 
 [[package]]
@@ -2719,6 +2721,20 @@ checksum = "0200d0fc04d809396c2ad43f3c95da3582a2556eba8d453c1087f4120ee352ff"
 dependencies = [
  "fnv",
  "lazy_static",
+]
+
+[[package]]
+name = "usdc_messenger"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+]
+
+[[package]]
+name = "usdc_transmitter"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
 ]
 
 [[package]]

@@ -12,7 +12,8 @@ use anchor_lang::{
     solana_program::{rent::Rent, sysvar::Sysvar},
     Key, Result, ToAccountInfo,
 };
-declare_id!("HrEqxhqXtJWUMfLWybbQUnaKmWrLXzGWaRr3zotg3Qsf");
+// RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
+declare_id!("EU617X6Kr3FtHBZygTh2Vjiknafef92g6XGdjvaRzJnt");
 
 pub use _internal::*;
 pub use constants::*;
@@ -62,13 +63,13 @@ pub mod asset_forwarder {
 
     pub fn i_deposit_usdc(
         ctx: Context<IDepositUSDC>,
-        partner_id: u128,
+        partner_id: u64,
         dst_domain: u32,
-        recipient: Bytes32,
+        mint_recipient: Pubkey,
         amount: u64,
-    ) -> Result<u128> {
+    ) -> Result<u64> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_usdc::handle(ctx, partner_id, dst_domain, recipient, amount)
+        i_deposit_usdc::handle(ctx, partner_id, dst_domain, mint_recipient, amount)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

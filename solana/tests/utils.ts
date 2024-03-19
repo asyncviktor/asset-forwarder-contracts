@@ -6,7 +6,7 @@ import os from "os";
 import fs from "mz/fs";
 import path from "path";
 import yaml from "yaml";
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import { assert } from "chai";
 import * as anchor from "@coral-xyz/anchor";
 
@@ -86,3 +86,89 @@ export const ADMIN: string = "ADMIN";
 export const PAUSER: string = "PAUSER";
 export const RESOURCE_SETTER: string = "RESOURCE_SETTER";
 export const MINTER: string = "MINTER";
+
+import { MessageTransmitter } from "../target/types/message_transmitter";
+import { TokenMessengerMinter } from "../target/types/token_messenger_minter";
+
+export interface FindProgramAddressResponse {
+  publicKey: anchor.web3.PublicKey;
+  bump: number;
+}
+
+export const getPrograms = (provider: anchor.AnchorProvider) => {
+  // Initialize contracts
+  const messageTransmitterProgram = anchor.workspace
+    .MessageTransmitter as anchor.Program<MessageTransmitter>;
+  const tokenMessengerMinterProgram = anchor.workspace
+    .TokenMessengerMinter as anchor.Program<TokenMessengerMinter>;
+  return { messageTransmitterProgram, tokenMessengerMinterProgram };
+};
+
+export const getDepositForBurnPdas = (
+  {
+    messageTransmitterProgram,
+    tokenMessengerMinterProgram,
+  }: ReturnType<typeof getPrograms>,
+  usdcAddress: PublicKey,
+  destinationDomain: Number
+) => {
+  const messageTransmitterAccount = findProgramAddress(
+    "message_transmitter",
+    messageTransmitterProgram.programId
+  );
+  const tokenMessengerAccount = findProgramAddress(
+    "token_messenger",
+    tokenMessengerMinterProgram.programId
+  );
+  const tokenMinterAccount = findProgramAddress(
+    "token_minter",
+    tokenMessengerMinterProgram.programId
+  );
+  const localToken = findProgramAddress(
+    "local_token",
+    tokenMessengerMinterProgram.programId,
+    [usdcAddress]
+  );
+  const remoteTokenMessengerKey = findProgramAddress(
+    "remote_token_messenger",
+    tokenMessengerMinterProgram.programId,
+    [destinationDomain.toString()]
+  );
+  const authorityPda = findProgramAddress(
+    "sender_authority",
+    tokenMessengerMinterProgram.programId
+  );
+
+  return {
+    messageTransmitterAccount,
+    tokenMessengerAccount,
+    tokenMinterAccount,
+    localToken,
+    remoteTokenMessengerKey,
+    authorityPda,
+  };
+};
+
+// Convenience wrapper for PublicKey.findProgramAddressSync
+export const findProgramAddress = (
+  label: string,
+  programId: PublicKey,
+  extraSeeds: (string | number[] | Buffer | PublicKey)[] = null
+): FindProgramAddressResponse => {
+  const seeds = [Buffer.from(anchor.utils.bytes.utf8.encode(label))];
+  if (extraSeeds) {
+    for (const extraSeed of extraSeeds) {
+      if (typeof extraSeed === "string") {
+        seeds.push(Buffer.from(anchor.utils.bytes.utf8.encode(extraSeed)));
+      } else if (Array.isArray(extraSeed)) {
+        seeds.push(Buffer.from(extraSeed as number[]));
+      } else if (Buffer.isBuffer(extraSeed)) {
+        seeds.push(extraSeed);
+      } else {
+        seeds.push(extraSeed.toBuffer());
+      }
+    }
+  }
+  const res = PublicKey.findProgramAddressSync(seeds, programId);
+  return { publicKey: res[0], bump: res[1] };
+};

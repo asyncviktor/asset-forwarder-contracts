@@ -5,7 +5,7 @@ seeds = false
 skip-lint = false
 
 [programs.localnet]
-asset_forwarder = "HrEqxhqXtJWUMfLWybbQUnaKmWrLXzGWaRr3zotg3Qsf"
+asset_forwarder = "EU617X6Kr3FtHBZygTh2Vjiknafef92g6XGdjvaRzJnt"
 message_handler = "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"
 
 [registry]
@@ -18,4 +18,5 @@ commitment = "confirmed"
 
 [scripts]
 # test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/**/*.ts"
-test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/i_deposit.ts"
+# test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/i_deposit.ts"
+test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 tests/i_deposit_usdc.ts"

@@ -34,9 +34,7 @@ pub struct FundsDepositedWithMessage {
 pub struct FundsDepositedUSDC {
     pub partner_id: u64,
     pub amount: u64,
-    pub usdc_nonce: u128,
+    pub usdc_nonce: u64,
     pub dst_domain: u32,
-    pub src_token: Pubkey,
     pub recipient: [u8; 32],
-    pub depositor: Pubkey,
 }

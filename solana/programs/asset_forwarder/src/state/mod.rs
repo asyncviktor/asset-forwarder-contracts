@@ -49,3 +49,11 @@ pub struct RoleAccount {}
 impl RoleAccount {
     pub const SIZE: usize = 8;
 }
+
+#[account]
+#[derive(Default)]
+pub struct MessageSentEventData {}
+
+impl MessageSentEventData {
+    pub const SIZE: usize = 8 + 100;
+}
