@@ -272,10 +272,17 @@ describe("asset forwarder", () => {
     );
 
     const src_amount = new BN(100);
+
+    const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
+      [new anchor.BN(destinationDomain).toBuffer()],
+      af_program.programId
+    );
+
     const tx = await af_program.methods
       .iDepositUsdc(new anchor.BN(1), destinationDomain, recipient, src_amount)
       .accounts({
         assetForwarderAccount: af_account.publicKey,
+        dstDetails,
         depositor: signer.publicKey,
         from: signerATAPubKey,
         to: gatewayAuthority,

@@ -3,16 +3,16 @@ use anchor_lang::prelude::*;
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 
 #[program]
-pub mod message_handler {
+pub mod message_handler_interface {
     use super::*;
 
     pub fn handle_message(
         _ctx: Context<HandleMessage>,
         _token_sent: Pubkey,
-        _amount: u128,
+        _amount: u64,
         _message: Vec<u8>,
-    ) -> Result<bool> {
-        Ok(true)
+    ) -> Result<Vec<u8>> {
+        Ok(vec![])
     }
 }
 

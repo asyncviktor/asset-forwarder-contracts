@@ -13,7 +13,7 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("EU617X6Kr3FtHBZygTh2Vjiknafef92g6XGdjvaRzJnt");
+declare_id!("6uUtwWg5xTc2RsanGT45jyv1Z7UngqeiPkktd57Yj9Sd");
 
 pub use _internal::*;
 pub use constants::*;
@@ -39,6 +39,25 @@ pub mod asset_forwarder {
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// Execute
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    pub fn i_deposit_info(
+        ctx: Context<IDepositInfo>,
+        src_token: Pubkey,
+        fee_amount: u64,
+        deposit_id: u128,
+        initiate_withdrawal: bool,
+        src_token_decimals: Option<u8>,
+    ) -> Result<u128> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_deposit_info::handle(
+            ctx,
+            src_token,
+            fee_amount,
+            deposit_id,
+            initiate_withdrawal,
+            src_token_decimals,
+        )
+    }
 
     pub fn i_deposit(
         ctx: Context<IDeposit>,
@@ -72,12 +91,47 @@ pub mod asset_forwarder {
         i_deposit_usdc::handle(ctx, partner_id, dst_domain, mint_recipient, amount)
     }
 
+    pub fn i_relay(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_relay::handle(ctx, relay_data)
+    }
+
+    pub fn i_relay_message(
+        ctx: Context<IRelayMessage>,
+        relay_data: RelayDataMessage,
+    ) -> Result<()> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_relay_message::handle(ctx, relay_data)
+    }
+
+    pub fn i_receive(
+        ctx: Context<IReceive>,
+        request_sender: String,
+        packet: Vec<u8>,
+        src_chain_id: String,
+    ) -> Result<Vec<u8>> {
+        _when_not_pause(&ctx.accounts.dapp_account)?;
+        i_receive::handle(ctx, request_sender, packet, src_chain_id)
+    }
+
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// Setter
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     pub fn set_gateway(ctx: Context<Setter>, gateway: Pubkey) -> Result<()> {
         setter::set_gateway(ctx, gateway)
+    }
+
+    pub fn set_dst_details(
+        ctx: Context<SetDstDetails>,
+        dst_domain: u32,
+        forwarding_fee: u64,
+    ) -> Result<()> {
+        setter::set_dst_details(ctx, dst_domain, forwarding_fee)
+    }
+
+    pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_domain: u32) -> Result<()> {
+        Ok(())
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

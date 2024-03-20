@@ -2,49 +2,16 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { AssetForwarder } from "../target/types/asset_forwarder";
 import { ethers } from "ethers";
+import { Keypair, SystemProgram, PublicKey } from "@solana/web3.js";
 import {
-  Keypair,
-  Transaction,
-  LAMPORTS_PER_SOL,
-  sendAndConfirmTransaction,
-  SystemProgram,
-  Account,
-  PublicKey,
-} from "@solana/web3.js";
-import {
-  ExtensionType,
-  createInitializeMintInstruction,
-  createInitializePermanentDelegateInstruction,
-  mintTo,
-  createAccount,
-  getMintLen,
-  createMint,
-  getAccount,
-  createAssociatedTokenAccount,
-  TYPE_SIZE,
-  LENGTH_SIZE,
-  createInitializeMetadataPointerInstruction,
-  createAssociatedTokenAccountInstruction,
-  getTokenMetadata,
   getOrCreateAssociatedTokenAccount,
-  getMint,
-  getAssociatedTokenAddressSync,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approve,
   approveChecked,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { BorshCoder, EventParser, web3 } from "@coral-xyz/anchor";
-import type { TokenMetadata } from "@solana/spl-token-metadata";
-import {
-  createInitializeInstruction,
-  pack,
-  createUpdateFieldInstruction,
-  createRemoveKeyInstruction,
-} from "@solana/spl-token-metadata";
-import { BN, min } from "bn.js";
-import assert from "assert";
-import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
+import { BorshCoder, EventParser } from "@coral-xyz/anchor";
+import { BN } from "bn.js";
+import { getDepositForBurnPdas } from "../utils/utils";
 
 (async () => {
   const provider = anchor.AnchorProvider.local("https://api.devnet.solana.com");
@@ -68,7 +35,7 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
   const eventAuthority = new PublicKey(
     "CNfZLeeL4RUxwfPnjA3tLiQt4y43jp4V7bMpga673jf9"
   );
-  const assetForwarderAccount = "9khHLf4wmMA93h9qJcfEVxkVrHzpupJq96sizeU9iaJd";
+  const assetForwarderAccount = "DBqTRH2UKjVf3rgigotAtfMc177WiPL761WRpMRjrsBz";
   const messageTransmitterProgramId = new PublicKey(
     "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd"
   );
@@ -79,6 +46,11 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
     [anchor.utils.bytes.utf8.encode("authority")],
     af_program.programId
   );
+  const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
+    [new anchor.BN(destinationDomain).toBuffer("le", 4)],
+    af_program.programId
+  );
+
   const mintPubKey = new PublicKey(
     "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
   );
@@ -128,40 +100,7 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
     TOKEN_PROGRAM_ID
   );
   const authorityATAPubKey = afATA.address;
-
-  const [messageSentEventDataPubKey] =
-    anchor.web3.PublicKey.findProgramAddressSync(
-      [anchor.utils.bytes.utf8.encode("message_sent_event_data")],
-      af_program.programId
-    );
-
-  console.log({
-    assetForwarderAccount,
-    depositor: signer.publicKey,
-    from: signerATAPubKey,
-    to: gatewayAuthority,
-    toAta: authorityATAPubKey,
-    mint: mintPubKey,
-
-    localToken: pdas.localToken.publicKey,
-    messageTransmitter: pdas.messageTransmitterAccount.publicKey,
-    tokenMessenger: pdas.tokenMessengerAccount.publicKey,
-    remoteTokenMessenger: pdas.remoteTokenMessengerKey.publicKey,
-    tokenMinter: pdas.tokenMinterAccount.publicKey,
-    senderAuthorityPda: pdas.authorityPda.publicKey,
-
-    // // taken from here https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
-    eventAuthority,
-    messageSentEventData: messageSentEventDataPubKey,
-
-    ccctpPrgram: tokenMessengerMinterProgramId, // both are same from https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
-    messageTransmitterProgram: messageTransmitterProgramId,
-    tokenMessengerMinterProgram: tokenMessengerMinterProgramId,
-    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    tokenProgram: TOKEN_PROGRAM_ID,
-    systemProgram: SystemProgram.programId,
-  });
-
+  const messageSentEventAccountKeypair = Keypair.generate();
   const atx = await approveChecked(
     provider.connection,
     signer,
@@ -181,6 +120,7 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
     .iDepositUsdc(partner_id, destinationDomain, mintRecipient, src_amount)
     .accounts({
       assetForwarderAccount,
+      dstDetails,
       depositor: signer.publicKey,
       from: signerATAPubKey,
       to: gatewayAuthority,
@@ -196,7 +136,7 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
 
       // // taken from here https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
       eventAuthority,
-      messageSentEventData: messageSentEventDataPubKey,
+      messageSentEventData: messageSentEventAccountKeypair.publicKey,
 
       ccctpPrgram: tokenMessengerMinterProgramId, // both are same from https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
       messageTransmitterProgram: messageTransmitterProgramId,
@@ -206,11 +146,19 @@ import { getDepositForBurnPdas, transferSOL } from "../utils/utils";
       program: tokenMessengerMinterProgramId,
       systemProgram: SystemProgram.programId,
     })
-    .signers([signer])
+    .signers([signer, messageSentEventAccountKeypair])
     .rpc({
       commitment: "confirmed",
       skipPreflight: true,
-    })
-    .catch(console.log);
-  console.log(tx);
+    });
+  console.log("iDepositUSDC: ", tx);
+  const txReceipt = await provider.connection.getTransaction(tx, {
+    commitment: "confirmed",
+  });
+  const eventParser = new EventParser(
+    af_program.programId,
+    new BorshCoder(af_program.idl)
+  );
+  const [usdcEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
+  console.log(usdcEvent);
 })();

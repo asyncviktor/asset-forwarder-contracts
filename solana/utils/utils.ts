@@ -101,3 +101,9 @@ export async function transferSOL(
   // // Send and confirm the transaction
   // await sendAndConfirmTransaction(provider.connection, transaction, [signer]);
 }
+
+/// Roles
+export const ADMIN: string = "ADMIN";
+export const PAUSER: string = "PAUSER";
+export const RESOURCE_SETTER: string = "RESOURCE_SETTER";
+export const MINTER: string = "MINTER";

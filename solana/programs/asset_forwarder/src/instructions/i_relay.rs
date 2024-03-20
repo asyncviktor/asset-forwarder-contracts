@@ -1,39 +1,112 @@
-use crate::{GatewayAccount, SetDappMetadataEvent, _transfer_from};
+use crate::{
+    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaid, RelayData, _is_in_limit,
+    _transfer_native_from, _transfer_token_from, AUTHORITY, NATIVE_TOKEN,
+};
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[derive(Accounts)]
-pub struct SetDappMetadata<'info> {
+pub struct IRelay<'info> {
     #[account(mut)]
-    pub gateway_account: Account<'info, GatewayAccount>,
-    /// CHECK: dapp account can be have any data
-    #[account()]
-    pub dapp_account: UncheckedAccount<'info>,
+    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+
     #[account(mut)]
-    pub fee_payer_account: Signer<'info>,
+    pub relayer: Signer<'info>,
+
+    #[account(mut)]
+    pub from: InterfaceAccount<'info, TokenAccount>,
+    /// CHECK: will have to move it to sysyem account, authority key
+    #[account(seeds=[AUTHORITY],bump)]
+    pub to: Account<'info, Balance>,
+
+    #[account(
+        init_if_needed,
+        associated_token::mint = mint,
+        associated_token::authority = recipient,
+        payer = relayer,
+    )]
+    pub recipient_ata: Option<InterfaceAccount<'info, TokenAccount>>,
+    pub recipient: SystemAccount<'info>,
+
+    #[account(mut)]
+    pub mint: Option<InterfaceAccount<'info, Mint>>,
+    pub token_program: Option<Interface<'info, TokenInterface>>,
+    pub associated_token_program: Option<Program<'info, AssociatedToken>>,
     pub system_program: Program<'info, System>,
 }
 
 /// Set Fee Payer Dapp
-pub fn handle(ctx: Context<SetDappMetadata>, fee_payer_address: String) -> Result<()> {
-    let gateway_account = &mut ctx.accounts.gateway_account;
-    let system_program = &mut ctx.accounts.system_program;
-    let fee_payer_acc = &mut ctx.accounts.fee_payer_account;
+pub fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
+    let af_account = &mut ctx.accounts.asset_forwarder_account;
+    _is_in_limit(relay_data.amount)?;
 
-    let fee_amount = gateway_account.i_send_default_fee;
-    if fee_amount > 0 {
-        // _transfer_from(
-        //     system_program.to_account_info(),
-        //     fee_payer_acc,
-        //     gateway_account.to_account_info(),
-        //     fee_amount,
-        // )?;
+    let mint = ctx.accounts.mint.clone();
+    let (dst_token_program, dst_token, recipient_acc) = if mint.is_none() {
+        (
+            ctx.accounts.system_program.key(),
+            NATIVE_TOKEN.into(),
+            ctx.accounts.recipient.key(),
+        )
+    } else {
+        (
+            ctx.accounts.system_program.key(),
+            mint.clone().unwrap().key(),
+            ctx.accounts.recipient_ata.clone().unwrap().key(),
+        )
+    };
+
+    let msg_hash = relay_data.get_msg_hash(
+        ctx.program_id,
+        &af_account.key(),
+        &recipient_acc,
+        &dst_token_program,
+        &dst_token,
+    )?;
+
+    // try to create pda, if exist it means i relay already handled
+    let (expected_pda, bump_seed) =
+        Pubkey::find_program_address(&[msg_hash.as_slice()], &ctx.program_id);
+    let res = Pubkey::create_program_address(&[msg_hash.as_slice(), &[bump_seed]], &ctx.program_id);
+    if res.is_err() {
+        return Err(AssetForwarderError::IRelayAlreadyHandled.into());
     }
-    gateway_account.event_nonce += 1;
-    emit!(SetDappMetadataEvent {
-        event_nonce: gateway_account.event_nonce,
-        dapp_address: ctx.accounts.dapp_account.key(),
-        chain_id: gateway_account.chain_id.clone(),
-        fee_payer_address
+    if res.unwrap() != expected_pda {
+        return Err(AssetForwarderError::WrongPdaGenerated.into());
+    }
+
+    if mint.is_none() {
+        _transfer_native_from(
+            ctx.accounts.system_program.to_account_info(),
+            ctx.accounts.from.to_account_info(),
+            ctx.accounts.recipient.to_account_info(),
+            relay_data.amount,
+        )?;
+    } else {
+        let token_program = ctx.accounts.token_program.clone().unwrap();
+        let recipient_ata = ctx.accounts.recipient_ata.clone().unwrap();
+        let mint = ctx.accounts.mint.clone().unwrap();
+        _transfer_token_from(
+            token_program.to_account_info(),
+            ctx.accounts.from.to_account_info(),
+            recipient_ata.to_account_info(),
+            ctx.accounts.to.to_account_info(),
+            mint.to_account_info(),
+            ctx.bumps.to,
+            relay_data.amount,
+            relay_data.decimals.unwrap(),
+        )?;
+    }
+
+    af_account.deposit_nonce = af_account.deposit_nonce + 1;
+    emit!(FundsPaid {
+        message_hash: msg_hash,
+        forwarder: ctx.accounts.relayer.key(),
+        nonce: af_account.deposit_nonce,
+        deposit_id: relay_data.deposit_id,
+        src_chain_id: af_account.chain_id.clone(),
+        dest_token: dst_token,
+        dest_amount: relay_data.amount,
     });
     Ok(())
 }

@@ -1,5 +1,7 @@
 use crate::state::AssetForwarderAccount;
-use crate::{Bytes32, GatewayError, PausableError, AUTHORITY, MAX_TRANSFER_SIZE, NATIVE_TOKEN};
+use crate::{
+    AssetForwarderError, Bytes32, PausableError, AUTHORITY, MAX_TRANSFER_SIZE, NATIVE_TOKEN,
+};
 use anchor_lang::accounts::account::Account;
 use anchor_lang::{
     accounts::signer::Signer,
@@ -34,7 +36,7 @@ pub fn _get_pub_key_from_str(mut str_account: &str) -> Result<Pubkey, Error> {
     let bytes = hex::decode(str_account).unwrap();
     let res = TryInto::<[u8; 32]>::try_into(bytes);
     if res.is_err() {
-        return Err(GatewayError::AddressFromStrError.into());
+        return Err(AssetForwarderError::AddressFromStrError.into());
     }
     Ok(Pubkey::from(res.unwrap()))
 }
@@ -77,12 +79,12 @@ pub fn _transfer_native_from<'info>(
     amount: u64,
 ) -> Result<(), Error> {
     if from.lamports() < amount {
-        return Err(GatewayError::InsufficientFee.into());
+        return Err(AssetForwarderError::InsufficientFee.into());
     }
     let cpi_context = CpiContext::new(system_program, Transfer { from, to });
     let res = transfer(cpi_context, amount);
     if res.is_err() {
-        return Err(GatewayError::SolTransferFailed.into());
+        return Err(AssetForwarderError::SolTransferFailed.into());
     }
     Ok(())
 }
@@ -107,7 +109,7 @@ pub fn _when_pause(dapp_acc: &Account<'_, AssetForwarderAccount>) -> Result<(), 
 
 pub fn _is_in_limit(amount: u64) -> Result<(), Error> {
     if amount > MAX_TRANSFER_SIZE {
-        return Err(GatewayError::AmountToLarge.into());
+        return Err(AssetForwarderError::AmountToLarge.into());
     }
     Ok(())
 }

@@ -64,7 +64,7 @@ pub fn handle(
             mint.to_account_info(),
             ctx.bumps.to,
             deposit_data.amount,
-            9,
+            deposit_data.decimals.unwrap(),
         )?;
     }
 

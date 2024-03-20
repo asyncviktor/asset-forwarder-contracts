@@ -53,5 +53,5 @@ pub struct MessageHandlerAccount {
 
 impl MessageHandlerAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 32 + 16 + 44 + 16 + 16 + 8 + 32 + 1 + 32 + 32;
+    pub const SIZE: usize = 8 + 32;
 }

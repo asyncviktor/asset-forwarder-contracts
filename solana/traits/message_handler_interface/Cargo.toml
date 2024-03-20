@@ -1,5 +1,5 @@
 [package]
-name = "message_handler"
+name = "message_handler_interface"
 version = "0.1.0"
 edition = "2021"
 

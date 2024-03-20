@@ -1,34 +1,32 @@
-use std::any::Any;
-
 use crate::{
-    AssetForwarderAccount, Balance, Bytes32, DepositData, FundsDepositedUSDC, MessageSentEventData,
-    _is_in_limit, _transfer_native_from, _transfer_token_from, AUTHORITY, MESSAGE_SEND_EVENT_DATA,
+    AssetForwarderAccount, Balance, DstDetails, FundsDepositedUSDC, _is_in_limit,
+    _transfer_native_from, _transfer_token_from, AUTHORITY,
 };
 use anchor_lang::prelude::*;
-use anchor_lang::system_program::{transfer, Transfer};
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
-use anchor_spl::*;
-use ethabi_solana::Bytes;
-use usdc_messenger::cpi::deposit_for_burn;
 use usdc_messenger::{
     DepositForBurnParams, LocalToken, RemoteTokenMessenger, TokenMessenger, TokenMinter,
 };
 use usdc_transmitter::MessageTransmitter;
 
 #[derive(Accounts)]
+#[instruction(partner_id: u64,dst_domain: u32)]
 pub struct IDepositUSDC<'info> {
     #[account(mut)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
+
+    #[account(seeds=[dst_domain.to_be_bytes().as_ref()],bump)]
+    pub dst_details: Box<Account<'info, DstDetails>>,
 
     #[account(mut)]
     pub depositor: Signer<'info>,
 
     #[account(mut)]
-    pub from: InterfaceAccount<'info, TokenAccount>,
+    pub from: Box<InterfaceAccount<'info, TokenAccount>>,
     /// CHECK: will have to move it to sysyem account, authority key
     #[account(mut,seeds=[AUTHORITY],bump)]
-    pub to: Account<'info, Balance>,
+    pub to: Box<Account<'info, Balance>>,
     #[account(
         init_if_needed,
         associated_token::mint = mint,
@@ -36,9 +34,9 @@ pub struct IDepositUSDC<'info> {
         payer = depositor,
         constraint = asset_forwarder_account.authority == to.key()
     )]
-    pub to_ata: InterfaceAccount<'info, TokenAccount>,
+    pub to_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut)]
-    pub mint: InterfaceAccount<'info, Mint>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub token_program: Interface<'info, TokenInterface>,
 
@@ -55,8 +53,8 @@ pub struct IDepositUSDC<'info> {
     /// CHECK: Na
     pub event_authority: UncheckedAccount<'info>,
 
-    #[account(init_if_needed,payer=depositor,seeds=[MESSAGE_SEND_EVENT_DATA],bump,space=MessageSentEventData::SIZE)]
-    pub message_sent_event_data: Account<'info, MessageSentEventData>,
+    #[account(mut)]
+    pub message_sent_event_data: Signer<'info>,
 
     /// CHECK:  program but don't no program type, cctp prgram will do check
     pub ccctp_prgram: UncheckedAccount<'info>,
@@ -77,17 +75,14 @@ pub fn handle(
     mint_recipient: Pubkey,
     amount: u64,
 ) -> Result<u64> {
-    let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(amount)?;
+    _transfer_native_from(
+        ctx.accounts.system_program.to_account_info(),
+        ctx.accounts.depositor.to_account_info(),
+        ctx.accounts.to.to_account_info(),
+        ctx.accounts.dst_details.forwarding_fee, // include custom fee
+    )?;
 
-    // _transfer_native_from(
-    //     ctx.accounts.system_program.to_account_info(),
-    //     ctx.accounts.depositor.to_account_info(),
-    //     ctx.accounts.to.to_account_info(),
-    //     fee, // include custom fee + sol to create event account
-    // )?;
-
-    //TODO: authority should pull fund from depositor for paying event rent
     _transfer_token_from(
         ctx.accounts.token_program.to_account_info(),
         ctx.accounts.from.to_account_info(),
@@ -99,20 +94,14 @@ pub fn handle(
         6,
     )?;
 
-    // return Ok(0);
     let binding1 = [AUTHORITY, &[ctx.bumps.to]];
-    let binding2 = [
-        MESSAGE_SEND_EVENT_DATA,
-        &[ctx.bumps.message_sent_event_data],
-    ];
-    let binding = [binding1.as_slice(), binding2.as_slice()];
+    let binding = [binding1.as_slice()];
     let signer_seeds = binding.as_slice();
-
     let deposit_for_burn_ctx = CpiContext::new_with_signer(
         ctx.accounts.ccctp_prgram.to_account_info(),
         usdc_messenger::cpi::accounts::DepositForBurn {
             owner: ctx.accounts.to.to_account_info(), // owner of usdc token, here authority as pulled fund from depositor
-            event_rent_payer: ctx.accounts.to.to_account_info(), // event rent payer payer will also be authority
+            event_rent_payer: ctx.accounts.depositor.to_account_info(), // event rent payer payer will also be authority
             sender_authority_pda: ctx.accounts.sender_authority_pda.to_account_info(),
             burn_token_account: ctx.accounts.to_ata.to_account_info(), // token account of authority account
             message_transmitter: ctx.accounts.message_transmitter.to_account_info(),
@@ -134,7 +123,6 @@ pub fn handle(
         },
         signer_seeds,
     );
-
     let usdc_nonce = usdc_messenger::cpi::deposit_for_burn(
         deposit_for_burn_ctx,
         DepositForBurnParams {
@@ -144,15 +132,12 @@ pub fn handle(
         },
     )?
     .get();
-
-    // emit!(FundsDepositedUSDC {
-    //     partner_id,
-    //     amount,
-    //     recipient,
-    //     usdc_nonce,
-    //     dst_domain
-    // });
-    // Ok(usdc_nonce)
-
-    Ok(0)
+    emit!(FundsDepositedUSDC {
+        partner_id,
+        amount,
+        recipient: mint_recipient,
+        usdc_nonce,
+        dst_domain
+    });
+    Ok(usdc_nonce)
 }

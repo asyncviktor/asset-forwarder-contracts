@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 #[error_code]
-pub enum GatewayError {
+pub enum AssetForwarderError {
     #[msg("MyAccount may only hold data below 100")]
     InvalidFee,
     /// Returned if the caller is not self.
@@ -55,6 +55,30 @@ pub enum GatewayError {
 
     #[msg("amount too large")]
     AmountToLarge,
+
+    #[msg("error while calculating msg hash")]
+    MessageHashCalculateError,
+
+    #[msg("irelay already handled")]
+    IRelayAlreadyHandled,
+
+    #[msg("irelay message already handled")]
+    IRelayMessageAlreadyHandled,
+
+    #[msg("wrong pda generated while creating")]
+    WrongPdaGenerated,
+
+    #[msg("wrong authority fund recipient")]
+    WrongAuthorityRecipient,
+
+    #[msg("unauthorized gateway caller")]
+    UnAuthorizedGateway,
+
+    #[msg("invalida refund data")]
+    InvalidRefundData,
+
+    #[msg("error while decoding data")]
+    DecodeError,
 }
 
 #[error_code]

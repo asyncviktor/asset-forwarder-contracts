@@ -382,7 +382,7 @@ dependencies = [
  "ethabi-solana",
  "hex",
  "libsecp256k1 0.7.1",
- "message_handler",
+ "message_handler_interface",
  "num-derive",
  "num-traits",
  "sha3 0.10.8",
@@ -833,16 +833,6 @@ dependencies = [
  "serde",
  "subtle",
  "zeroize",
-]
-
-[[package]]
-name = "dapp"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "hex",
- "num-derive",
- "num-traits",
 ]
 
 [[package]]
@@ -1433,6 +1423,16 @@ dependencies = [
 
 [[package]]
 name = "message_handler"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "hex",
+ "num-derive",
+ "num-traits",
+]
+
+[[package]]
+name = "message_handler_interface"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",

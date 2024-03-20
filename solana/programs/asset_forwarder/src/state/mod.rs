@@ -6,15 +6,13 @@ use crate::Bytes32;
 #[derive(Default)]
 pub struct AssetForwarderAccount {
     // chain_id of this chain
-    pub chain_id: String, // size: 8 + 32 = 40
+    pub chain_id: String, // size: 4 + 30 = 34 // max length 30
     // keccak256(bytes(router_middleware_address))
     pub router_middleware_base: Bytes32,
     // address of gateway contract on this chain
     pub gateway: Pubkey,
     // deposit nonce counter
     pub deposit_nonce: u128,
-    // // hash -> is_executed?
-    // execute_record: Mapping<Bytes32, bool>,
     // bool suggesting if the contract is paused
     pub paused: bool,
     // used for signing, managing funds
@@ -23,7 +21,7 @@ pub struct AssetForwarderAccount {
 
 impl AssetForwarderAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 40 + 32 + 32 + 32 + 32 + 1 + 32;
+    pub const SIZE: usize = 8 + 34 + 32 + 32 + 16 + 1 + 32;
 }
 
 #[account]
@@ -56,4 +54,22 @@ pub struct MessageSentEventData {}
 
 impl MessageSentEventData {
     pub const SIZE: usize = 8 + 100;
+}
+
+#[account]
+pub struct DstDetails {
+    pub forwarding_fee: u64,
+}
+
+impl DstDetails {
+    // refer for space: https://www.anchor-lang.com/docs/space
+    pub const SIZE: usize = 8 + 8;
+}
+
+#[account]
+pub struct MessageHashBin {}
+
+impl MessageHashBin {
+    // refer for space: https://www.anchor-lang.com/docs/space
+    pub const SIZE: usize = 8;
 }

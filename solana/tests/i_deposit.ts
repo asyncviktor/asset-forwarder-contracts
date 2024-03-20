@@ -1,6 +1,7 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { AssetForwarder } from "../target/types/asset_forwarder";
+import { MessageHandler } from "../target/types/message_handler";
 import { ADMIN, PAUSER, RESOURCE_SETTER, getPayer } from "./utils";
 import { ethers } from "ethers";
 import {
@@ -49,7 +50,7 @@ import assert from "assert";
 const CHAIN_ID = "CHAIN_ID";
 const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
 const MAX_APPROVAL = new anchor.BN("100000000000000000000000000000");
-
+const USDC_DATA_FEE = new anchor.BN(10000000);
 describe("asset forwarder", () => {
   let notPauserPdaAccount: anchor.web3.PublicKey;
   let gatewayAuthority: anchor.web3.PublicKey;
@@ -64,17 +65,23 @@ describe("asset forwarder", () => {
   anchor.setProvider(provider);
 
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
+  const message_handler_program = anchor.workspace
+    .MessageHandler as Program<MessageHandler>;
+
   const af_account = anchor.web3.Keypair.generate();
   const dapp_account = anchor.web3.Keypair.generate();
 
   const gateway_account = anchor.web3.Keypair.generate();
+  const message_handler_account = anchor.web3.Keypair.generate();
 
   let signer: Keypair;
   const mint = Keypair.generate();
+  const recipient = Keypair.generate();
 
   let signerATAPubKey: PublicKey;
   let mintPubKey: PublicKey;
   let authorityATAPubKey: PublicKey;
+  let recipientATAPubKey: PublicKey;
 
   const USDC_Decimals = 9;
   beforeEach(async () => {
@@ -252,6 +259,73 @@ describe("asset forwarder", () => {
       TOKEN_2022_PROGRAM_ID
     );
     authorityATAPubKey = afATA.address;
+
+    const recipientATA = await getOrCreateAssociatedTokenAccount(
+      provider.connection,
+      signer,
+      mintPubKey,
+      recipient.publicKey,
+      true,
+      "confirmed",
+      {
+        commitment: "confirmed",
+      },
+      TOKEN_2022_PROGRAM_ID
+    );
+    recipientATAPubKey = recipientATA.address;
+  });
+
+  it("initialize message handler", async () => {
+    await message_handler_program.methods
+      .initialize()
+      .accounts({
+        messageHandlerAccount: message_handler_account.publicKey,
+        signer: signer.publicKey,
+      })
+      .signers([signer, message_handler_account])
+      .rpc({
+        commitment: "confirmed",
+      });
+  });
+
+  it("resourceSetterAccount and dst_details ", async () => {
+    const [resourceSetterAccount] =
+      anchor.web3.PublicKey.findProgramAddressSync(
+        [
+          anchor.utils.bytes.utf8.encode(RESOURCE_SETTER),
+          signer.publicKey.toBuffer(),
+        ],
+        af_program.programId
+      );
+    await af_program.methods
+      .grantRole(RESOURCE_SETTER, signer.publicKey)
+      .accounts({
+        signer: signer.publicKey,
+        adminPdaAccount: adminPdaPubKey,
+        granteeRoleAccount: resourceSetterAccount,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([signer])
+      .rpc({
+        commitment: "confirmed",
+      });
+
+    const destinationDomain = 0;
+    const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
+      [new anchor.BN(destinationDomain).toBuffer("le", 4)],
+      af_program.programId
+    );
+    await af_program.methods
+      .setDstDetails(destinationDomain, new anchor.BN(0))
+      .accounts({
+        dstDetails,
+        signer: signer.publicKey,
+        resourceSetterAccount,
+      })
+      .signers([signer])
+      .rpc({
+        commitment: "confirmed",
+      });
   });
 
   it("approve asset forwarder authority pda", async () => {
@@ -302,6 +376,7 @@ describe("asset forwarder", () => {
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
+      decimals: USDC_Decimals,
     };
 
     const dst_token = Buffer.from("dst_token");
@@ -374,6 +449,7 @@ describe("asset forwarder", () => {
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
+      decimals: USDC_Decimals,
     };
 
     const dst_token = Buffer.from("dst_token");
@@ -423,7 +499,146 @@ describe("asset forwarder", () => {
     );
   });
 
-  it("i_deposit_usdc", async () => {
+  it("i_relay", async () => {
+    const beforeRecipientATABalance = new anchor.BN(
+      (
+        await getAccount(
+          provider.connection,
+          recipientATAPubKey,
+          "confirmed",
+          TOKEN_2022_PROGRAM_ID
+        )
+      ).amount.toString()
+    );
+
+    const relayData = {
+      amount: new anchor.BN(10),
+      src_chain_id: Array.from(
+        ethers.getBytes(
+          "0x3500000000000000000000000000000000000000000000000000000000000000"
+        )
+      ),
+      deposit_id: new anchor.BN(1),
+      decimals: USDC_Decimals,
+    };
+
+    const dst_token = Buffer.from("dst_token");
+    const tx = await af_program.methods
+      .iRelay(relayData)
+      .accounts({
+        assetForwarderAccount: af_account.publicKey,
+        from: signerATAPubKey,
+        to: gatewayAuthority,
+        recipientAta: recipientATAPubKey,
+        recipient: recipient.publicKey,
+        mint: mintPubKey,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([signer])
+      .rpc({
+        commitment: "confirmed",
+      });
+
+    const txReceipt = await provider.connection.getTransaction(tx, {
+      commitment: "confirmed",
+    });
+    const eventParser = new EventParser(
+      af_program.programId,
+      new BorshCoder(af_program.idl)
+    );
+    const [fundPaidEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
+    console.log(fundPaidEvent);
+    const afterRecipientATABalance = new anchor.BN(
+      (
+        await getAccount(
+          provider.connection,
+          recipientATAPubKey,
+          "confirmed",
+          TOKEN_2022_PROGRAM_ID
+        )
+      ).amount.toString()
+    );
+    assert(
+      beforeRecipientATABalance
+        .add(new anchor.BN(relayData.amount))
+        .eq(afterRecipientATABalance)
+    );
+  });
+
+  it("i_relay_message", async () => {
+    const beforeRecipientATABalance = new anchor.BN(
+      (
+        await getAccount(
+          provider.connection,
+          recipientATAPubKey,
+          "confirmed",
+          TOKEN_2022_PROGRAM_ID
+        )
+      ).amount.toString()
+    );
+
+    const relayMessageData = {
+      amount: new anchor.BN(10),
+      src_chain_id: Array.from(
+        ethers.getBytes(
+          "0x3500000000000000000000000000000000000000000000000000000000000000"
+        )
+      ),
+      deposit_id: new anchor.BN(1),
+      decimals: USDC_Decimals,
+      message: Buffer.from("222"),
+    };
+
+    const dst_token = Buffer.from("dst_token");
+    const tx = await af_program.methods
+      .iRelayMessage(relayMessageData)
+      .accounts({
+        assetForwarderAccount: af_account.publicKey,
+        from: signerATAPubKey,
+        to: gatewayAuthority,
+        recipientAta: recipientATAPubKey,
+        recipient: recipient.publicKey,
+        mint: mintPubKey,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+        handlerAccount: message_handler_account.publicKey,
+        handlerProgram: message_handler_program.programId,
+      })
+      .signers([signer])
+      .rpc({
+        commitment: "confirmed",
+      });
+
+    const txReceipt = await provider.connection.getTransaction(tx, {
+      commitment: "confirmed",
+    });
+    const eventParser = new EventParser(
+      af_program.programId,
+      new BorshCoder(af_program.idl)
+    );
+    const [fundPaidEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
+    console.log(fundPaidEvent);
+    const afterRecipientATABalance = new anchor.BN(
+      (
+        await getAccount(
+          provider.connection,
+          recipientATAPubKey,
+          "confirmed",
+          TOKEN_2022_PROGRAM_ID
+        )
+      ).amount.toString()
+    );
+    assert(
+      beforeRecipientATABalance
+        .add(new anchor.BN(relayData.amount))
+        .eq(afterRecipientATABalance)
+    );
+  });
+
+  it("i_deposit_info_without_withdrawal", async () => {
     const beforeBalance = new anchor.BN(
       (
         await getAccount(
@@ -435,23 +650,10 @@ describe("asset forwarder", () => {
       ).amount.toString()
     );
 
-    const depositData = {
-      partnerId: new anchor.BN(1),
-      amount: new anchor.BN(10),
-      destAmount: new anchor.BN(10),
-      srcToken: mintPubKey,
-      refundRecipient: signer.publicKey,
-      destChainIdBytes: Array.from(
-        ethers.getBytes(
-          "0x3500000000000000000000000000000000000000000000000000000000000000"
-        )
-      ),
-    };
-
-    const dst_token = Buffer.from("dst_token");
-    const recipient = Buffer.from("recipient");
+    let fee_amount = new anchor.BN(10);
+    let deposit_id = new anchor.BN(1);
     const tx = await af_program.methods
-      .iDeposit(depositData, dst_token, recipient)
+      .iDepositInfo(mintPubKey, fee_amount, deposit_id, false, USDC_Decimals)
       .accounts({
         assetForwarderAccount: af_account.publicKey,
         depositor: signer.publicKey,
@@ -489,10 +691,40 @@ describe("asset forwarder", () => {
         )
       ).amount.toString()
     );
+    assert(beforeBalance.add(new anchor.BN(fee_amount)).eq(afterBalance));
+  });
 
-    assert(
-      beforeBalance.add(new anchor.BN(depositData.amount)).eq(afterBalance)
+  it("i_deposit_info_with_withdrawal", async () => {
+    const beforeBalance = new anchor.BN(
+      (
+        await getAccount(
+          provider.connection,
+          authorityATAPubKey,
+          "confirmed",
+          TOKEN_2022_PROGRAM_ID
+        )
+      ).amount.toString()
     );
+
+    let fee_amount = new anchor.BN(10);
+    let deposit_id = new anchor.BN(1);
+    const tx = await af_program.methods
+      .iDepositInfo(mintPubKey, fee_amount, deposit_id, true, null)
+      .accounts({
+        assetForwarderAccount: af_account.publicKey,
+        depositor: signer.publicKey,
+        from: null,
+        to: null,
+        toAta: null,
+        mint: null,
+        tokenProgram: null,
+        associatedTokenProgram: null,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([signer])
+      .rpc({
+        commitment: "confirmed",
+      });
   });
 });
 

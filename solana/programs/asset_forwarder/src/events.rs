@@ -36,5 +36,39 @@ pub struct FundsDepositedUSDC {
     pub amount: u64,
     pub usdc_nonce: u64,
     pub dst_domain: u32,
-    pub recipient: [u8; 32],
+    pub recipient: Pubkey,
+}
+
+#[event]
+pub struct FundsPaid {
+    pub message_hash: [u8; 32],
+    pub forwarder: Pubkey,
+    pub nonce: u128,
+    pub deposit_id: u128,
+    pub src_chain_id: String,
+    pub dest_token: Pubkey,
+    pub dest_amount: u64,
+}
+
+#[event]
+pub struct FundsPaidWithMessage {
+    pub message_hash: [u8; 32],
+    pub forwarder: Pubkey,
+    pub nonce: u128,
+    pub deposit_id: u128,
+    pub exec_flag: bool,
+    pub exec_data: Vec<u8>,
+    pub src_chain_id: String,
+    pub dest_token: Pubkey,
+    pub dest_amount: u64,
+}
+
+#[event]
+pub struct DepositInfoUpdate {
+    pub src_token: Pubkey,
+    pub fee_amount: u64,
+    pub deposit_id: u128,
+    pub event_nonce: u128,
+    pub initiate_withdrawal: bool,
+    pub depositor: Pubkey,
 }

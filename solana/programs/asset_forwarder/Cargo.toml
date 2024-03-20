@@ -20,14 +20,13 @@ anchor-lang = { version = "0.29.0", features = ["init-if-needed"] }
 ethabi-solana = { version = "1.0.0", default-features = false, features = [
     "std",
 ] }
-message_handler = { path = "./../../traits/message_handler", features = [
+message_handler_interface = { path = "./../../traits/message_handler_interface", features = [
     "cpi",
 ] }
 usdc_messenger = { path = "./../../traits/usdc_messenger", features = ["cpi"] }
 usdc_transmitter = { path = "./../../traits/usdc_transmitter", features = [
     "cpi",
 ] }
-
 anchor-spl = "0.29.0"
 # ethabi = { path = "./../../lib/ethabi", default-features = false, features = [
 #     "std",
