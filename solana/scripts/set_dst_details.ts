@@ -2,31 +2,37 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { AssetForwarder } from "../target/types/asset_forwarder";
 import { Keypair } from "@solana/web3.js";
-import { RESOURCE_SETTER } from "../utils/utils";
+import { RESOURCE_SETTER, parseCommandLineArgs } from "../utils/utils";
+import { getClustorConfig } from "../utils/network.config";
+import { ethers } from "ethers";
+require("dotenv").config();
 
+// ts-node ./scripts/set_dst_details.ts --network devnet --domain_id 0 --fee 1
 (async () => {
-  const provider = anchor.AnchorProvider.local("https://api.devnet.solana.com");
+  const privateKey = process.env.PRIVATE_KEY;
+  if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
+  const signer = process.env.PRIVATE_KEY.startsWith("[")
+    ? Keypair.fromSecretKey(
+        Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
+      )
+    : Keypair.fromSecretKey(
+        ethers.getBytes(
+          privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
+        )
+      );
+  let { network, domain_id, fee } = parseCommandLineArgs();
+  const clustorConfig = getClustorConfig(network);
+  const provider = anchor.AnchorProvider.local(clustorConfig.url);
   anchor.setProvider(provider);
 
-  const destinationDomain = 0;
-  const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
+  if (!domain_id) throw new Error("pass domain_id, --domain_id");
+  if (!fee) throw new Error("pass fee, --fee");
 
+  const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
-    [new anchor.BN(destinationDomain).toBuffer("le", 4)],
+    [new anchor.BN(domain_id).toBuffer("le", 4)],
     af_program.programId
   );
-
-  const signer = Keypair.fromSecretKey(
-    Uint8Array.from([
-      169, 109, 186, 109, 255, 73, 157, 223, 151, 232, 74, 44, 117, 113, 148,
-      249, 58, 48, 50, 0, 125, 121, 132, 202, 243, 103, 40, 184, 33, 21, 161,
-      228, 229, 87, 40, 141, 185, 153, 98, 182, 237, 50, 196, 204, 42, 224, 70,
-      138, 142, 15, 190, 99, 244, 16, 63, 81, 195, 241, 100, 14, 45, 139, 214,
-      136,
-    ])
-  );
-  console.log("signer: ", signer.publicKey.toBase58());
-
   const [resourceSetterAccount] = anchor.web3.PublicKey.findProgramAddressSync(
     [
       anchor.utils.bytes.utf8.encode(RESOURCE_SETTER),
@@ -34,8 +40,9 @@ import { RESOURCE_SETTER } from "../utils/utils";
     ],
     af_program.programId
   );
+
   const tx = await af_program.methods
-    .setDstDetails(destinationDomain, new anchor.BN(0))
+    .setDstDetails(domain_id, new anchor.BN(fee))
     .accounts({
       dstDetails,
       signer: signer.publicKey,
@@ -44,7 +51,6 @@ import { RESOURCE_SETTER } from "../utils/utils";
     .signers([signer])
     .rpc({
       commitment: "confirmed",
-      skipPreflight: true,
     })
     .catch(console.log);
   console.log("setDstDetails: ", tx);

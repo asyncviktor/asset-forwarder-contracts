@@ -11,10 +11,30 @@ import {
 } from "@solana/spl-token";
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
 import { BN } from "bn.js";
-import { getDepositForBurnPdas } from "../utils/utils";
+import {
+  getAssetForwarderPda,
+  getDepositForBurnPdas,
+  parseCommandLineArgs,
+} from "../utils/utils";
+import { getClustorConfig } from "../utils/network.config";
+require("dotenv").config();
 
+// ts-node ./scripts/i_deposit_usdc.ts --network devnet
 (async () => {
-  const provider = anchor.AnchorProvider.local("https://api.devnet.solana.com");
+  const privateKey = process.env.PRIVATE_KEY;
+  if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
+  const signer = process.env.PRIVATE_KEY.startsWith("[")
+    ? Keypair.fromSecretKey(
+        Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
+      )
+    : Keypair.fromSecretKey(
+        ethers.getBytes(
+          privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
+        )
+      );
+  let { network } = parseCommandLineArgs();
+  const clustorConfig = getClustorConfig(network);
+  const provider = anchor.AnchorProvider.local(clustorConfig.url);
   anchor.setProvider(provider);
 
   const partner_id = new anchor.BN(1);
@@ -29,13 +49,11 @@ import { getDepositForBurnPdas } from "../utils/utils";
   const src_amount = new BN(100);
   const destinationDomain = 0;
   const USDC_Decimals = 6;
-
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
-
   const eventAuthority = new PublicKey(
     "CNfZLeeL4RUxwfPnjA3tLiQt4y43jp4V7bMpga673jf9"
   );
-  const assetForwarderAccount = "DBqTRH2UKjVf3rgigotAtfMc177WiPL761WRpMRjrsBz";
+  const assetForwarderPdaPubKey = getAssetForwarderPda(af_program.programId);
   const messageTransmitterProgramId = new PublicKey(
     "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd"
   );
@@ -60,17 +78,6 @@ import { getDepositForBurnPdas } from "../utils/utils";
     new PublicKey(mintPubKey),
     destinationDomain
   );
-
-  const signer = Keypair.fromSecretKey(
-    Uint8Array.from([
-      169, 109, 186, 109, 255, 73, 157, 223, 151, 232, 74, 44, 117, 113, 148,
-      249, 58, 48, 50, 0, 125, 121, 132, 202, 243, 103, 40, 184, 33, 21, 161,
-      228, 229, 87, 40, 141, 185, 153, 98, 182, 237, 50, 196, 204, 42, 224, 70,
-      138, 142, 15, 190, 99, 244, 16, 63, 81, 195, 241, 100, 14, 45, 139, 214,
-      136,
-    ])
-  );
-  console.log("signer: ", signer.publicKey.toBase58());
 
   let signerATA = await getOrCreateAssociatedTokenAccount(
     provider.connection,
@@ -119,7 +126,7 @@ import { getDepositForBurnPdas } from "../utils/utils";
   const tx = await af_program.methods
     .iDepositUsdc(partner_id, destinationDomain, mintRecipient, src_amount)
     .accounts({
-      assetForwarderAccount,
+      assetForwarderAccount: assetForwarderPdaPubKey,
       dstDetails,
       depositor: signer.publicKey,
       from: signerATAPubKey,

@@ -13,7 +13,7 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("6uUtwWg5xTc2RsanGT45jyv1Z7UngqeiPkktd57Yj9Sd");
+declare_id!("CSrfADdJpb1TKT17nr1dTUKxorMjxqJyb37Vhf9unfNL");
 
 pub use _internal::*;
 pub use constants::*;

@@ -107,3 +107,25 @@ export const ADMIN: string = "ADMIN";
 export const PAUSER: string = "PAUSER";
 export const RESOURCE_SETTER: string = "RESOURCE_SETTER";
 export const MINTER: string = "MINTER";
+
+export function parseCommandLineArgs(): any {
+  const parsedArgs: any = {};
+
+  const args: string[] = process.argv;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith("--")) parsedArgs[arg.slice(2)] = args[i + 1];
+  }
+  return parsedArgs;
+}
+
+export const getAssetForwarderPda = (
+  assetForwarderProgramId: PublicKey
+): PublicKey => {
+  const [assetForwarderPdaPubKey] =
+    anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode("asset_forwarder")],
+      assetForwarderProgramId
+    );
+  return assetForwarderPdaPubKey;
+};
