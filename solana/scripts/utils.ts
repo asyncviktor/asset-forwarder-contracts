@@ -63,3 +63,33 @@ export async function revokeRole(
       commitment: "confirmed",
     });
 }
+
+export const IRIS_API_URL =
+  process.env.IRIS_API_URL ?? "https://iris-api-sandbox.circle.com";
+export const SOLANA_SRC_DOMAIN_ID = 5;
+
+// Fetches attestation from attestation service given the txHash
+export const getDepositForBurnMessageInfo = async (txHash: string) => {
+  console.log("Fetching messages for tx...", txHash);
+  let attestationResponse: any = {};
+  while (
+    attestationResponse.error ||
+    !attestationResponse.messages ||
+    attestationResponse.messages?.[0]?.attestation === "PENDING"
+  ) {
+    const response = await fetch(
+      `${IRIS_API_URL}/messages/${SOLANA_SRC_DOMAIN_ID}/${txHash}`
+    );
+    attestationResponse = await response.json();
+    // Wait 2 seconds to avoid getting rate limited
+    if (
+      attestationResponse.error ||
+      !attestationResponse.messages ||
+      attestationResponse.messages?.[0]?.attestation === "PENDING"
+    ) {
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+
+  return attestationResponse;
+};

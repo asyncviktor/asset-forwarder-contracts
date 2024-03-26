@@ -17,6 +17,9 @@ import {
   parseCommandLineArgs,
 } from "../utils/utils";
 import { getClustorConfig } from "../utils/network.config";
+import { getDepositForBurnMessageInfo } from "./utils";
+import { MessageTransmitter } from "../target/types/message_transmitter";
+
 require("dotenv").config();
 
 // ts-node ./scripts/i_deposit_usdc.ts --network devnet
@@ -123,7 +126,7 @@ require("dotenv").config();
   ).catch(console.log);
   console.log("Approved AF: ", atx);
 
-  const tx = await af_program.methods
+  const sig = await af_program.methods
     .iDepositUsdc(partner_id, destinationDomain, mintRecipient, src_amount)
     .accounts({
       assetForwarderAccount: assetForwarderPdaPubKey,
@@ -158,8 +161,8 @@ require("dotenv").config();
       commitment: "confirmed",
       skipPreflight: true,
     });
-  console.log("iDepositUSDC: ", tx);
-  const txReceipt = await provider.connection.getTransaction(tx, {
+  console.log("iDepositUSDC: ", sig);
+  const txReceipt = await provider.connection.getTransaction(sig, {
     commitment: "confirmed",
   });
   const eventParser = new EventParser(
@@ -168,4 +171,36 @@ require("dotenv").config();
   );
   const [usdcEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
   console.log(usdcEvent);
+
+  // Fetch message and attestation
+  const response = await getDepositForBurnMessageInfo(sig);
+  console.log("depositForBurn message information:", response.messages[0]);
+  console.log(
+    "message and attestation can be used to receive the message on destination chain with domain",
+    destinationDomain
+  );
+  const { attestation: attestationHex } = response.messages[0];
+  console.log("AttestationHex: ", attestationHex);
+
+  // Now, you can call receiveMessage on an EVM chain, see public quickstart for more information:
+  // https://developers.circle.com/stablecoin/docs/cctp-usdc-transfer-quickstart
+
+  // Example of reclaiming the rent from the MessageSent event account:
+  const messageTransmitterProgram = anchor.workspace
+    .MessageTransmitter as anchor.Program<MessageTransmitter>;
+  const reclaimEventAccountTx = await messageTransmitterProgram.methods
+    .reclaimEventAccount({
+      attestation: Buffer.from(attestationHex.replace("0x", ""), "hex"),
+    })
+    .accounts({
+      payee: signer.publicKey,
+      messageTransmitter: pdas.messageTransmitterAccount.publicKey,
+      messageSentEventData: messageSentEventAccountKeypair.publicKey,
+    })
+    .signers([signer])
+    .rpc();
+  console.log("\n\nreclaimEventAccount txHash: ", reclaimEventAccountTx);
+  console.log(
+    "Event account has been reclaimed and SOL paid for rent returned to payee."
+  );
 })();
