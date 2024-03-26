@@ -1,9 +1,5 @@
-use crate::{
-    AssetForwarderAccount, AssetForwarderError, Balance, DepositData, _is_in_limit, _is_native,
-    _transfer_native_from, _transfer_token_from, AUTHORITY,
-};
+use crate::{AssetForwarderAccount, AssetForwarderError};
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use ethabi_solana::{decode, ParamType, Token};
 
 #[derive(Accounts)]

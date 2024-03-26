@@ -9,6 +9,7 @@ pub mod i_relay;
 pub mod i_relay_message;
 pub mod initialize;
 pub mod pausable;
+pub mod rescue;
 pub mod setter;
 
 pub use access_control::*;
@@ -22,4 +23,5 @@ pub use i_relay::*;
 pub use i_relay_message::*;
 pub use initialize::*;
 pub use pausable::*;
+pub use rescue::*;
 pub use setter::*;

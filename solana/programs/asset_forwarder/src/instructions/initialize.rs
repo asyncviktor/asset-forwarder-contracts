@@ -1,10 +1,10 @@
-use crate::constants::{ADMIN, AUTHORITY};
+use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
 use crate::{AssetForwarderAccount, Balance, RoleAccount, _keccak256};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
-    #[account(init, payer = signer, space = AssetForwarderAccount::SIZE)] // Adjust space as needed
+    #[account(init,payer = signer,space=AssetForwarderAccount::SIZE,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,

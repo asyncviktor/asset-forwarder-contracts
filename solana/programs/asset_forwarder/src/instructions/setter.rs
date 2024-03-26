@@ -1,11 +1,12 @@
-use crate::constants::RESOURCE_SETTER;
+use crate::constants::{RESOURCE_SETTER,ASSET_FORWARDER};
 use crate::{AssetForwarderAccount, DstDetails, RoleAccount};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Setter<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+
 
     #[account(mut)]
     pub signer: Signer<'info>,

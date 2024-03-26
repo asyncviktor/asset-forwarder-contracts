@@ -1,12 +1,13 @@
-use crate::constants::PAUSER;
+use crate::constants::{ASSET_FORWARDER, PAUSER};
 use crate::{AssetForwarderAccount, RoleAccount, _when_not_pause, _when_pause};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 #[instruction()]
 pub struct Pauseable<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+
     #[account(mut)]
     pub signer: Signer<'info>,
     // Role Based Account

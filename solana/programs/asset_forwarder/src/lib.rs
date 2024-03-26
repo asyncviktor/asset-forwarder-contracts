@@ -40,6 +40,28 @@ pub mod asset_forwarder {
     /// Execute
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    pub fn i_deposit_usdc(
+        ctx: Context<IDepositUSDC>,
+        partner_id: u64,
+        dst_domain: u32,
+        mint_recipient: Pubkey,
+        amount: u64,
+    ) -> Result<u64> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_deposit_usdc::handle(ctx, partner_id, dst_domain, mint_recipient, amount)
+    }
+
+    pub fn i_deposit(
+        ctx: Context<IDeposit>,
+        deposit_data: DepositData,
+        dst_token: Vec<u8>,
+        recipient: Vec<u8>,
+    ) -> Result<u128> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_deposit::handle(ctx, deposit_data, dst_token, recipient)
+    }
+    // /*
+
     pub fn i_deposit_info(
         ctx: Context<IDepositInfo>,
         src_token: Pubkey,
@@ -59,16 +81,6 @@ pub mod asset_forwarder {
         )
     }
 
-    pub fn i_deposit(
-        ctx: Context<IDeposit>,
-        deposit_data: DepositData,
-        dst_token: Vec<u8>,
-        recipient: Vec<u8>,
-    ) -> Result<u128> {
-        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit::handle(ctx, deposit_data, dst_token, recipient)
-    }
-
     pub fn i_deposit_message(
         ctx: Context<IDepositMessage>,
         deposit_data: DepositData,
@@ -78,17 +90,6 @@ pub mod asset_forwarder {
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_deposit_message::handle(ctx, deposit_data, dst_token, recipient, message)
-    }
-
-    pub fn i_deposit_usdc(
-        ctx: Context<IDepositUSDC>,
-        partner_id: u64,
-        dst_domain: u32,
-        mint_recipient: Pubkey,
-        amount: u64,
-    ) -> Result<u64> {
-        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_usdc::handle(ctx, partner_id, dst_domain, mint_recipient, amount)
     }
 
     pub fn i_relay(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
@@ -114,6 +115,7 @@ pub mod asset_forwarder {
         i_receive::handle(ctx, request_sender, packet, src_chain_id)
     }
 
+    // */
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// Setter
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -132,6 +134,15 @@ pub mod asset_forwarder {
 
     pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_domain: u32) -> Result<()> {
         Ok(())
+    }
+
+    pub fn rescue(
+        ctx: Context<Rescue>,
+        src_token: Pubkey,
+        amount: u64,
+        decimals: Option<u8>,
+    ) -> Result<()> {
+        rescue::handle(ctx, src_token, amount, decimals)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

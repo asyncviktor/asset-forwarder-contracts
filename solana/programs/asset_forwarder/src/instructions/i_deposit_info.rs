@@ -1,6 +1,6 @@
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, Balance, DepositData, DepositInfoUpdate,
-    _is_in_limit, _is_native, _transfer_native_from, _transfer_token_from, AUTHORITY,
+    AssetForwarderAccount, AssetForwarderError, Balance, DepositInfoUpdate, _is_in_limit,
+    _is_native, _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, AUTHORITY,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -8,16 +8,16 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[derive(Accounts)]
 pub struct IDepositInfo<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
 
     #[account(mut)]
     pub depositor: Signer<'info>,
 
     #[account(mut)]
-    pub from: Option<InterfaceAccount<'info, TokenAccount>>,
+    pub from_ata: Option<InterfaceAccount<'info, TokenAccount>>,
     /// CHECK: will have to move it to sysyem account, authority key
-    #[account(seeds=[AUTHORITY],bump)]
+    #[account(mut,seeds=[AUTHORITY],bump)]
     pub to: Option<Account<'info, Balance>>,
     #[account(
         init_if_needed,
@@ -63,21 +63,22 @@ pub fn handle(
         return Err(AssetForwarderError::WrongAuthorityRecipient.into());
     }
 
-    let from = &ctx.accounts.from.clone().unwrap();
     if _is_native(src_token) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
-            from.to_account_info(),
+            ctx.accounts.depositor.to_account_info(),
             to.to_account_info(),
             fee_amount,
+            false,
         )?;
     } else {
+        let from_ata = &ctx.accounts.from_ata.clone().unwrap();
         let token_program = ctx.accounts.token_program.clone().unwrap();
         let to_ata = ctx.accounts.to_ata.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
         _transfer_token_from(
             token_program.to_account_info(),
-            from.to_account_info(),
+            from_ata.to_account_info(),
             to_ata.to_account_info(),
             to.to_account_info(),
             mint.to_account_info(),

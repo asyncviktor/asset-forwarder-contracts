@@ -46,6 +46,7 @@ import {
 } from "@solana/spl-token-metadata";
 import { BN, min } from "bn.js";
 import assert from "assert";
+import { requestAndConfirmAirdrop } from "@solana-developers/helpers";
 
 const CHAIN_ID = "CHAIN_ID";
 const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
@@ -60,6 +61,7 @@ describe("asset forwarder", () => {
   let dappAdminPdaAccount: anchor.web3.PublicKey;
   let randomGatewayAccount: Keypair;
   let adminPdaPubKey: anchor.web3.PublicKey;
+  let assetForwarderPdaPubKey: anchor.web3.PublicKey;
 
   const provider = anchor.AnchorProvider.local();
   anchor.setProvider(provider);
@@ -67,16 +69,14 @@ describe("asset forwarder", () => {
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
   const message_handler_program = anchor.workspace
     .MessageHandler as Program<MessageHandler>;
-
-  const af_account = anchor.web3.Keypair.generate();
   const dapp_account = anchor.web3.Keypair.generate();
 
   const gateway_account = anchor.web3.Keypair.generate();
   const message_handler_account = anchor.web3.Keypair.generate();
+  const recipient = anchor.web3.Keypair.generate();
 
   let signer: Keypair;
   const mint = Keypair.generate();
-  const recipient = Keypair.generate();
 
   let signerATAPubKey: PublicKey;
   let mintPubKey: PublicKey;
@@ -86,6 +86,18 @@ describe("asset forwarder", () => {
   const USDC_Decimals = 9;
   beforeEach(async () => {
     signer = await getPayer();
+  });
+
+  it("init", async () => {
+    await requestAndConfirmAirdrop(
+      provider.connection,
+      recipient.publicKey,
+      100000000000
+    );
+    [assetForwarderPdaPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode("asset_forwarder")],
+      af_program.programId
+    );
   });
 
   it("initialize usdc token", async () => {
@@ -228,19 +240,19 @@ describe("asset forwarder", () => {
     await af_program.methods
       .initialize(CHAIN_ID, ROUTER_MIDDLEWARE_ADDR, gateway_account.publicKey)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         signer: signer.publicKey,
         authority: gatewayAuthority,
         adminPdaAccount: adminPdaPubKey,
       })
-      .signers([signer, af_account])
+      .signers([signer])
       .rpc({
         commitment: "confirmed",
       })
       .catch(console.log);
 
     const account = await af_program.account.assetForwarderAccount.fetch(
-      af_account.publicKey
+      assetForwarderPdaPubKey
     );
     assert(account.chainId == CHAIN_ID);
 
@@ -384,9 +396,9 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iDeposit(depositData, dst_token, recipient)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         depositor: signer.publicKey,
-        from: signerATAPubKey,
+        fromAta: signerATAPubKey,
         to: gatewayAuthority,
         toAta: authorityATAPubKey,
         mint: mintPubKey,
@@ -457,9 +469,9 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iDeposit(depositData, dst_token, recipient)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         depositor: signer.publicKey,
-        from: signerATAPubKey,
+        fromAta: signerATAPubKey,
         to: gatewayAuthority,
         toAta: authorityATAPubKey,
         mint: mintPubKey,
@@ -526,7 +538,7 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iRelay(relayData)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         from: signerATAPubKey,
         to: gatewayAuthority,
         recipientAta: recipientATAPubKey,
@@ -595,7 +607,7 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iRelayMessage(relayMessageData)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         from: signerATAPubKey,
         to: gatewayAuthority,
         recipientAta: recipientATAPubKey,
@@ -633,7 +645,7 @@ describe("asset forwarder", () => {
     );
     assert(
       beforeRecipientATABalance
-        .add(new anchor.BN(relayData.amount))
+        .add(new anchor.BN(relayMessageData.amount))
         .eq(afterRecipientATABalance)
     );
   });
@@ -655,9 +667,9 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iDepositInfo(mintPubKey, fee_amount, deposit_id, false, USDC_Decimals)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         depositor: signer.publicKey,
-        from: signerATAPubKey,
+        fromAta: signerATAPubKey,
         to: gatewayAuthority,
         toAta: authorityATAPubKey,
         mint: mintPubKey,
@@ -695,7 +707,7 @@ describe("asset forwarder", () => {
   });
 
   it("i_deposit_info_with_withdrawal", async () => {
-    const beforeBalance = new anchor.BN(
+    const beforeNativeBalance = new anchor.BN(
       (
         await getAccount(
           provider.connection,
@@ -711,9 +723,9 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iDepositInfo(mintPubKey, fee_amount, deposit_id, true, null)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         depositor: signer.publicKey,
-        from: null,
+        fromAta: null,
         to: null,
         toAta: null,
         mint: null,

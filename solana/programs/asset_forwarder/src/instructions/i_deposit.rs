@@ -1,7 +1,7 @@
 use crate::events::FundsDeposited;
 use crate::{
     AssetForwarderAccount, Balance, DepositData, _is_in_limit, _is_native, _transfer_native_from,
-    _transfer_token_from, AUTHORITY,
+    _transfer_token_from, ASSET_FORWARDER, AUTHORITY,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -9,16 +9,17 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[derive(Accounts)]
 pub struct IDeposit<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
 
     #[account(mut)]
     pub depositor: Signer<'info>,
 
     #[account(mut)]
-    pub from: InterfaceAccount<'info, TokenAccount>,
+    pub from_ata: Option<InterfaceAccount<'info, TokenAccount>>,
+
     /// CHECK: will have to move it to sysyem account, authority key
-    #[account(seeds=[AUTHORITY],bump)]
+    #[account(mut,seeds=[AUTHORITY],bump)]
     pub to: Account<'info, Balance>,
     #[account(
         init_if_needed,
@@ -48,17 +49,19 @@ pub fn handle(
     if _is_native(deposit_data.src_token) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
-            ctx.accounts.from.to_account_info(),
+            ctx.accounts.depositor.to_account_info(),
             ctx.accounts.to.to_account_info(),
             deposit_data.amount,
+            false,
         )?;
     } else {
         let token_program = ctx.accounts.token_program.clone().unwrap();
         let to_ata = ctx.accounts.to_ata.clone().unwrap();
+        let from_ata = ctx.accounts.from_ata.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
         _transfer_token_from(
             token_program.to_account_info(),
-            ctx.accounts.from.to_account_info(),
+            from_ata.to_account_info(),
             to_ata.to_account_info(),
             ctx.accounts.to.to_account_info(),
             mint.to_account_info(),

@@ -67,12 +67,12 @@ describe("asset forwarder", () => {
   let randomGatewayAccount: Keypair;
   let adminPdaPubKey: anchor.web3.PublicKey;
   let messageSentEventDataPubKey: anchor.web3.PublicKey;
+  let assetForwarderPdaPubKey: anchor.web3.PublicKey;
 
   const provider = anchor.AnchorProvider.local();
   anchor.setProvider(provider);
 
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
-  const af_account = anchor.web3.Keypair.generate();
   const dapp_account = anchor.web3.Keypair.generate();
 
   const gateway_account = anchor.web3.Keypair.generate();
@@ -87,6 +87,13 @@ describe("asset forwarder", () => {
   const USDC_Decimals = 6;
   beforeEach(async () => {
     signer = await getPayer();
+  });
+
+  it("init", async () => {
+    [assetForwarderPdaPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode("asset_forwarder")],
+      af_program.programId
+    );
   });
 
   it("initialize usdc token", async () => {
@@ -183,19 +190,19 @@ describe("asset forwarder", () => {
     await af_program.methods
       .initialize(CHAIN_ID, ROUTER_MIDDLEWARE_ADDR, gateway_account.publicKey)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         signer: signer.publicKey,
         authority: gatewayAuthority,
         adminPdaAccount: adminPdaPubKey,
       })
-      .signers([signer, af_account])
+      .signers([signer])
       .rpc({
         commitment: "confirmed",
       })
       .catch(console.log);
 
     const account = await af_program.account.assetForwarderAccount.fetch(
-      af_account.publicKey
+      assetForwarderPdaPubKey
     );
     assert(account.chainId == CHAIN_ID);
 
@@ -281,7 +288,7 @@ describe("asset forwarder", () => {
     const tx = await af_program.methods
       .iDepositUsdc(new anchor.BN(1), destinationDomain, recipient, src_amount)
       .accounts({
-        assetForwarderAccount: af_account.publicKey,
+        assetForwarderAccount: assetForwarderPdaPubKey,
         dstDetails,
         depositor: signer.publicKey,
         from: signerATAPubKey,

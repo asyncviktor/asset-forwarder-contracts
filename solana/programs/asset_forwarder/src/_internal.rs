@@ -3,6 +3,8 @@ use crate::{
     AssetForwarderError, Bytes32, PausableError, AUTHORITY, MAX_TRANSFER_SIZE, NATIVE_TOKEN,
 };
 use anchor_lang::accounts::account::Account;
+use anchor_lang::error;
+use anchor_lang::require_eq;
 use anchor_lang::{
     accounts::signer::Signer,
     context::CpiContext,
@@ -12,9 +14,7 @@ use anchor_lang::{
     ToAccountInfo,
 };
 use anchor_spl::token_2022::transfer_checked;
-use anchor_spl::token_interface::{
-    self, Mint, MintTo, TokenAccount, TokenInterface, TransferChecked,
-};
+use anchor_spl::token_interface::TransferChecked;
 use sha3::{Digest, Keccak256};
 
 pub fn _is_native(token: Pubkey) -> bool {
@@ -77,16 +77,20 @@ pub fn _transfer_native_from<'info>(
     from: AccountInfo<'info>,
     to: AccountInfo<'info>,
     amount: u64,
+    is_from_pda: bool,
 ) -> Result<(), Error> {
     if from.lamports() < amount {
         return Err(AssetForwarderError::InsufficientFee.into());
     }
-    let cpi_context = CpiContext::new(system_program, Transfer { from, to });
-    let res = transfer(cpi_context, amount);
-    if res.is_err() {
-        return Err(AssetForwarderError::SolTransferFailed.into());
+    if is_from_pda {
+        // from pda
+        **from.try_borrow_mut_lamports()? -= amount;
+        **to.try_borrow_mut_lamports()? += amount;
+        return Ok(());
+    } else {
+        let cpi_context = CpiContext::new(system_program, Transfer { from, to });
+        return transfer(cpi_context, amount);
     }
-    Ok(())
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////

@@ -1,6 +1,6 @@
 use crate::{
     AssetForwarderAccount, AssetForwarderError, Balance, FundsPaid, RelayData, _is_in_limit,
-    _transfer_native_from, _transfer_token_from, AUTHORITY, NATIVE_TOKEN,
+    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, AUTHORITY, NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -8,7 +8,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[derive(Accounts)]
 pub struct IRelay<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
 
     #[account(mut)]
@@ -81,6 +81,7 @@ pub fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
             ctx.accounts.from.to_account_info(),
             ctx.accounts.recipient.to_account_info(),
             relay_data.amount,
+            false,
         )?;
     } else {
         let token_program = ctx.accounts.token_program.clone().unwrap();

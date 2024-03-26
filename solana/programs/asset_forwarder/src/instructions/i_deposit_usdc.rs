@@ -1,6 +1,6 @@
 use crate::{
     AssetForwarderAccount, Balance, DstDetails, FundsDepositedUSDC, _is_in_limit,
-    _transfer_native_from, _transfer_token_from, AUTHORITY,
+    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, AUTHORITY,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -13,7 +13,7 @@ use usdc_transmitter::MessageTransmitter;
 #[derive(Accounts)]
 #[instruction(partner_id: u64,dst_domain: u32)]
 pub struct IDepositUSDC<'info> {
-    #[account(mut)]
+    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
 
     #[account(seeds=[dst_domain.to_be_bytes().as_ref()],bump)]
@@ -81,6 +81,7 @@ pub fn handle(
         ctx.accounts.depositor.to_account_info(),
         ctx.accounts.to.to_account_info(),
         ctx.accounts.dst_details.forwarding_fee, // include custom fee
+        false,
     )?;
 
     _transfer_token_from(

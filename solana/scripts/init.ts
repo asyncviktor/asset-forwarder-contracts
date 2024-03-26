@@ -65,15 +65,14 @@ export const MINTER: string = "MINTER";
       136,
     ])
   );
-
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
 
-  const af_account = Keypair.generate();
-  console.log("Asset Forwarder Account: ", af_account.publicKey.toString());
-  console.log(
-    "Asset Forwarder Account Secret Key: ",
-    af_account.secretKey.toString()
-  );
+  const [assetForwarderPdaPubKey] =
+    anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode("asset_forwarder")],
+      af_program.programId
+    );
+  console.log("Asset Forwarder PDA PubKey: ", assetForwarderPdaPubKey);
 
   const [gatewayAuthority] = anchor.web3.PublicKey.findProgramAddressSync(
     [anchor.utils.bytes.utf8.encode("authority")],
@@ -91,12 +90,12 @@ export const MINTER: string = "MINTER";
       new PublicKey("G2xsdjFczqthxBDxKAVjMreebRrFy8sePUk1FtgAaXAo")
     )
     .accounts({
-      assetForwarderAccount: af_account.publicKey,
+      assetForwarderAccount: assetForwarderPdaPubKey,
       signer: signer.publicKey,
       authority: gatewayAuthority,
       adminPdaAccount: adminPdaPubKey,
     })
-    .signers([signer, af_account])
+    .signers([signer])
     .rpc({
       commitment: "confirmed",
     })

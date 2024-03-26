@@ -36,9 +36,8 @@ pub struct GrantRole<'info> {
 #[derive(Accounts)]
 #[instruction(role:String,revokee_pub_key:Pubkey)]
 pub struct RevokeRole<'info> {
-    /// CHECK: Recipient Can Be Anyone
-    #[account()]
-    pub recipient: UncheckedAccount<'info>,
+    #[account(mut)]
+    pub recipient: SystemAccount<'info>,
     #[account(mut)]
     pub signer: Signer<'info>,
     // Role Based Account
