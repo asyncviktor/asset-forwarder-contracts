@@ -13,7 +13,7 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("CSrfADdJpb1TKT17nr1dTUKxorMjxqJyb37Vhf9unfNL");
+declare_id!("G7jXcrNe4R8ohJoZQwNRWYvWrfEJkR1r8M4f9yfxmdtU");
 
 pub use _internal::*;
 pub use constants::*;
@@ -43,12 +43,12 @@ pub mod asset_forwarder {
     pub fn i_deposit_usdc(
         ctx: Context<IDepositUSDC>,
         partner_id: u64,
-        dst_domain: u32,
+        dst_chain_id_bytes: Pubkey,
         mint_recipient: Pubkey,
         amount: u64,
     ) -> Result<u64> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_usdc::handle(ctx, partner_id, dst_domain, mint_recipient, amount)
+        i_deposit_usdc::handle(ctx, partner_id, dst_chain_id_bytes, mint_recipient, amount)
     }
 
     pub fn i_deposit(
@@ -126,13 +126,14 @@ pub mod asset_forwarder {
 
     pub fn set_dst_details(
         ctx: Context<SetDstDetails>,
+        dst_chain_id_bytes: Pubkey,
         dst_domain: u32,
         forwarding_fee: u64,
     ) -> Result<()> {
-        setter::set_dst_details(ctx, dst_domain, forwarding_fee)
+        setter::set_dst_details(ctx, dst_chain_id_bytes,dst_domain,forwarding_fee)
     }
 
-    pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_domain: u32) -> Result<()> {
+    pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_chain_id_bytes: Pubkey) -> Result<()> {
         Ok(())
     }
 

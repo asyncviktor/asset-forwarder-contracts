@@ -94,6 +94,11 @@ export async function transferSOL(
       lamports: amount,
     })
   );
+  // return await sendAndConfirmTransaction(
+  //   provider.connection,
+  //   transaction,
+  //   [signer]
+  // );
 
   return await provider.sendAndConfirm(transaction, [signer], {});
   // // Sign the transaction with the sender's private key

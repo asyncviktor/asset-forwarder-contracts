@@ -28,7 +28,7 @@ pub fn set_gateway(ctx: Context<Setter>, gateway: Pubkey) -> Result<()> {
 }
 
 #[derive(Accounts)]
-#[instruction(dst_domain:u32)]
+#[instruction(dst_chain_id_bytes:Pubkey)]
 pub struct SetDstDetails<'info> {
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -44,10 +44,10 @@ pub struct SetDstDetails<'info> {
     resource_setter_account: Account<'info, RoleAccount>,
 
     #[account(
-        init,
+        init_if_needed,
         payer = signer,
         space = DstDetails::SIZE,
-        seeds = [dst_domain.to_be_bytes().as_ref()],
+        seeds = [dst_chain_id_bytes.as_ref()],
         bump,
     )]
     dst_details: Account<'info, DstDetails>,
@@ -56,15 +56,17 @@ pub struct SetDstDetails<'info> {
 
 pub fn set_dst_details(
     ctx: Context<SetDstDetails>,
-    _dst_domain: u32,
+    _dst_chain_id_bytes: Pubkey,
+    dst_domain: u32,
     forwarding_fee: u64,
 ) -> Result<()> {
     ctx.accounts.dst_details.forwarding_fee = forwarding_fee;
+    ctx.accounts.dst_details.domain = dst_domain;
     Ok(())
 }
 
 #[derive(Accounts)]
-#[instruction(dst_domain:u32)]
+#[instruction(dst_chain_id_bytes:Pubkey)]
 pub struct UnsetDstDetails<'info> {
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -81,7 +83,7 @@ pub struct UnsetDstDetails<'info> {
 
     #[account(
         mut,
-        seeds = [dst_domain.to_be_bytes().as_ref()],
+        seeds = [dst_chain_id_bytes.as_ref()],
         bump,
         close = signer
     )]

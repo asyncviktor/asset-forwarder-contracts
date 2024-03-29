@@ -66,6 +66,7 @@ describe("asset forwarder", () => {
   let randomGatewayAccount: Keypair;
   let adminPdaPubKey: anchor.web3.PublicKey;
   let assetForwarderPdaPubKey: anchor.web3.PublicKey;
+  let eventAuthorityPdaPubkey: anchor.web3.PublicKey;
 
   const provider = anchor.AnchorProvider.local();
   anchor.setProvider(provider);
@@ -242,6 +243,10 @@ describe("asset forwarder", () => {
       [anchor.utils.bytes.utf8.encode(ADMIN), signer.publicKey.toBuffer()],
       af_program.programId
     );
+    [eventAuthorityPdaPubkey] = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode("__event_authority")],
+      af_program.programId
+    );
 
     await af_program.methods
       .initialize(CHAIN_ID, ROUTER_MIDDLEWARE_ADDR, gateway_account.publicKey)
@@ -316,12 +321,17 @@ describe("asset forwarder", () => {
       });
 
     const destinationDomain = 0;
+    const dst_chain_id_bytes = new PublicKey(
+      ethers.getBytes(
+        "0x3433313133000000000000000000000000000000000000000000000000000000"
+      )
+    );
     const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
-      [new anchor.BN(destinationDomain).toBuffer("le", 4)],
+      [dst_chain_id_bytes.toBuffer()],
       af_program.programId
     );
     await af_program.methods
-      .setDstDetails(destinationDomain, new anchor.BN(0))
+      .setDstDetails(dst_chain_id_bytes, destinationDomain, new anchor.BN(0))
       .accounts({
         dstDetails,
         signer: signer.publicKey,

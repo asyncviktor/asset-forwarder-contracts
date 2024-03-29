@@ -50,7 +50,12 @@ require("dotenv").config();
   );
 
   const src_amount = new BN(100);
-  const destinationDomain = 0;
+  const dstChainIdBytes = Array.from(
+    ethers.getBytes(
+      "0x3433313133000000000000000000000000000000000000000000000000000000"
+    )
+  );
+  const dstDomainId = 1; // corresponding to dst chain id bytes
   const USDC_Decimals = 6;
   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
   const eventAuthority = new PublicKey(
@@ -68,7 +73,7 @@ require("dotenv").config();
     af_program.programId
   );
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
-    [new anchor.BN(destinationDomain).toBuffer("le", 4)],
+    [Uint8Array.from(dstChainIdBytes)],
     af_program.programId
   );
 
@@ -79,7 +84,7 @@ require("dotenv").config();
     new PublicKey(messageTransmitterProgramId),
     new PublicKey(tokenMessengerMinterProgramId),
     new PublicKey(mintPubKey),
-    destinationDomain
+    dstDomainId
   );
 
   let signerATA = await getOrCreateAssociatedTokenAccount(
@@ -127,7 +132,12 @@ require("dotenv").config();
   console.log("Approved AF: ", atx);
 
   const sig = await af_program.methods
-    .iDepositUsdc(partner_id, destinationDomain, mintRecipient, src_amount)
+    .iDepositUsdc(
+      partner_id,
+      new PublicKey(dstChainIdBytes),
+      mintRecipient,
+      src_amount
+    )
     .accounts({
       assetForwarderAccount: assetForwarderPdaPubKey,
       dstDetails,
@@ -137,23 +147,23 @@ require("dotenv").config();
       toAta: authorityATAPubKey,
       mint: mintPubKey,
 
-      localToken: pdas.localToken.publicKey,
-      messageTransmitter: pdas.messageTransmitterAccount.publicKey,
-      tokenMessenger: pdas.tokenMessengerAccount.publicKey,
-      remoteTokenMessenger: pdas.remoteTokenMessengerKey.publicKey,
-      tokenMinter: pdas.tokenMinterAccount.publicKey,
-      senderAuthorityPda: pdas.authorityPda.publicKey,
+      cctpLocalToken: pdas.localToken.publicKey,
+      cctpMessageTransmitter: pdas.messageTransmitterAccount.publicKey,
+      cctpTokenMessenger: pdas.tokenMessengerAccount.publicKey,
+      cctpRemoteTokenMessenger: pdas.remoteTokenMessengerKey.publicKey,
+      cctpTokenMinter: pdas.tokenMinterAccount.publicKey,
+      cctpSenderAuthorityPda: pdas.authorityPda.publicKey,
 
       // // taken from here https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
-      eventAuthority,
-      messageSentEventData: messageSentEventAccountKeypair.publicKey,
+      cctpEventAuthority: eventAuthority,
+      cctpMessageSentEventData: messageSentEventAccountKeypair.publicKey,
 
       ccctpPrgram: tokenMessengerMinterProgramId, // both are same from https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
-      messageTransmitterProgram: messageTransmitterProgramId,
-      tokenMessengerMinterProgram: tokenMessengerMinterProgramId,
+      cctpMessageTransmitterProgram: messageTransmitterProgramId,
+      cctpTokenMessengerMinterProgram: tokenMessengerMinterProgramId,
       associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
       tokenProgram: TOKEN_PROGRAM_ID,
-      program: tokenMessengerMinterProgramId,
+      cctpProgram: tokenMessengerMinterProgramId,
       systemProgram: SystemProgram.programId,
     })
     .signers([signer, messageSentEventAccountKeypair])
@@ -177,7 +187,7 @@ require("dotenv").config();
   console.log("depositForBurn message information:", response.messages[0]);
   console.log(
     "message and attestation can be used to receive the message on destination chain with domain",
-    destinationDomain
+    dstChainIdBytes
   );
   const { attestation: attestationHex } = response.messages[0];
   console.log("AttestationHex: ", attestationHex);

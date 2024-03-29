@@ -59,11 +59,12 @@ impl MessageSentEventData {
 #[account]
 pub struct DstDetails {
     pub forwarding_fee: u64,
+    pub domain:  u32
 }
 
 impl DstDetails {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 8;
+    pub const SIZE: usize = 8 + 8 + 4;
 }
 
 #[account]

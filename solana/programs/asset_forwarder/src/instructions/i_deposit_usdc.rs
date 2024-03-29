@@ -11,12 +11,12 @@ use usdc_messenger::{
 use usdc_transmitter::MessageTransmitter;
 
 #[derive(Accounts)]
-#[instruction(partner_id: u64,dst_domain: u32)]
+#[instruction(partner_id: u64,dst_chain_id_bytes: Pubkey)]
 pub struct IDepositUSDC<'info> {
     #[account(mut,seeds=[ASSET_FORWARDER],bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
 
-    #[account(seeds=[dst_domain.to_be_bytes().as_ref()],bump)]
+    #[account(seeds=[dst_chain_id_bytes.as_ref()],bump)]
     pub dst_details: Box<Account<'info, DstDetails>>,
 
     #[account(mut)]
@@ -41,29 +41,29 @@ pub struct IDepositUSDC<'info> {
     pub token_program: Interface<'info, TokenInterface>,
 
     #[account(mut)]
-    pub local_token: Box<Account<'info, LocalToken>>,
+    pub cctp_local_token: Box<Account<'info, LocalToken>>,
     #[account(mut)]
-    pub message_transmitter: Box<Account<'info, MessageTransmitter>>,
-    pub token_messenger: Box<Account<'info, TokenMessenger>>,
-    pub remote_token_messenger: Box<Account<'info, RemoteTokenMessenger>>,
-    pub token_minter: Box<Account<'info, TokenMinter>>,
+    pub cctp_message_transmitter: Box<Account<'info, MessageTransmitter>>,
+    pub cctp_token_messenger: Box<Account<'info, TokenMessenger>>,
+    pub cctp_remote_token_messenger: Box<Account<'info, RemoteTokenMessenger>>,
+    pub cctp_token_minter: Box<Account<'info, TokenMinter>>,
 
     /// CHECK: Na
-    pub sender_authority_pda: UncheckedAccount<'info>,
+    pub cctp_sender_authority_pda: UncheckedAccount<'info>,
     /// CHECK: Na
-    pub event_authority: UncheckedAccount<'info>,
+    pub cctp_event_authority: UncheckedAccount<'info>,
 
     #[account(mut)]
-    pub message_sent_event_data: Signer<'info>,
+    pub cctp_message_sent_event_data: Signer<'info>,
 
     /// CHECK:  program but don't no program type, cctp prgram will do check
     pub ccctp_prgram: UncheckedAccount<'info>,
     /// CHECK:  program but don't no program type,  cctp prgram will do check
-    pub message_transmitter_program: UncheckedAccount<'info>,
+    pub cctp_message_transmitter_program: UncheckedAccount<'info>,
     /// CHECK:  program but don't no program type,  cctp prgram will do check
-    pub token_messenger_minter_program: UncheckedAccount<'info>,
+    pub cctp_token_messenger_minter_program: UncheckedAccount<'info>,
     /// CHECK:  program but don't no program type,  cctp prgram will do check
-    pub program: UncheckedAccount<'info>,
+    pub cctp_program: UncheckedAccount<'info>,
 
     pub system_program: Program<'info, System>,
 }
@@ -71,7 +71,7 @@ pub struct IDepositUSDC<'info> {
 pub fn handle(
     ctx: Context<IDepositUSDC>,
     partner_id: u64,
-    dst_domain: u32,
+    dst_chain_id_bytes: Pubkey,
     mint_recipient: Pubkey,
     amount: u64,
 ) -> Result<u64> {
@@ -103,24 +103,27 @@ pub fn handle(
         usdc_messenger::cpi::accounts::DepositForBurn {
             owner: ctx.accounts.to.to_account_info(), // owner of usdc token, here authority as pulled fund from depositor
             event_rent_payer: ctx.accounts.depositor.to_account_info(), // event rent payer payer will also be authority
-            sender_authority_pda: ctx.accounts.sender_authority_pda.to_account_info(),
+            sender_authority_pda: ctx.accounts.cctp_sender_authority_pda.to_account_info(),
             burn_token_account: ctx.accounts.to_ata.to_account_info(), // token account of authority account
-            message_transmitter: ctx.accounts.message_transmitter.to_account_info(),
-            token_messenger: ctx.accounts.token_messenger.to_account_info(),
-            remote_token_messenger: ctx.accounts.remote_token_messenger.to_account_info(),
-            token_minter: ctx.accounts.token_minter.to_account_info(),
-            local_token: ctx.accounts.local_token.to_account_info(),
+            message_transmitter: ctx.accounts.cctp_message_transmitter.to_account_info(),
+            token_messenger: ctx.accounts.cctp_token_messenger.to_account_info(),
+            remote_token_messenger: ctx.accounts.cctp_remote_token_messenger.to_account_info(),
+            token_minter: ctx.accounts.cctp_token_minter.to_account_info(),
+            local_token: ctx.accounts.cctp_local_token.to_account_info(),
             burn_token_mint: ctx.accounts.mint.to_account_info(),
-            message_sent_event_data: ctx.accounts.message_sent_event_data.to_account_info(),
-            message_transmitter_program: ctx.accounts.message_transmitter_program.to_account_info(),
+            message_sent_event_data: ctx.accounts.cctp_message_sent_event_data.to_account_info(),
+            message_transmitter_program: ctx
+                .accounts
+                .cctp_message_transmitter_program
+                .to_account_info(),
             token_messenger_minter_program: ctx
                 .accounts
-                .token_messenger_minter_program
+                .cctp_token_messenger_minter_program
                 .to_account_info(),
             token_program: ctx.accounts.token_program.to_account_info(),
             system_program: ctx.accounts.system_program.to_account_info(),
-            event_authority: ctx.accounts.event_authority.to_account_info(),
-            program: ctx.accounts.program.to_account_info(),
+            event_authority: ctx.accounts.cctp_event_authority.to_account_info(),
+            program: ctx.accounts.cctp_program.to_account_info(),
         },
         signer_seeds,
     );
@@ -128,7 +131,7 @@ pub fn handle(
         deposit_for_burn_ctx,
         DepositForBurnParams {
             amount,
-            destination_domain: dst_domain,
+            destination_domain: ctx.accounts.dst_details.domain,
             mint_recipient,
         },
     )?
@@ -138,7 +141,7 @@ pub fn handle(
         amount,
         recipient: mint_recipient,
         usdc_nonce,
-        dst_domain
+        dst_chain_id_bytes
     });
     Ok(usdc_nonce)
 }
