@@ -372,8 +372,7 @@ pub fn deposit_funds_with_message(
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(10));
 
-    let transfer_amount = pay_amount(&info, NATIVE_DENOM);
-    let mut incentive = transfer_amount;
+    let mut incentive = fund.amount;
 
     if is_native(&src_token) || is_ibc(&src_token) {
         if fund.denom != src_token {
