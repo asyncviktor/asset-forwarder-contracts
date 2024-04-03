@@ -58,8 +58,6 @@ contract AssetForwarderTest is Test {
 
         assetForwarder = new AssetForwarder(
             gatewayContract,
-            address(native), // usdc
-            address(native), // tokenmessager
             bytes("routerMiddlewareAddress"),
             0
         );
