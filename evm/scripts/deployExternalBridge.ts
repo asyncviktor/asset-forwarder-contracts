@@ -36,6 +36,10 @@ async function deployContract() {
     ? chainConfig.tokenMessenger
     : "0x0000000000000000000000000000000000000000";
 
+  const dexspan = chainConfig.dexspan
+    ? chainConfig.dexspan
+    : "0x0000000000000000000000000000000000000000";
+
   console.log("External Bridge Deployment Started");
 
   const provider = new ethers.JsonRpcProvider(networkInfo.url);
@@ -47,7 +51,7 @@ async function deployContract() {
     signer,
   );
 
-  const contract = await Contract.deploy(usdc, usdcTokenMessenger);
+  const contract = await Contract.deploy(usdc, usdcTokenMessenger, dexspan);
   await contract.waitForDeployment();
   const externalBridgeAddress = await contract.getAddress();
   console.log("Contract deployed to: ", externalBridgeAddress);

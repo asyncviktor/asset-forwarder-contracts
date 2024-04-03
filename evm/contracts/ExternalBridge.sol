@@ -23,6 +23,7 @@ contract ExternalBridge is
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
+    IDexSpan public dexspan;
     // address of USDC
     address public usdc;
     // USDC token messenger
@@ -32,21 +33,17 @@ contract ExternalBridge is
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
 
-    constructor(address _usdcAddress, address _tokenMessenger) {
+    constructor(
+        address _usdcAddress,
+        address _tokenMessenger,
+        address _dexspan
+    ) {
         tokenMessenger = ITokenMessenger(_tokenMessenger);
         usdc = _usdcAddress;
+        dexspan = IDexSpan(_dexspan);
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
-    }
-
-    /// @notice Function used to set usdc token messenger address
-    /// @notice Only RESOURCE_SETTER can call this function
-    /// @param  _tokenMessenger address of token messenger
-    function updateTokenMessenger(
-        address _tokenMessenger
-    ) external onlyRole(RESOURCE_SETTER) {
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
     }
 
     function pause() external onlyRole(PAUSER) whenNotPaused {
@@ -59,17 +56,29 @@ contract ExternalBridge is
         _unpause();
     }
 
+    function updateDexspan(
+        address _dexspan
+    ) external onlyRole(RESOURCE_SETTER) {
+        dexspan = IDexSpan(_dexspan);
+    }
+
+    /// @notice Function used to set usdc token messenger address
+    /// @notice Only RESOURCE_SETTER can call this function
+    /// @param  _tokenMessenger address of token messenger
+    function updateTokenMessenger(
+        address _tokenMessenger
+    ) external onlyRole(RESOURCE_SETTER) {
+        tokenMessenger = ITokenMessenger(_tokenMessenger);
+    }
+
     function setDestDetails(
         bytes32[] memory _destChainIdBytes,
         DestDetails[] memory _destDetails
     ) public onlyRole(RESOURCE_SETTER) {
-        require(
-            _destChainIdBytes.length == _destDetails.length,
-            "invalid length"
-        );
-        for (uint256 idx = 0; idx < _destDetails.length; idx++) {
+        if (_destChainIdBytes.length != _destDetails.length)
+            revert UnequalLength();
+        for (uint256 idx = 0; idx < _destDetails.length; idx++)
             destDetails[_destChainIdBytes[idx]] = _destDetails[idx];
-        }
     }
 
     function iDepositUSDC(
@@ -77,23 +86,76 @@ contract ExternalBridge is
         bytes32 destChainIdBytes,
         bytes32 recipient,
         uint256 amount
-    ) external payable nonReentrant whenNotPaused {
-        if (!destDetails[destChainIdBytes].isSet || usdc == address(0))
+    )
+        external
+        payable
+        nonReentrant
+        whenNotPaused
+        isWhitelistedDstChain(destChainIdBytes)
+    {
+        _depositForBurn(partnerId, destChainIdBytes, recipient, amount);
+    }
+
+    function swapAndIDepositUSDC(
+        uint256 partnerId,
+        bytes32 destChainIdBytes,
+        bytes32 recipient,
+        uint256 amount,
+        IDexSpan.SwapPayload memory swapPayload
+    )
+        external
+        payable
+        nonReentrant
+        whenNotPaused
+        isWhitelistedDstChain(destChainIdBytes)
+    {
+        // return token should be usdc token
+        if (swapPayload.tokens[swapPayload.tokens.length - 1] != address(usdc))
+            revert WrongReturnToken();
+
+        IERC20(swapPayload.tokens[0]).safeTransferFrom(
+            msg.sender,
+            address(dexspan),
+            amount
+        );
+        uint256 returnAmount = dexspan.swapMultiWithRecipient( // recipient will be address(this)
+            swapPayload.tokens,
+            amount,
+            swapPayload.minToAmount,
+            swapPayload.flags,
+            swapPayload.dataTx,
+            true,
+            address(this)
+        );
+        _depositForBurn(partnerId, destChainIdBytes, recipient, returnAmount);
+    }
+
+    /// Modifiers
+
+    modifier isWhitelistedDstChain(bytes32 destChainIdBytes) {
+        if (!destDetails[destChainIdBytes].isSet)
             revert IExternalBridge.CCTPNotSupported();
+        _;
+    }
 
-        if (msg.value != destDetails[destChainIdBytes].fee)
+    /// Internals
+
+    function _depositForBurn(
+        uint256 partnerId,
+        bytes32 destChainIdBytes,
+        bytes32 recipient,
+        uint256 amount
+    ) internal {
+        if (msg.value < destDetails[destChainIdBytes].fee)
             revert IExternalBridge.InvalidFee();
-
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
         IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
-
         uint64 nonce = tokenMessenger.depositForBurn(
             amount,
             destDetails[destChainIdBytes].domainId,
             recipient,
             usdc
         ); // it will emit event DepositForBurn, returns nonce
-
         emit iUSDCDeposited(
             partnerId,
             amount,
