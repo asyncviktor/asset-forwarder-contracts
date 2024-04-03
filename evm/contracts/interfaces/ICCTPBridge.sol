@@ -10,6 +10,8 @@ interface ICCTPBridge {
     error CCTPNotSupported();
     error WrongReturnToken();
     error UnequalLength();
+    error InvalidUpdateType();
+    error InvalidAmount();
 
     event iUSDCDeposited(
         uint256 partnerId,

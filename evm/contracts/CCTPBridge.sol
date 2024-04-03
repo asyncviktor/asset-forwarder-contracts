@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import "@openzeppelin/contracts/security/Pausable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts/utils/math/SafeMath.sol";
 import "./ReentrancyGuard.sol";
 import "./interfaces/ICCTPBridge.sol";
 import "./interfaces/IWETH.sol";
@@ -19,6 +20,7 @@ contract CCTPBridge is
     MultiCaller
 {
     using SafeERC20 for IERC20;
+    using SafeMath for uint256;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
@@ -56,19 +58,16 @@ contract CCTPBridge is
         _unpause();
     }
 
-    function updateDexspan(
-        address _dexspan
-    ) external onlyRole(RESOURCE_SETTER) {
-        dexspan = IDexSpan(_dexspan);
-    }
-
-    /// @notice Function used to set usdc token messenger address
+    /// @notice Function used to update resource
     /// @notice Only RESOURCE_SETTER can call this function
-    /// @param  _tokenMessenger address of token messenger
-    function updateTokenMessenger(
-        address _tokenMessenger
-    ) external onlyRole(RESOURCE_SETTER) {
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
+    function update(
+        uint8 utype,
+        address _address
+    ) public onlyRole(RESOURCE_SETTER) {
+        if (utype == 1) dexspan = IDexSpan(_address);
+        if (utype == 2) tokenMessenger = ITokenMessenger(_address);
+        if (utype == 3) usdc = _address;
+        else revert ICCTPBridge.InvalidUpdateType();
     }
 
     function setDestDetails(
@@ -91,10 +90,8 @@ contract CCTPBridge is
         payable
         nonReentrant
         whenNotPaused
-        isWhitelistedDstChain(destChainIdBytes)
+        isValidRequest(destChainIdBytes)
     {
-        if (msg.value < destDetails[destChainIdBytes].fee)
-            revert ICCTPBridge.InvalidFee();
         _depositForBurn(partnerId, destChainIdBytes, recipient, amount);
     }
 
@@ -109,40 +106,47 @@ contract CCTPBridge is
         payable
         nonReentrant
         whenNotPaused
-        isWhitelistedDstChain(destChainIdBytes)
+        isValidRequest(destChainIdBytes)
     {
         // return token should be usdc token
-        // if (swapPayload.tokens[swapPayload.tokens.length - 1] != address(usdc))
-        //     revert WrongReturnToken();
-        // uint256 nativeAmount = msg.value;
-        // if (isNative(swapPayload.tokens[0])) {
-        //     if (msg.value < amount) revert ICCTPBridge.InvalidFee();
-        //     nativeAmount = msg.value - amount;
-        // }
-        // if (nativeAmount < destDetails[destChainIdBytes].fee)
-        //     revert ICCTPBridge.InvalidFee();
-        // IERC20(swapPayload.tokens[0]).safeTransferFrom(
-        //     msg.sender,
-        //     address(dexspan),
-        //     amount
-        // );
-        uint256 returnAmount = dexspan.swapMultiWithRecipient( // recipient will be address(this)
-                swapPayload.tokens,
-                amount,
-                swapPayload.minToAmount,
-                swapPayload.flags,
-                swapPayload.dataTx,
-                true,
-                address(this)
+        if (swapPayload.tokens[swapPayload.tokens.length - 1] != usdc)
+            revert WrongReturnToken();
+
+        uint256 value = 0;
+        if (isNative(swapPayload.tokens[0])) {
+            // left native after fee deduction
+            uint256 lvalue = msg.value - destDetails[destChainIdBytes].fee;
+            if (lvalue < amount) revert ICCTPBridge.InvalidAmount();
+            value = amount;
+        } else {
+            IERC20(swapPayload.tokens[0]).safeTransferFrom(
+                msg.sender,
+                address(dexspan),
+                amount
             );
+        }
+
+        uint256 returnAmount = dexspan.swapMultiWithRecipient{value: value}( // recipient will be address(this)
+            swapPayload.tokens,
+            amount,
+            swapPayload.minToAmount,
+            swapPayload.flags,
+            swapPayload.dataTx,
+            true,
+            address(this)
+        );
         _depositForBurn(partnerId, destChainIdBytes, recipient, returnAmount);
     }
 
     /// Modifiers
 
-    modifier isWhitelistedDstChain(bytes32 destChainIdBytes) {
+    modifier isValidRequest(bytes32 destChainIdBytes) {
         if (!destDetails[destChainIdBytes].isSet)
             revert ICCTPBridge.CCTPNotSupported();
+        if (
+            destDetails[destChainIdBytes].fee != 0 &&
+            msg.value < destDetails[destChainIdBytes].fee
+        ) revert ICCTPBridge.InvalidFee();
         _;
     }
 
@@ -179,7 +183,7 @@ contract CCTPBridge is
         address token,
         uint256 amount
     ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
-        if (token == NATIVE_ADDRESS) {
+        if (isNative(NATIVE_ADDRESS)) {
             (bool success, ) = payable(msg.sender).call{value: amount}("");
             assert(success == true);
         } else {
