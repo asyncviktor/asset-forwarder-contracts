@@ -1,0 +1,27 @@
+{
+  "i_deposit": {
+    "partner_id": "0",
+    "dest_amount": "1",
+    "refund_recipient": "0x9c87d99d43e8417c0c65990bbf6974926f76a0242e321444882050c49513c9f6",
+    "dest_chain_id_bytes": "0x3433313133000000000000000000000000000000000000000000000000000000",
+    "dst_token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "recipient": "0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639",
+    "amount": "10",
+    "coin_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI"
+  },
+  "i_deposit_message": {
+    "partner_id": "0",
+    "dest_amount": "1",
+    "refund_recipient": "43113",
+    "dest_chain_id_bytes": "0x3433313133000000000000000000000000000000000000000000000000000000",
+    "dst_token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "recipient": "0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639",
+    "amount": "10",
+    "coin_type": "",
+    "message": "0x3433313133000000000000000000000000000000000000000000000000000000"
+  },
+  "af_module_address": "",
+  "af_object_id": "",
+  "mh_module_address": "",
+  "mh_object_id": ""
+}

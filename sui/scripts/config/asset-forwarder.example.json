@@ -1,0 +1,44 @@
+{
+  "i_deposit": {
+    "routeAmount": "0",
+    "routeRecipient": "",
+    "destChainId": "43113",
+    "requestMetadata": {
+      "destGasLimit": 500000,
+      "destGasPrice": 40000000000,
+      "ackGasLimit": 500000,
+      "ackGasPrice": 40000000000,
+      "relayerFees": "0",
+      "ackType": 3,
+      "isReadCall": false,
+      "asmAddress": ""
+    },
+    "requestPacket": [[], []]
+  },
+  "i_deposit_message": {
+    "currentValset": {
+      "validators": ["0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639"],
+      "powers": ["0"],
+      "valsetNonce": 0
+    },
+    "sigs": ["0x.."],
+    "requestPayload": {
+      "routeAmount": "0",
+      "requestIdentifier": "1",
+      "requestTimestamp": "90192",
+      "srcChainId": "43113",
+      "routeRecipient": "",
+      "destChainId": "aleph-testnet",
+      "asmAddress": "",
+      "requestSender": "0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639",
+      "handlerAddress": "0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639",
+      "packet": "0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639000000010283089",
+      "isReadCall": false
+    },
+    "relayerRouterAddress": "router1fcn39rx7773ull0cqzlrhehww33eed3emmmaf0"
+  },
+  "af_module_address": "",
+  "af_object_id": "",
+  "mh_module_address": "",
+  "mh_object_id": ""
+}

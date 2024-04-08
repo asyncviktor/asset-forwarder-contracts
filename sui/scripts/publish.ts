@@ -1,0 +1,274 @@
+import { getFullnodeUrl, SuiClient } from "@mysten/sui.js/client";
+// import { Keypair, Signer } from "@mysten/sui.js/dist/cjs/cryptography";
+const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
+import {
+  TransactionBlock,
+  TransactionObjectArgument,
+} from "@mysten/sui.js/transactions";
+require("dotenv").config();
+import { ethers } from "ethers";
+import {
+  parseCommandLineArgs,
+  publishPackage,
+  updateMoveToml,
+  DeploymentStore,
+  signAndSendTx,
+  findObjectId,
+  Environment,
+  sleep,
+} from "./utils";
+
+// ts-node ./scripts/publish --network testnet --env alpha --type token
+// ts-node ./scripts/publish --network testnet --env alpha --type "lp-token"
+// ts-node ./scripts/publish --network testnet --env alpha --type "asset-forwarder" --args "aleph-testnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt"
+// ts-node ./scripts/publish --network testnet --env alpha --type "message-handler"
+(async () => {
+  let { private_key, route_token_treasury_cap_id, network, type, env } =
+    parseCommandLineArgs();
+
+  if (!type)
+    throw new Error(
+      "Please provide type --type ...type, can be `dapp, route_token, gateway`"
+    );
+
+  // env: stands for router chain net
+  // network stands for sui
+
+  private_key = private_key ? private_key : process.env.PRIVATE_KEY;
+  if (!private_key) throw new Error("provide private key");
+  if (!env) env = "alpha";
+
+  const rpcUrl = getFullnodeUrl(network);
+  // create a client connected to devnet
+  const client = new SuiClient({ url: rpcUrl });
+  const keypair = Ed25519Keypair.fromSecretKey(
+    Uint8Array.from(
+      ethers.getBytes(
+        private_key.startsWith("0x") ? private_key : `0x${private_key}`
+      )
+    )
+  );
+  const store = new DeploymentStore();
+
+  switch (type) {
+    case "asset-forwarder":
+      await deployAssetForwarder(client, env, keypair, store);
+      break;
+    case "message-handler":
+      await deployMessageHandler(client, env, keypair, store);
+      break;
+    case "lp-token":
+      await deployLpToken(client, env, keypair, store);
+      break;
+    case "token":
+      await deployToken(client, env, keypair, store);
+      break;
+    default:
+      throw new Error(
+        "Invalid Type, provide --type ...type, can be `asset-forwarder, message-handler, lp-token, token`"
+      );
+  }
+})();
+
+async function deployToken(
+  client: SuiClient,
+  env: Environment,
+  deployer: typeof Ed25519Keypair,
+  store: DeploymentStore
+) {
+  const { network } = parseCommandLineArgs();
+  console.log("Publishing Token, Pls Wait!!");
+  const { packageId, publishTxn } = await publishPackage(
+    `${__dirname}/../contracts/token`,
+    client,
+    deployer
+  );
+  console.log(
+    `Token Published] Digest Id: ${publishTxn.digest}, Package Id: ${packageId}`
+  );
+  const cointType = `${packageId}::usdt::USDT`;
+  const upgradeCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    "0x2::package::UpgradeCap"
+  );
+  const treasuryCap = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `0x2::coin::TreasuryCap<${cointType}>`
+  );
+  const coinMetadata = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `0x2::coin::CoinMetadata<${cointType}>`
+  );
+  let tokens = await store.pskGetInfo(env, network, "token");
+  tokens = !Object.keys(tokens).length || !Array.isArray(tokens) ? [] : tokens;
+  tokens = [
+    ...tokens,
+    {
+      "package_id": packageId,
+      "treasury_cap": treasuryCap,
+      "coin_metadata": coinMetadata,
+      "upgrade_cap_id": upgradeCapId,
+      "coin_type": cointType,
+    },
+  ];
+  await store.store(env, network, "token", "", "", tokens);
+}
+
+async function deployLpToken(
+  client: SuiClient,
+  env: Environment,
+  deployer: typeof Ed25519Keypair,
+  store: DeploymentStore
+) {
+  const { network } = parseCommandLineArgs();
+  console.log("Publishing LpToken, Pls Wait!!");
+  const { packageId, publishTxn } = await publishPackage(
+    `${__dirname}/../contracts/lp-token`,
+    client,
+    deployer
+  );
+  console.log(
+    `LpToken Published] Digest Id: ${publishTxn.digest}, Package Id: ${packageId}`
+  );
+  const upgradeCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    "0x2::package::UpgradeCap"
+  );
+  const cointType = `${packageId}::usdc::USDC`;
+  const treasuryCap = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `0x2::coin::TreasuryCap<${cointType}>`
+  );
+  const coinMetadata = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `0x2::coin::CoinMetadata<${cointType}>`
+  );
+  let lpTokens = await store.pskGetInfo(env, network, "lp_token");
+  lpTokens =
+    !Object.keys(lpTokens).length || !Array.isArray(lpTokens) ? [] : lpTokens;
+  lpTokens = [
+    ...lpTokens,
+    {
+      "package_id": packageId,
+      "treasury_cap": treasuryCap,
+      "coin_metadata": coinMetadata,
+      "upgrade_cap_id": upgradeCapId,
+      "coin_type": cointType,
+    },
+  ];
+  await store.store(env, network, "token", "", "", lpTokens);
+}
+
+async function deployMessageHandler(
+  client: SuiClient,
+  env: Environment,
+  deployer: typeof Ed25519Keypair,
+  store: DeploymentStore
+) {
+  const { network } = parseCommandLineArgs();
+  console.log("Publishing Message Handler, Pls Wait!!");
+  const { packageId, publishTxn } = await publishPackage(
+    `${__dirname}/../contracts/message-handler`,
+    client,
+    deployer
+  );
+  console.log(
+    `Message Handler Published] Digest Id: ${publishTxn.digest}, Package Id: ${packageId}`
+  );
+  const dappContractId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::dapp_contract::DappContract`
+  );
+  const upgradeCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    "0x2::package::UpgradeCap"
+  );
+  await store.store(env, network, "dapp", "", "", {
+    "package_id": packageId,
+    "dapp_contract_id": dappContractId,
+    "upgrade_cap_id": upgradeCapId,
+  });
+}
+
+async function deployAssetForwarder(
+  client: SuiClient,
+  env: Environment,
+  deployer: typeof Ed25519Keypair,
+  store: DeploymentStore
+) {
+  let { args, network } = parseCommandLineArgs();
+  const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
+  if (cargs.length < 2)
+    throw new Error(
+      `Pass contract args as --args "chain_id,router_middleware_base,gateway"`
+    );
+  if (cargs.length == 2) cargs.push("18446744073709551615");
+  console.log("Publishing Asset Forwarder, Please Wait!!");
+  const { packageId, publishTxn } = await publishPackage(
+    `${__dirname}/../contracts/asset-forwarder`,
+    client,
+    deployer
+  );
+  console.log(
+    `[Asset Forwarder Published] Digest: ${publishTxn.digest}, Package Id: `,
+    packageId
+  );
+  const assetForwarderObjectId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::asset_forwarder::AssetForwarder`
+  );
+  const adminCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::asset_forwarder::AdminCap`
+  );
+  const resourceSetterCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::asset_forwarder::ResourceSetterCap`
+  );
+  const upgradeCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `0x2::package::UpgradeCap`
+  );
+  const pauseCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::asset_forwarder::PauseCap`
+  );
+  await store.store(env, network, "asset_forwarder", "", "", {
+    "package_id": packageId,
+    "asset_forwarder_id": assetForwarderObjectId,
+    "admin_cap_id": adminCapId,
+    "resource_setter_cap_id": resourceSetterCapId,
+    "pause_cap_id": pauseCapId,
+    "upgrade_cap_id": upgradeCapId,
+  });
+
+  await sleep();
+  // Initialize
+  console.log("Initializing Asset Forwarder, Pls Wait!!");
+  const txb = new TransactionBlock();
+  txb.moveCall({
+    target: `${packageId}::asset_forwarder::initialize`,
+    arguments: [
+      txb.object(assetForwarderObjectId),
+      txb.object(adminCapId),
+      txb.pure.string(cargs[0]),
+      txb.pure.string(cargs[1]),
+      txb.pure.u64(cargs[2]),
+    ],
+  });
+  const result = await signAndSendTx(client, txb, deployer);
+  console.log("Asset Forwarder Initialized With Digest: ", result.digest);
+}

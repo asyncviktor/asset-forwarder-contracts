@@ -1,0 +1,32 @@
+{
+  "alpha": {
+    "testnet": {
+      "token": [
+        {
+          "package_id": "0xaac436889102934ce0f8b6477d2c9f3dfec295824fbf0a9a344a5e50f6eb2061",
+          "treasury_cap": "0x6583aad90b3ce099f575e9296e5fc7477d37685bb8bfaac163abd867c57ca974",
+          "coin_metadata": "0x71fadc7fa75ca4a478795774287554e6a46e57be7f333276720d66ae2975bbe3",
+          "upgrade_cap_id": "0x0b295ccf92bf64077766dbcd5486cad75fc097077c8c7cab5597b4ca9158b54c",
+          "coin_type": "0xaac436889102934ce0f8b6477d2c9f3dfec295824fbf0a9a344a5e50f6eb2061::usdt::USDT"
+        }
+      ],
+      "lp_token": [
+        {
+          "package_id": "0xa8a18129a79058f331b7438d770e941b9f8f8b7097b85d0e3d886350814cc425",
+          "treasury_cap": "0x6712e46f7022b75ebd190208cd119933aa40a8367addcc185395c29742378365",
+          "coin_metadata": "0x6445242e63e040f8a1b6a632e98497597550f57af08980fbd0bd07bd84233a56",
+          "upgrade_cap_id": "0xe56130c69ea50f2d0e59c701d411a2e6211f777e6d1ee1d59e9a904d33a9dfbc",
+          "coin_type": "0xa8a18129a79058f331b7438d770e941b9f8f8b7097b85d0e3d886350814cc425::usdc::USDC"
+        }
+      ],
+      "asset_forwarder": {
+        "package_id": "0x982708e7c6ba676231affe19ddc02ea3198c65c37483a460de22246e9ffc8737",
+        "asset_forwarder_id": "0xa5f907d5a829af7f7932a6ecde77f0fe9c74c83b516c3717332ff898b77d067c",
+        "admin_cap_id": "0x0a545ff227cb0ee64fe5ba0098e308015d8d245e2a8fc4b16645e5e148270c0c",
+        "resource_setter_cap_id": "0xccca5f5be2fdffd61e55c64cede24593aac3083a9d40282cc53c3ca4d9ecfbfd",
+        "pause_cap_id": "0x0e8075a814c4b4714ca7826ba62a88b7f47c1ddc84f3bd5880123acb539ae000",
+        "upgrade_cap_id": "0x7ba8c02cdf102cd615827ba444fdf0a347a30590d7463800f13f54d6cffc8df7"
+      }
+    }
+  }
+}

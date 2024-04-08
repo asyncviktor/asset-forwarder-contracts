@@ -120,6 +120,7 @@ module asset_forwarder::asset_forwarder {
 
     public entry fun initialize(
         self: &mut AssetForwarder,
+        _admin_cap: &mut AdminCap,
         chain_id: String,
         router_middleware_base: String,
         max_transfer_limit: u64,
