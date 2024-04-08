@@ -1,0 +1,40 @@
+use crate::constants::{EXTERNAL_BRIDGE, PAUSER};
+use crate::{ExternalBridgeAccount, RoleAccount, _when_not_pause, _when_pause};
+use anchor_lang::prelude::*;
+
+#[derive(Accounts)]
+#[instruction()]
+pub struct Pauseable<'info> {
+    #[account(mut,seeds=[EXTERNAL_BRIDGE],bump)]
+    pub asset_forwarder_account: Account<'info, ExternalBridgeAccount>,
+
+    #[account(mut)]
+    pub signer: Signer<'info>,
+    // Role Based Account
+    #[account(
+        seeds = [
+            PAUSER,
+            signer.key.to_bytes().as_ref()
+        ],
+        bump
+    )]
+    pub pauser_pda_account: Account<'info, RoleAccount>,
+    pub system_program: Program<'info, System>,
+}
+
+pub fn pause(ctx: Context<Pauseable>) -> Result<()> {
+    _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+    ctx.accounts.asset_forwarder_account.paused = true;
+    Ok(())
+}
+
+pub fn unpause(ctx: Context<Pauseable>) -> Result<()> {
+    _when_pause(&ctx.accounts.asset_forwarder_account)?;
+    ctx.accounts.asset_forwarder_account.paused = false;
+    Ok(())
+}
+
+pub fn switch_pause(ctx: Context<Pauseable>) -> Result<()> {
+    ctx.accounts.asset_forwarder_account.paused = !ctx.accounts.asset_forwarder_account.paused;
+    Ok(())
+}

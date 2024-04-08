@@ -1,14 +1,14 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
-import { AssetForwarder } from "../target/types/asset_forwarder";
 import { Keypair } from "@solana/web3.js";
-import { RESOURCE_SETTER, parseCommandLineArgs } from "../utils/utils";
-import { getClustorConfig } from "../utils/network.config";
+import { RESOURCE_SETTER, parseCommandLineArgs } from "../../utils/utils";
+import { getClustorConfig } from "../../utils/network.config";
 import { ethers } from "ethers";
 import { PublicKey } from "@metaplex-foundation/js";
+import { ExternalBridge } from "../../target/types/external_bridge";
 require("dotenv").config();
 
-// ts-node ./scripts/set_dst_details.ts --network devnet --domain_id 1 --fee 1 --dst_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
+// ts-node ./scripts/external-bridge/set_dst_details.ts --network devnet --domain_id 1 --fee 1 --dst_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
 (async () => {
   const privateKey = process.env.PRIVATE_KEY;
   if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
@@ -31,7 +31,8 @@ require("dotenv").config();
     throw new Error("pass dst_chain_id_bytes, --dst_chain_id_bytes");
   if (!fee) throw new Error("pass fee, --fee");
 
-  const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
+  const external_bridge_program = anchor.workspace
+    .ExternalBridge as Program<ExternalBridge>;
   dst_chain_id_bytes = new PublicKey(
     Array.from(
       ethers.getBytes(
@@ -44,17 +45,17 @@ require("dotenv").config();
 
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
     [dst_chain_id_bytes.toBuffer()],
-    af_program.programId
+    external_bridge_program.programId
   );
   const [resourceSetterAccount] = anchor.web3.PublicKey.findProgramAddressSync(
     [
       anchor.utils.bytes.utf8.encode(RESOURCE_SETTER),
       signer.publicKey.toBuffer(),
     ],
-    af_program.programId
+    external_bridge_program.programId
   );
 
-  const tx = await af_program.methods
+  const tx = await external_bridge_program.methods
     .setDstDetails(dst_chain_id_bytes, domain_id, new anchor.BN(fee))
     .accounts({
       dstDetails,

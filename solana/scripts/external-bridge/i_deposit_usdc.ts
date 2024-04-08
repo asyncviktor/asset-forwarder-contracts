@@ -1,6 +1,5 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
-import { AssetForwarder } from "../target/types/asset_forwarder";
 import { ethers } from "ethers";
 import { Keypair, SystemProgram, PublicKey } from "@solana/web3.js";
 import {
@@ -15,14 +14,16 @@ import {
   getAssetForwarderPda,
   getDepositForBurnPdas,
   parseCommandLineArgs,
-} from "../utils/utils";
-import { getClustorConfig } from "../utils/network.config";
-import { getDepositForBurnMessageInfo } from "./utils";
-import { MessageTransmitter } from "../target/types/message_transmitter";
+} from "../../utils/utils";
+import { getClustorConfig } from "../../utils/network.config";
+import { getDepositForBurnMessageInfo } from "../utils";
+import { MessageTransmitter } from "../../target/types/message_transmitter";
+import { getExternalBridgePda } from "./utils";
+import { ExternalBridge } from "../../target/types/external_bridge";
 
 require("dotenv").config();
 
-// ts-node ./scripts/i_deposit_usdc.ts --network devnet
+// ts-node ./scripts/external-bridge/i_deposit_usdc.ts --network devnet
 (async () => {
   const privateKey = process.env.PRIVATE_KEY;
   if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
@@ -57,11 +58,14 @@ require("dotenv").config();
   );
   const dstDomainId = 1; // corresponding to dst chain id bytes
   const USDC_Decimals = 6;
-  const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
+  const external_bridge_program = anchor.workspace
+    .ExternalBridge as Program<ExternalBridge>;
   const eventAuthority = new PublicKey(
     "CNfZLeeL4RUxwfPnjA3tLiQt4y43jp4V7bMpga673jf9"
   );
-  const assetForwarderPdaPubKey = getAssetForwarderPda(af_program.programId);
+  const externalBridgeAccount = getExternalBridgePda(
+    external_bridge_program.programId
+  );
   const messageTransmitterProgramId = new PublicKey(
     "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd"
   );
@@ -70,11 +74,11 @@ require("dotenv").config();
   );
   const [gatewayAuthority] = anchor.web3.PublicKey.findProgramAddressSync(
     [anchor.utils.bytes.utf8.encode("authority")],
-    af_program.programId
+    external_bridge_program.programId
   );
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
     [Uint8Array.from(dstChainIdBytes)],
-    af_program.programId
+    external_bridge_program.programId
   );
 
   const mintPubKey = new PublicKey(
@@ -131,7 +135,7 @@ require("dotenv").config();
   ).catch(console.log);
   console.log("Approved AF: ", atx);
 
-  const sig = await af_program.methods
+  const sig = await external_bridge_program.methods
     .iDepositUsdc(
       partner_id,
       new PublicKey(dstChainIdBytes),
@@ -139,7 +143,7 @@ require("dotenv").config();
       src_amount
     )
     .accounts({
-      assetForwarderAccount: assetForwarderPdaPubKey,
+      externalBridgeAccount: externalBridgeAccount,
       dstDetails,
       depositor: signer.publicKey,
       from: signerATAPubKey,
@@ -176,8 +180,8 @@ require("dotenv").config();
     commitment: "confirmed",
   });
   const eventParser = new EventParser(
-    af_program.programId,
-    new BorshCoder(af_program.idl)
+    external_bridge_program.programId,
+    new BorshCoder(external_bridge_program.idl)
   );
   const [usdcEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
   console.log(usdcEvent);
