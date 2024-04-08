@@ -643,6 +643,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             return _swapOnOpenocean; // 4002
         } else if (flag == 0x0BBA) {
             return _swapOnUniswapV3; // 3002
+        } else if (flag == 0x0FA3) {
+            return _swapOnEnso; // 4003
         }
         revert("RA: Exchange not found");
     }
@@ -655,6 +657,34 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 flags
     ) internal {
         _swapOnExchangeInternal(fromToken, destToken, amount, flags);
+    }
+
+    function _swapOnEnso(
+        IERC20Upgradeable fromToken,
+        IERC20Upgradeable destToken,
+        uint256 amount,
+        bytes memory _data,
+        uint256 flagCode
+    ) internal {
+        if (_data.length < 0) {
+            revert WrongDataLength();
+        }
+        address ensoSwap = flagToAddress[flagCode];
+        if (ensoSwap == address(0)) {
+            revert ZeroAddress();
+        }
+        if (fromToken.isETH()) {
+            wnativeAddress.deposit{value: amount}();
+        }
+
+        IERC20Upgradeable fromTokenReal = fromToken.isETH()
+            ? wnativeAddress
+            : fromToken;
+
+        fromTokenReal.universalApprove(address(ensoSwap), amount);
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, ) = address(ensoSwap).call(_data);
+        if (!success) revert ExcecutionFailed();
     }
 
     function _swapOnUniswapV3(
