@@ -26,6 +26,11 @@
         "resource_setter_cap_id": "0xccca5f5be2fdffd61e55c64cede24593aac3083a9d40282cc53c3ca4d9ecfbfd",
         "pause_cap_id": "0x0e8075a814c4b4714ca7826ba62a88b7f47c1ddc84f3bd5880123acb539ae000",
         "upgrade_cap_id": "0x7ba8c02cdf102cd615827ba444fdf0a347a30590d7463800f13f54d6cffc8df7"
+      },
+      "message_handler": {
+        "package_id": "0x821df3309556c6b8e35bf230226d8d41b3dbb3590179bf3f70a2903ee3fb57fc",
+        "message_handler_id": "0x3ca6cb75c981c3f1e9559dcf0ca8bd30969dfa7eeb7a5c8874dba5f7b6241a0b",
+        "upgrade_cap_id": "0x9a06723ce2cc1e174d32610266f70caa59c0b36f4456d6e9e03b71b217a3db9f"
       }
     }
   }

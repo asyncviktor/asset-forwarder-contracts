@@ -181,19 +181,19 @@ async function deployMessageHandler(
   console.log(
     `Message Handler Published] Digest Id: ${publishTxn.digest}, Package Id: ${packageId}`
   );
-  const dappContractId = findObjectId(
+  const messageHandlerId = findObjectId(
     publishTxn.objectChanges,
     "created",
-    `${packageId}::dapp_contract::DappContract`
+    `${packageId}::message_handler::MessageHandler`
   );
   const upgradeCapId = findObjectId(
     publishTxn.objectChanges,
     "created",
     "0x2::package::UpgradeCap"
   );
-  await store.store(env, network, "dapp", "", "", {
+  await store.store(env, network, "message_handler", "", "", {
     "package_id": packageId,
-    "dapp_contract_id": dappContractId,
+    "message_handler_id": messageHandlerId,
     "upgrade_cap_id": upgradeCapId,
   });
 }

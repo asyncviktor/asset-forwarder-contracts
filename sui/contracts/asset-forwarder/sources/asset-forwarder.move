@@ -85,7 +85,7 @@ module asset_forwarder::asset_forwarder {
         initialized: bool,
         // to store balances
         balances: ObjectBag,
-        users_balance: Table<String, u64>, // token_type => amount 
+        users_balance: Table<String, u64>, // address + token_type => amount 
     }
 
     public struct ASSET_FORWARDER has drop {}
@@ -268,7 +268,7 @@ module asset_forwarder::asset_forwarder {
     public entry fun i_relay<T>(
         self: &mut AssetForwarder,
         coin: Coin<T>,
-        // Relay Data
+        // Relay Data 
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
         recipient: address,
@@ -427,9 +427,14 @@ module asset_forwarder::asset_forwarder {
         while(i < tokens.length()) {
             // users_balance   
             let token = string::utf8(*vector::borrow(&tokens,i));
+            let user_key = get_user_balances_key(recipient, &token);
             let amount: u64 = *amounts.borrow(i) as u64;
-            let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, token);
-            *prev_amount = *prev_amount + amount;
+            if(table::contains(&self.users_balance, user_key)) {
+                let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, user_key);
+                *prev_amount = *prev_amount + amount;
+            } else {
+                table::add(&mut self.users_balance, user_key, amount);
+            };
             i = i + 1;
         };
         gateway_contract::executed_i_receive_dapp(gateway_contract_obj, execute_dapp, vector[], true, ctx)
@@ -437,8 +442,13 @@ module asset_forwarder::asset_forwarder {
 
     public entry fun withdraw_funds<T>(self: &mut AssetForwarder, amount: u64, ctx: &mut TxContext) {
         let src_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
-        let prev_amount: &u64 = table::borrow(&mut self.users_balance, src_token);
+        let user_key = get_user_balances_key(tx_context::sender(ctx), &src_token);
+        let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, user_key);
         assert!(*prev_amount >= amount, ERR_INSUFFICIENT_BALANCE);
+        *prev_amount = *prev_amount - amount;
+        if(*prev_amount == 0) {
+          let _ = table::remove(&mut self.users_balance, user_key);
+        };
         let coin_balance: &mut Coin<T> = object_bag::borrow_mut(&mut self.balances, src_token);
         assert!(coin::value(coin_balance) >= amount, ERR_INSUFFICIENT_BALANCE);
         let take_amount = coin::split(coin_balance, amount, ctx);
@@ -518,6 +528,32 @@ module asset_forwarder::asset_forwarder {
             id
         } = resource_setter_cap;
         id.delete()
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Setters
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    
+    public entry fun get_contract_balance<T>(self: &AssetForwarder): u64 {
+        let src_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
+        let coin: &Coin<T> = object_bag::borrow(&self.balances, src_token);
+        coin::value(coin)
+    }
+
+    public entry fun get_user_balance<T>(self: &AssetForwarder): u64 {
+        let src_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
+        let coin: &Coin<T> = object_bag::borrow(&self.balances, src_token);
+        coin::value(coin)
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Internals
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    fun get_user_balances_key(user: address, coin_type: &String): String {
+        let mut str = string::utf8(*string::bytes(coin_type));
+        string::append_utf8(&mut str, sui::address::to_bytes(user));
+        str
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

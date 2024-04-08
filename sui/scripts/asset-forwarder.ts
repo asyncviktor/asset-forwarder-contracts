@@ -3,6 +3,7 @@ import { parseCommandLineArgs } from "./utils";
 import {
   i_deposit,
   i_deposit_message,
+  i_receive,
   i_relay,
   i_relay_message,
 } from "./asset-forwarder.utils";
@@ -47,21 +48,25 @@ export async function ifn() {
     );
 
     switch (type) {
-      //NOTE: ts-node ./scripts/gateway.ts --type "i_deposit" --net testnet
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_deposit" --net testnet
       case "i_deposit":
         await i_deposit(keypair, client);
         break;
-      //NOTE: ts-node ./scripts/gateway.ts --type "i_deposit_message" --net testnet
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_deposit_message" --net testnet
       case "i_deposit_message":
         await i_deposit_message(keypair, client);
         break;
-      //NOTE: ts-node ./scripts/gateway.ts --type "i_relay" --net testnet
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay" --net testnet
       case "i_relay":
         await i_relay(keypair, client);
         break;
-      //NOTE: ts-node ./scripts/gateway.ts --type "i_relay_message" --net testnet
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay_message" --net testnet
       case "i_relay_message":
         await i_relay_message(keypair, client);
+        break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_receive" --net testnet
+      case "i_receive":
+        await i_receive(keypair, client);
         break;
     }
   } catch (e) {
