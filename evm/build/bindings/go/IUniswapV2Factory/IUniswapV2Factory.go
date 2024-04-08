@@ -31,7 +31,7 @@ var (
 
 // IUniswapV2FactoryMetaData contains all meta data concerning the IUniswapV2Factory contract.
 var IUniswapV2FactoryMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[{\"internalType\":\"contractIERC20Upgradeable\",\"name\":\"tokenA\",\"type\":\"address\"},{\"internalType\":\"contractIERC20Upgradeable\",\"name\":\"tokenB\",\"type\":\"address\"}],\"name\":\"getPair\",\"outputs\":[{\"internalType\":\"contractIUniswapV2Exchange\",\"name\":\"pair\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"}]",
+	ABI: "[{\"type\":\"function\",\"name\":\"getPair\",\"inputs\":[{\"name\":\"tokenA\",\"type\":\"address\",\"internalType\":\"contractIERC20Upgradeable\"},{\"name\":\"tokenB\",\"type\":\"address\",\"internalType\":\"contractIERC20Upgradeable\"}],\"outputs\":[{\"name\":\"pair\",\"type\":\"address\",\"internalType\":\"contractIUniswapV2Exchange\"}],\"stateMutability\":\"view\"}]",
 }
 
 // IUniswapV2FactoryABI is the input ABI used to generate the binding from.

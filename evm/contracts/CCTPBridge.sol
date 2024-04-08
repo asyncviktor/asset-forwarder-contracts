@@ -65,8 +65,8 @@ contract CCTPBridge is
         address _address
     ) public onlyRole(RESOURCE_SETTER) {
         if (utype == 1) dexspan = IDexSpan(_address);
-        if (utype == 2) tokenMessenger = ITokenMessenger(_address);
-        if (utype == 3) usdc = _address;
+        else if (utype == 2) tokenMessenger = ITokenMessenger(_address);
+        else if (utype == 3) usdc = _address;
         else revert ICCTPBridge.InvalidUpdateType();
     }
 

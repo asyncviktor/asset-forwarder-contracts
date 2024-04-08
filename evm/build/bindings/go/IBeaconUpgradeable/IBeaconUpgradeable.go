@@ -31,7 +31,7 @@ var (
 
 // IBeaconUpgradeableMetaData contains all meta data concerning the IBeaconUpgradeable contract.
 var IBeaconUpgradeableMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[],\"name\":\"implementation\",\"outputs\":[{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"}]",
+	ABI: "[{\"type\":\"function\",\"name\":\"implementation\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"address\"}],\"stateMutability\":\"view\"}]",
 }
 
 // IBeaconUpgradeableABI is the input ABI used to generate the binding from.
