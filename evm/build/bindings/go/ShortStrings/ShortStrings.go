@@ -31,8 +31,8 @@ var (
 
 // ShortStringsMetaData contains all meta data concerning the ShortStrings contract.
 var ShortStringsMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[],\"name\":\"InvalidShortString\",\"type\":\"error\"},{\"inputs\":[{\"internalType\":\"string\",\"name\":\"str\",\"type\":\"string\"}],\"name\":\"StringTooLong\",\"type\":\"error\"}]",
-	Bin: "0x60566037600b82828239805160001a607314602a57634e487b7160e01b600052600060045260246000fd5b30600052607381538281f3fe73000000000000000000000000000000000000000030146080604052600080fdfea2646970667358221220ea3f5c8c2207275ecc821b40a74898dbd7204771903f673e81d13d8440cc2c5a64736f6c63430008120033",
+	ABI: "[{\"type\":\"error\",\"name\":\"InvalidShortString\",\"inputs\":[]},{\"type\":\"error\",\"name\":\"StringTooLong\",\"inputs\":[{\"name\":\"str\",\"type\":\"string\",\"internalType\":\"string\"}]}]",
+	Bin: "0x60566037600b82828239805160001a607314602a57634e487b7160e01b600052600060045260246000fd5b30600052607381538281f3fe73000000000000000000000000000000000000000030146080604052600080fdfea264697066735822122045779be055df9a5ae3c71804698633b82c4b4927d6424abc51f7e1b12d8aabf064736f6c63430008140033",
 }
 
 // ShortStringsABI is the input ABI used to generate the binding from.

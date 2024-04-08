@@ -31,7 +31,7 @@ var (
 
 // IAugustusSwapperMetaData contains all meta data concerning the IAugustusSwapper contract.
 var IAugustusSwapperMetaData = &bind.MetaData{
-	ABI: "[{\"inputs\":[],\"name\":\"getTokenTransferProxy\",\"outputs\":[{\"internalType\":\"address\",\"name\":\"\",\"type\":\"address\"}],\"stateMutability\":\"view\",\"type\":\"function\"}]",
+	ABI: "[{\"type\":\"function\",\"name\":\"getTokenTransferProxy\",\"inputs\":[],\"outputs\":[{\"name\":\"\",\"type\":\"address\",\"internalType\":\"address\"}],\"stateMutability\":\"view\"}]",
 }
 
 // IAugustusSwapperABI is the input ABI used to generate the binding from.
