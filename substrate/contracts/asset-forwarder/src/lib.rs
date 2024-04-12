@@ -396,6 +396,7 @@ pub mod asset_forwarder {
             packet: Bytes,
             src_chain_id: Bytes,
         ) -> Result<InkVec<u8>> {
+            self.only_gateway()?;
             self.when_not_paused()?;
             self.is_expected_sender(&request_sender)?;
 
@@ -634,10 +635,16 @@ pub mod asset_forwarder {
         ///  Modifiers
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+        fn only_gateway(&self) -> Result<()> {
+            if self.gateway != Self::env().caller() {
+                return Err(Error::OnlyGateway());
+            }
+            Ok(())
+        }
+        
         /// Modifier to make a function callable only when the contract is not paused.
         fn when_not_paused(&self) -> Result<()> {
             if self.get_pause_value() {
-                debug_println!("the gateway contract is paused");
                 return Err(Error::IsPaused());
             }
             Ok(())

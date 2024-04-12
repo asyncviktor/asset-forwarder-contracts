@@ -79,6 +79,7 @@ pub mod types {
         InvalidSenderOrSrcChainId(),
         OnlyResourceSetter(),
         OnlyAdmin(),
+        OnlyGateway(),
 
         InvalidContractType(),
         InvalidVersion(),
