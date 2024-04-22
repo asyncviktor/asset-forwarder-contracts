@@ -92,6 +92,7 @@ contract CCTPBridge is
         whenNotPaused
         isValidRequest(destChainIdBytes)
     {
+        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
         _depositForBurn(partnerId, destChainIdBytes, recipient, amount);
     }
 
@@ -158,7 +159,6 @@ contract CCTPBridge is
         bytes32 recipient,
         uint256 amount
     ) internal {
-        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
         IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
         uint64 nonce = tokenMessenger.depositForBurn(
             amount,

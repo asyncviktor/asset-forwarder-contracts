@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
@@ -37,7 +37,7 @@ contract AssetForwarderUpgradeable is
     uint256 public pauseStakeAmountMin;
     uint256 public pauseStakeAmountMax;
     uint256 public totalStakedAmount;
-    bool public isCommunityPauseEnabled = true;
+    bool public isCommunityPauseEnabled;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
@@ -62,7 +62,8 @@ contract AssetForwarderUpgradeable is
         address _wrappedNativeTokenAddress,
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        uint _minGasThreshhold
+        uint _minGasThreshhold,
+        uint256 _depositNonce
     ) external initializer {
         // ACTIONS
         __ReentrancyGuard_init();
@@ -75,6 +76,8 @@ contract AssetForwarderUpgradeable is
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
+        depositNonce = _depositNonce;
+        isCommunityPauseEnabled = true;
     }
 
     function _authorizeUpgrade(address newImplementation) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}

@@ -2,8 +2,9 @@ import "@nomicfoundation/hardhat-toolbox";
 import { resolve } from "path";
 import "@matterlabs/hardhat-zksync-solc";
 import "@matterlabs/hardhat-zksync-deploy";
-// import "@matterlabs/hardhat-zksync-verify";
-
+import "@matterlabs/hardhat-zksync-verify";
+import "@openzeppelin/hardhat-upgrades";
+import "./scripts/deployUpgradeableAssetForwarder";
 import { config as dotenvConfig } from "dotenv";
 import { NetworkUserConfig } from "hardhat/types";
 
@@ -39,6 +40,10 @@ const chainIds = {
   dogechainTestnet: 568,
   mantleTestnet: 5001,
   scrollTestnet: 534353,
+  zkSync: 324,
+  zkSyncTestnet: 300,
+  blastSepoliaTestnet: 168587773,
+  blast: 81457,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -86,6 +91,8 @@ function getChainConfig(network: keyof typeof chainIds): NetworkUserConfig {
     //1
     url =
       "https://aurora-mainnet.infura.io/v3/fd9c5dbc69de41048405e7072cda9bf9";
+  } else if (network == "blastSepoliaTestnet") {
+    url = "https://sepolia.blast.io";
   } else if (network == "cronos") {
     url =
       "https://cronos.w3node.com/a9bec89cdf9b13a5610c9723e1416f5ac888ef987d6a46fceaa4962710488ac7/api";
@@ -121,8 +128,7 @@ function getChainConfig(network: keyof typeof chainIds): NetworkUserConfig {
 }
 
 const config = {
-  // defaultNetwork: "hardhat",
-  defaultNetwork: "zkSyncTestnet",
+  defaultNetwork: "hardhat",
 
   gasReporter: {
     currency: "USD",
@@ -131,16 +137,33 @@ const config = {
     src: "./contracts",
   },
   networks: {
-    zkSyncTestnet: {
-      url: "https://zksync2-testnet.zksync.dev", // The testnet RPC URL of zkSync Era network.
-      ethNetwork: "goerli", // The Ethereum Web3 RPC URL, or the identifier of the network (e.g. `mainnet` or `sepolia`)
-      zksync: true, // enables zksolc compiler
+    zkSync: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["zkSync"],
+      url: "https://mainnet.era.zksync.io",
+      ethNetwork: "mainnet",
+      symbol: "ETH",
+      verifyURL: "https://zksync2-mainnet-explorer.zksync.io/contract_verification",
+      zksync: true
     },
-    // zkSyncTestnet: {
-    //     url: "https://sepolia.era.zksync.dev", // The testnet RPC URL of zkSync Era network.
-    //     ethNetwork: "sepolia", // The Ethereum Web3 RPC URL, or the identifier of the network (e.g. `mainnet` or `sepolia`)
-    //     zksync: true // enables zksolc compiler
-    // },
+    zkSyncTestnet: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["zkSyncTestnet"],
+      url: "https://sepolia.era.zksync.dev",
+      ethNetwork: "sepolia",
+      symbol: "ETH",
+      verifyURL: "https://explorer.sepolia.era.zksync.dev/contract_verification",
+      zksync: true
+    },
+    blast: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["blast"],
+      url: "https://blast.blockpi.network/v1/rpc/public",
+      symbol: "ETH"
+  },
     kovan: getChainConfig("kovan"),
     polygon: getChainConfig("polygon"),
     bsc: getChainConfig("bsc"),
@@ -154,15 +177,16 @@ const config = {
     cronos: getChainConfig("cronos"),
     goerli: getChainConfig("goerli"),
     sepolia: getChainConfig("sepolia"),
+    blastSepoliaTestnet: getChainConfig("blastSepoliaTestnet"),
     dogechainTestnet: getChainConfig("dogechainTestnet"),
     mantleTestnet: getChainConfig("mantleTestnet"),
     scrollTestnet: getChainConfig("scrollTestnet"),
     optimismGoerli: getChainConfig("optimismGoerli"),
   },
   solidity: {
-    version: "0.8.18",
+    version: "0.8.20",
     settings: {
-      evmVersion: "london",
+      evmVersion: "paris",
       metadata: {
         // Not including the metadata hash
         // https://github.com/paulrberg/solidity-template/issues/31
@@ -172,18 +196,18 @@ const config = {
       // https://hardhat.org/hardhat-network/#solidity-optimizer-support
       optimizer: {
         enabled: true,
-        runs: 100000000,
+        runs: 999999,
       },
     },
   },
   paths: {
     artifacts: "./artifacts",
     cache: "./cache",
-    sources: "./src",
+    sources: "./contracts",
     tests: "./test",
   },
   zksolc: {
-    version: "latest", // optional.
+    version: "1.4.0", // optional.
     settings: {
       // compilerPath: "zksolc", // optional. Ignored for compilerSource "docker". Can be used if compiler is located in a specific folder
       libraries: {}, // optional. References to non-inlinable libraries
@@ -201,6 +225,41 @@ const config = {
       },
     },
   },
+  etherscan: {
+    apiKey: {
+      blastSepoliaTestnet: "12585f3cbbec4e18acf81cdc798f58a4",
+      mainnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
+      zkSyncTestnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
+      blast: "8DEB3KKIWSF66C3HXJVPYKG2R4MUYM199P",
+    },
+    customChains: [
+      {
+        network: "zkSyncTestnet",
+        chainId: chainIds["zkSyncTestnet"],
+        urls: {
+          apiURL: "https://explorer.sepolia.era.zksync.dev/contract_verification",
+          browserURL: "https://sepolia.explorer.zksync.io/"
+        }
+      },
+      {
+        network: "blastSepoliaTestnet",
+        chainId: 168587773,
+        urls: {
+          apiURL: "https://api.routescan.io/v2/network/testnet/evm/168587773/etherscan",
+          browserURL: "https://testnet.blastscan.io"
+        }
+      },
+      {
+        network: "blast",
+        chainId: chainIds["blast"],
+        urls: {
+          apiURL: "https://api.blastscan.io/api",
+          browserURL: "https://api.blastscan.io"
+        }
+      },
+    ]
+  },
+
 };
 
 export default config;

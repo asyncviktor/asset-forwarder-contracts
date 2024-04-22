@@ -65,7 +65,8 @@ contract AssetForwarder is
     constructor(
         address _gatewayContract,
         bytes memory _routerMiddlewareBase,
-        uint _minGasThreshhold
+        uint _minGasThreshhold,
+        uint256 _depositNonce
     ) {
         gatewayContract = _gatewayContract;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
@@ -73,6 +74,7 @@ contract AssetForwarder is
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
+        depositNonce = _depositNonce;
     }
 
     function update(
