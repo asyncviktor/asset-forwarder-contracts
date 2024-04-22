@@ -2,11 +2,28 @@ import "@nomicfoundation/hardhat-toolbox";
 import { resolve } from "path";
 import "@matterlabs/hardhat-zksync-solc";
 import "@matterlabs/hardhat-zksync-deploy";
+import "@matterlabs/hardhat-zksync-upgradable";
 import "@matterlabs/hardhat-zksync-verify";
 import "@openzeppelin/hardhat-upgrades";
 import "./scripts/deployUpgradeableAssetForwarder";
+
 import { config as dotenvConfig } from "dotenv";
 import { NetworkUserConfig } from "hardhat/types";
+
+interface HardhatArguments {
+  network?: string;
+  valsetUpdate?: string;
+}
+
+const hardhatArguments: HardhatArguments = process.argv.reduce((acc, arg, index, array) => {
+  if (arg.startsWith("--network")) {
+      acc.network = array[index + 1];
+  }
+  if (arg.startsWith("--valset_update")) {
+      acc.valsetUpdate = array[index + 1];
+  }
+  return acc;
+}, {} as HardhatArguments);
 
 dotenvConfig({ path: resolve(__dirname, "./.env") });
 
@@ -211,25 +228,30 @@ const config = {
     settings: {
       // compilerPath: "zksolc", // optional. Ignored for compilerSource "docker". Can be used if compiler is located in a specific folder
       libraries: {}, // optional. References to non-inlinable libraries
-      missingLibrariesPath:
-        "./.zksolc-libraries-cache/missingLibraryDependencies.json", // optional. This path serves as a cache that stores all the libraries that are missing or have dependencies on other libraries. A `hardhat-zksync-deploy` plugin uses this cache later to compile and deploy the libraries, especially when the `deploy-zksync:libraries` task is executed
+      missingLibrariesPath: "./.zksolc-libraries-cache/missingLibraryDependencies.json", // optional. This path serves as a cache that stores all the libraries that are missing or have dependencies on other libraries. A `hardhat-zksync-deploy` plugin uses this cache later to compile and deploy the libraries, especially when the `deploy-zksync:libraries` task is executed
       isSystem: false, // optional.  Enables Yul instructions available only for zkSync system contracts and libraries
       forceEvmla: false, // optional. Falls back to EVM legacy assembly if there is a bug with Yul
       optimizer: {
         enabled: true, // optional. True by default
-        mode: "3", // optional. 3 by default, z to optimize bytecode size
+        mode: "3" // optional. 3 by default, z to optimize bytecode size
       },
       experimental: {
         dockerImage: "", // deprecated
-        tag: "", // deprecated
-      },
-    },
+        tag: "" // deprecated
+      }
+    }
   },
+  typechain: {
+    outDir: "typechain",
+    target: "ethers-v6"
+},
+
   etherscan: {
     apiKey: {
       blastSepoliaTestnet: "12585f3cbbec4e18acf81cdc798f58a4",
       mainnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
       zkSyncTestnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
+      zkSync: "UWXM66JSY25DSV1NQQBB5J3ZX6H4AA56NN"
       blast: "8DEB3KKIWSF66C3HXJVPYKG2R4MUYM199P",
     },
     customChains: [
@@ -241,6 +263,14 @@ const config = {
           browserURL: "https://sepolia.explorer.zksync.io/"
         }
       },
+      {
+        network: "zkSync",
+        chainId: chainIds["zkSync"],
+        urls: {
+            apiURL: "https://zksync2-mainnet-explorer.zksync.io/contract_verification",
+            browserURL: "https://explorer.zksync.io/"
+        },
+      }
       {
         network: "blastSepoliaTestnet",
         chainId: 168587773,
