@@ -3,7 +3,9 @@ import { resolve } from "path";
 import "@matterlabs/hardhat-zksync-solc";
 import "@matterlabs/hardhat-zksync-deploy";
 import "@matterlabs/hardhat-zksync-upgradable";
-// import "@matterlabs/hardhat-zksync-verify";
+import "@matterlabs/hardhat-zksync-verify";
+import "@openzeppelin/hardhat-upgrades";
+import "./scripts/deployUpgradeableAssetForwarder";
 
 import { config as dotenvConfig } from "dotenv";
 import { NetworkUserConfig } from "hardhat/types";
@@ -57,6 +59,8 @@ const chainIds = {
   scrollTestnet: 534353,
   zkSync: 324,
   zkSyncTestnet: 300,
+  blastSepoliaTestnet: 168587773,
+  blast: 81457,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -104,6 +108,8 @@ function getChainConfig(network: keyof typeof chainIds): NetworkUserConfig {
     //1
     url =
       "https://aurora-mainnet.infura.io/v3/fd9c5dbc69de41048405e7072cda9bf9";
+  } else if (network == "blastSepoliaTestnet") {
+    url = "https://sepolia.blast.io";
   } else if (network == "cronos") {
     url =
       "https://cronos.w3node.com/a9bec89cdf9b13a5610c9723e1416f5ac888ef987d6a46fceaa4962710488ac7/api";
@@ -140,7 +146,6 @@ function getChainConfig(network: keyof typeof chainIds): NetworkUserConfig {
 
 const config = {
   defaultNetwork: "hardhat",
-  // defaultNetwork: "zkSyncTestnet",
 
   gasReporter: {
     currency: "USD",
@@ -169,6 +174,13 @@ const config = {
       verifyURL: "https://explorer.sepolia.era.zksync.dev/contract_verification",
       zksync: true
     },
+    blast: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["blast"],
+      url: "https://blast.blockpi.network/v1/rpc/public",
+      symbol: "ETH"
+  },
     kovan: getChainConfig("kovan"),
     polygon: getChainConfig("polygon"),
     bsc: getChainConfig("bsc"),
@@ -182,6 +194,7 @@ const config = {
     cronos: getChainConfig("cronos"),
     goerli: getChainConfig("goerli"),
     sepolia: getChainConfig("sepolia"),
+    blastSepoliaTestnet: getChainConfig("blastSepoliaTestnet"),
     dogechainTestnet: getChainConfig("dogechainTestnet"),
     mantleTestnet: getChainConfig("mantleTestnet"),
     scrollTestnet: getChainConfig("scrollTestnet"),
@@ -190,7 +203,7 @@ const config = {
   solidity: {
     version: "0.8.20",
     settings: {
-      evmVersion: "london",
+      evmVersion: "paris",
       metadata: {
         // Not including the metadata hash
         // https://github.com/paulrberg/solidity-template/issues/31
@@ -200,7 +213,7 @@ const config = {
       // https://hardhat.org/hardhat-network/#solidity-optimizer-support
       optimizer: {
         enabled: true,
-        runs: 100000000,
+        runs: 999999,
       },
     },
   },
@@ -232,14 +245,25 @@ const config = {
     outDir: "typechain",
     target: "ethers-v6"
 },
-etherscan: {
-  apiKey: {
+
+  etherscan: {
+    apiKey: {
+      blastSepoliaTestnet: "12585f3cbbec4e18acf81cdc798f58a4",
       mainnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
-      aurora: "",
+      zkSyncTestnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
       zkSync: "UWXM66JSY25DSV1NQQBB5J3ZX6H4AA56NN"
-  },
-  customChains: [
-    {
+      blast: "8DEB3KKIWSF66C3HXJVPYKG2R4MUYM199P",
+    },
+    customChains: [
+      {
+        network: "zkSyncTestnet",
+        chainId: chainIds["zkSyncTestnet"],
+        urls: {
+          apiURL: "https://explorer.sepolia.era.zksync.dev/contract_verification",
+          browserURL: "https://sepolia.explorer.zksync.io/"
+        }
+      },
+      {
         network: "zkSync",
         chainId: chainIds["zkSync"],
         urls: {
@@ -247,8 +271,24 @@ etherscan: {
             browserURL: "https://explorer.zksync.io/"
         },
       }
-  ]
-},
+      {
+        network: "blastSepoliaTestnet",
+        chainId: 168587773,
+        urls: {
+          apiURL: "https://api.routescan.io/v2/network/testnet/evm/168587773/etherscan",
+          browserURL: "https://testnet.blastscan.io"
+        }
+      },
+      {
+        network: "blast",
+        chainId: chainIds["blast"],
+        urls: {
+          apiURL: "https://api.blastscan.io/api",
+          browserURL: "https://api.blastscan.io"
+        }
+      },
+    ]
+  },
 
 };
 
