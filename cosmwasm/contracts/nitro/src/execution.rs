@@ -1,5 +1,6 @@
 use std::vec;
 use std::str;
+use std::collections::BTreeMap;
 
 use cosmwasm_std::{
     DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, SubMsg, Coin,
@@ -14,7 +15,7 @@ use crate::reply::MsgReplyId;
 use crate::state::{
     EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
     CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
-    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, DENOM,
+    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, DENOM, TOKEN_TRANSFER_CHANNELS,
     IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer,
 };
 
@@ -43,6 +44,7 @@ use ibc_tracking::{
 };
 use serde_cw_value::Value;
 use cw_utils::one_coin;
+use bech32::{convert_bits, ToBase32, Variant};
 
 pub const PACKET_LIFETIME: u64 = 60 * 20;
 pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
@@ -188,6 +190,10 @@ pub fn handle_exec_msg(
             pause_stake_amount_min,
             pause_stake_amount_max,
         } => update_pause_stake_amount_config(deps, env, info, pause_stake_amount_min, pause_stake_amount_max),
+        ExecuteMsg::UpdateChannel { 
+            prefix,
+            channel,
+        } => update_channel(deps, &env, &info, prefix, channel),
 	}
 }
 
@@ -310,7 +316,7 @@ pub fn deposit_funds(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.denom, amount: incentive}.into()),
+        token: Some(Coin { denom: fund.denom.clone(), amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -323,8 +329,11 @@ pub fn deposit_funds(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: packet_msg,
+            packet: Some(packet_msg),
             channel: channel_id,
+            denom: fund.denom,
+            amount: incentive,
+            local_fallback_address: info.sender.to_string(),
         },
     )?;
 
@@ -385,7 +394,7 @@ pub fn deposit_funds_with_message(
 
         incentive -= amount;
     } else {
-        if transfer_amount < relayer_incentive {
+        if fund.amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
 
@@ -455,7 +464,7 @@ pub fn deposit_funds_with_message(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.denom, amount: incentive}.into()),
+        token: Some(Coin { denom: fund.denom.clone(), amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -468,8 +477,11 @@ pub fn deposit_funds_with_message(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: packet_msg,
+            packet: Some(packet_msg),
             channel: channel_id,
+            denom: fund.denom,
+            amount: incentive,
+            local_fallback_address: info.sender.to_string(),
         },
     )?;
 
@@ -548,39 +560,79 @@ pub fn relay(
 
     let mut incentive = fund.amount;
 
-    if is_native(&dest_token) || is_ibc(&dest_token) {
-        if fund.denom != dest_token {
-            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+    let (prefix, _, _) = bech32::decode(recipient.as_str()).unwrap();
+
+    // when prefix is `osmo`, we execute transfers inside osmosis chain
+    if prefix == "osmo".to_string() {
+        if is_native(&dest_token) || is_ibc(&dest_token) {
+            if fund.denom != dest_token {
+                return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+            }
+    
+            if fund.amount < amount + relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            }
+    
+            incentive -= amount;
+    
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient.clone(), 
+                amount: vec![Coin{ denom: fund.denom.clone(), amount}],
+            };
+    
+            msgs.push(SubMsg::new(bank_msg));
+        } else {
+            if fund.amount < relayer_incentive {
+                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+            }
+    
+            let token_addr = deps.api.addr_validate(dest_token.as_str())?;
+    
+            let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
+                owner: info.sender.to_string(),
+                recipient: recipient.clone(),
+                amount,
+            };
+    
+            let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+    
+            msgs.push(SubMsg::new(msg));
         }
-
-        if fund.amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
-
-        incentive -= amount;
-
-        let bank_msg = BankMsg::Send { 
-            to_address: recipient.clone(), 
-            amount: vec![Coin{ denom: fund.denom.clone(), amount}],
-        };
-
-        msgs.push(SubMsg::new(bank_msg));
     } else {
-        if fund.amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
+        let token_transfer_channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
 
-        let token_addr = deps.api.addr_validate(dest_token.as_str())?;
+        // insert the ibc_callback field in the packet
+        let memo_val = insert_callback_key(Value::Map(BTreeMap::new()), env);
+        let memo = serde_json_wasm::to_string(&memo_val)
+            .map_err(|_e| ContractError::InvalidMemo {})?;
 
-        let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-            owner: info.sender.to_string(),
-            recipient: recipient.clone(),
-            amount,
+        let ibc_transfer = MsgTransfer {
+            source_port: TRANSFER_PORT.to_owned(),
+            source_channel: token_transfer_channel.clone(),
+            token: Some(Coin{ denom: fund.denom.clone(), amount}.into()),
+            sender: env.contract.address.to_string(),
+            receiver: recipient.clone(),
+            timeout_height: None,
+            timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+            memo,
         };
 
-        let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+        let (_, data, _) = bech32::decode(recipient.as_str()).unwrap();
+        let data_conv = convert_bits(&data, 5, 8, false).unwrap();
+        let local_fallback_address = bech32::encode("osmo", data_conv.to_base32(), Variant::Bech32).unwrap();
 
-        msgs.push(SubMsg::new(msg));
+        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTokenTransfer.repr()));
+
+        store_ibc_transfer_reply_state(
+            deps.storage,
+            &IbcTransferState {
+                local_fallback_address,
+                channel: token_transfer_channel,
+                denom: fund.clone().denom,
+                amount,
+                packet: None,
+            },
+        )?;
     }
     
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
@@ -621,7 +673,7 @@ pub fn relay(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.denom, amount: incentive}.into()),
+        token: Some(Coin { denom: fund.clone().denom, amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -634,8 +686,11 @@ pub fn relay(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: packet_msg,
+            packet: Some(packet_msg),
             channel: channel_id,
+            denom: fund.denom,
+            amount: incentive,
+            local_fallback_address: info.sender.to_string(),
         },
     )?;
 
@@ -931,7 +986,7 @@ fn deposit_info_update(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.denom, amount: incentive}.into()),
+        token: Some(Coin { denom: fund.denom.clone(), amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -940,6 +995,17 @@ fn deposit_info_update(
     };
 
     msgs.push(SubMsg::new(ibc_transfer));
+
+    store_ibc_transfer_reply_state(
+        deps.storage,
+        &IbcTransferState {
+            packet: Some(packet_msg),
+            channel: channel_id,
+            denom: fund.denom,
+            amount: incentive,
+            local_fallback_address: info.sender.to_string(),
+        },
+    )?;
 
     let event = Event::new("DepositInfoUpdate")
         .add_attribute("src_token", src_token)
@@ -990,7 +1056,7 @@ pub fn send_pending_event(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.denom, amount: fund.amount}.into()),
+        token: Some(Coin { denom: fund.clone().denom, amount: fund.amount}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -1003,6 +1069,9 @@ pub fn send_pending_event(
         &IbcTransferState {
             packet: pending_event.packet,
             channel: channel_id,
+            local_fallback_address: info.sender.to_string(),
+            denom: fund.denom,
+            amount: fund.amount,
         },
     )?;
 
@@ -1136,4 +1205,18 @@ fn update_pause_stake_amount_config(
 
     Ok(Response::new()
         .add_attribute("action", "Update configs for pause stake amount"))
+}
+
+pub fn update_channel(
+    deps: DepsMut,
+    _env: &Env,
+    info: &MessageInfo,
+    denom: String,
+    channel: String,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+
+    TOKEN_TRANSFER_CHANNELS.save(deps.storage, &denom, &channel)?;
+
+    Ok(Response::default())
 }

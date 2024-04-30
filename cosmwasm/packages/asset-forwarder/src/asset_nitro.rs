@@ -95,7 +95,11 @@ pub enum ExecuteMsg {
     UpdatePauseStakeAmountConfig {
         pause_stake_amount_min: Uint128,
         pause_stake_amount_max: Uint128,
-    }
+    },
+    UpdateChannel {
+        prefix: String,
+        channel: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -160,6 +164,9 @@ pub enum QueryMsg {
     Middleware {},
     PauseStakeAmountConfig {},
     TotalStakeAmount {},
+    TransferChannel {
+        prefix: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

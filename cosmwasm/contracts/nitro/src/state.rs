@@ -1,5 +1,5 @@
 use cw_storage_plus::{Item, Map};
-use cosmwasm_std::{Uint128, Storage, StdResult};
+use cosmwasm_std::{Response, StdResult, Storage, Uint128};
 use asset_forwarder_package::asset_nitro::EventPacket;
 use cosmwasm_schema::cw_serde;
 
@@ -44,10 +44,16 @@ const IBC_TRANSFER_REPLY_STATE: Item<IbcTransferState> = Item::new("ibc_transfer
 const AWAITING_IBC_TRANSFERS: Map<(&str, u64), IbcTransferState> =
     Map::new("awaiting_ibc_transfers");
 
+pub const TOKEN_TRANSFER_CHANNELS: Map<&str, String> = Map::new("channel_ids");
+
+
 #[cw_serde]
 pub struct IbcTransferState {
-    pub packet: EventPacket,
+    pub packet: Option<EventPacket>,
     pub channel: String,
+    pub denom: String,
+    pub amount: Uint128,
+    pub local_fallback_address: String,
 }
 
 pub fn store_ibc_transfer_reply_state(
@@ -94,3 +100,12 @@ pub fn load_awaiting_ibc_transfer(
     Ok(data)
 }
 
+pub fn remove_awaiting_ibc_transfer(
+    storage: &mut dyn Storage,
+    channel: &str,
+    sequence: u64,
+) -> StdResult<Response> {
+    AWAITING_IBC_TRANSFERS.remove(storage, (channel, sequence));
+
+    Ok(Response::default())
+}

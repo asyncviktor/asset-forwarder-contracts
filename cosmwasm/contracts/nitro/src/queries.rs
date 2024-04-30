@@ -1,7 +1,7 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
-    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT,
+    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS,
 };
 use crate::execution::DEFAULT_INCENTIVE;
 use hex;
@@ -23,6 +23,7 @@ pub fn handle_query_msg(
         QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
         QueryMsg::PauseStakeAmountConfig {} => to_json_binary(&get_pause_stake_amount_config(deps)?),
         QueryMsg::TotalStakeAmount {} => to_json_binary(&get_total_stake_amount(deps)?),
+        QueryMsg::TransferChannel { prefix } => to_json_binary(&get_channel(deps, prefix)?),
     }
 }
 
@@ -69,4 +70,10 @@ pub fn get_pause_stake_amount_config(deps: Deps)  -> StdResult<(Uint128, Uint128
 
 pub fn get_total_stake_amount(deps: Deps) -> StdResult<Uint128> {
     TOTAL_STAKE_AMOUNT.load(deps.storage)
+}
+
+pub fn get_channel(deps: Deps, prefix: String) -> StdResult<String> {
+    let channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
+
+    Ok(channel)
 }

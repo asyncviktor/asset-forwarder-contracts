@@ -11,8 +11,7 @@ use crate::state::{
     load_ibc_transfer_reply_state, store_awaiting_ibc_transfer, store_ibc_transfer_reply_state,
 };
 use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT};
-use router_wasm_bindings::ethabi::{encode, Token};
-use asset_forwarder_package::asset_nitro::EventPacket;
+use router_wasm_bindings::ethabi::{encode, Token};use asset_forwarder_package::asset_nitro::EventPacket;
 use ibc_tracking::{
     msg::{MsgTransfer, MsgTransferResponse},
     IbcTrackingError,
@@ -25,12 +24,14 @@ use serde_cw_value::Value;
 pub enum MsgReplyId {
     HandleMsg = 1,
     IbcTransfer = 2,
+    IbcTokenTransfer = 3,
 }
 
 pub fn handle_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, ContractError> {
     match MsgReplyId::from_repr(reply.id) {
         Some(MsgReplyId::HandleMsg) => handle_msg_reply(deps, env, reply),
         Some(MsgReplyId::IbcTransfer) => handle_ibc_transfer_reply(deps, reply),
+        Some(MsgReplyId::IbcTokenTransfer) => handle_ibc_token_transfer_reply(deps, reply),
         _ => {
             let err = StdError::generic_err("invalid reply id or result");
             return Err(ContractError::Std(err));
@@ -101,7 +102,7 @@ pub fn handle_msg_reply(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom, amount: incentive}.into()),
+        token: Some(Coin { denom: denom.clone(), amount: incentive}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
@@ -119,8 +120,11 @@ pub fn handle_msg_reply(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: packet_msg,
+            packet: Some(packet_msg),
             channel: channel_id,
+            denom,
+            amount: incentive,
+            local_fallback_address: "".to_string(),
         },
     )?;
 
@@ -169,6 +173,32 @@ pub fn handle_ibc_transfer_reply(
     )?;
 
     Ok(Response::new().add_event(Event::new("IBC transferred")
+        .add_attribute("channel", ibc_transfer_info.channel)
+        .add_attribute("sequence", ibc_transfer_response.sequence.to_string())
+    ))
+}
+
+pub fn handle_ibc_token_transfer_reply(
+    deps: DepsMut,
+    reply: Reply,
+) -> Result<Response, ContractError> {
+    let SubMsgResult::Ok(SubMsgResponse { data: Some(b), .. }) = reply.result else {
+        return Err(ContractError::Custom { err: "ibc transfer reply failed".to_string() })
+    };
+
+    let ibc_transfer_response =
+    MsgTransferResponse::decode(&b[..]).map_err(|_e| IbcTrackingError::FailedIBCTransfer {
+        msg: format!("Failed to decode ibc transfer response: {b}"),
+    })?;
+
+    let ibc_transfer_info = load_ibc_transfer_reply_state(deps.storage)?;
+    store_awaiting_ibc_transfer(
+        deps.storage,
+        ibc_transfer_response.sequence,
+        &ibc_transfer_info, 
+    )?;
+
+    Ok(Response::new().add_event(Event::new("IBC token transferred")
         .add_attribute("channel", ibc_transfer_info.channel)
         .add_attribute("sequence", ibc_transfer_response.sequence.to_string())
     ))
