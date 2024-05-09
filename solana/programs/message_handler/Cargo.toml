@@ -17,9 +17,9 @@ default = []
 
 [dependencies]
 anchor-lang = "0.29.0"
-hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
 num-derive = "0.4.2"
 num-traits = "0.2.18"
+asset_forwarder = { path = "./../asset_forwarder", features = ["cpi"] }
 
 # [build]
 # target = "x86_64-apple-darwin"

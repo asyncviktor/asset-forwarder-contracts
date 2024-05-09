@@ -1,7 +1,5 @@
 use crate::error::AssetForwarderError;
 use anchor_lang::prelude::*;
-use ethabi_solana::ethereum_types_solana::U256;
-use ethabi_solana::{encode, Token};
 use sha3::{Digest, Keccak256};
 
 pub type Bytes32 = [u8; 32];
@@ -24,6 +22,7 @@ pub struct RelayData {
     pub amount: u64,
     pub src_chain_id: [u8; 32],
     pub deposit_id: u128,
+    pub is_recipient_pda: bool,
     pub decimals: Option<u8>,
 }
 
@@ -32,30 +31,29 @@ impl RelayData {
         &self,
         program_id: &Pubkey,
         program_account: &Pubkey,
-        recipient_ata: &Pubkey,
-        dst_token_program: &Pubkey,
+        recipient: &Pubkey,
         dst_token: &Pubkey,
     ) -> Result<[u8; 32]> {
-        let amount_token: Token = Token::Uint(U256::from(u128::from(self.amount.clone())));
-        let src_chain_id_token: Token = Token::FixedBytes(self.src_chain_id.to_vec());
-        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(self.deposit_id)));
-        let dest_program_token: Token = Token::Bytes(dst_token_program.as_ref().to_vec());
-        let dest_token: Token = Token::Bytes(dst_token.as_ref().to_vec());
-        let recipient_token: Token = Token::Bytes(recipient_ata.as_ref().to_vec());
-        let contract_program_id_token: Token = Token::Bytes(program_id.as_ref().to_vec());
-        let contract_account_token = Token::Bytes(program_account.as_ref().to_vec());
+        let len = 8 + 32 + 16 + 2 + 32 + 32 + 32 + 32 + 1;
+        let mut output = vec![0u8; len];
+        output[0..8].copy_from_slice(&self.amount.to_be_bytes());
+        let mut offset = 8;
+        output[offset..offset + self.src_chain_id.len()].copy_from_slice(&self.src_chain_id);
+        offset += self.src_chain_id.len();
+        output[offset..offset + 16].copy_from_slice(&self.deposit_id.to_be_bytes());
+        offset += 16;
+        output[offset..offset + 32].copy_from_slice(&dst_token.as_ref());
+        offset += 32;
+        output[offset..offset + 1].copy_from_slice(&self.is_recipient_pda.try_to_vec().unwrap());
+        offset += 1;
+        output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
+        offset += 32;
+        // program_id + program_account = [u8; 64]
+        output[offset..offset + 32].copy_from_slice(&program_id.as_ref());
+        offset += 32;
+        output[offset..offset + 32].copy_from_slice(&program_account.as_ref());
 
-        let encoded_data = encode(&[
-            amount_token,
-            src_chain_id_token,
-            deposit_id_token,
-            dest_program_token,
-            dest_token,
-            recipient_token,
-            contract_program_id_token,
-            contract_account_token,
-        ]);
-        let msg_hash = keccak256(&encoded_data).try_into();
+        let msg_hash = keccak256(&output).try_into();
         if msg_hash.is_err() {
             return Err(AssetForwarderError::MessageHashCalculateError.into());
         }
@@ -75,8 +73,8 @@ pub struct RelayDataMessage {
     pub amount: u64,
     pub src_chain_id: [u8; 32],
     pub deposit_id: u128,
+    pub is_recipient_pda: bool,
     pub decimals: Option<u8>,
-    pub message: Vec<u8>,
 }
 
 impl RelayDataMessage {
@@ -84,38 +82,36 @@ impl RelayDataMessage {
         &self,
         program_id: &Pubkey,
         program_account: &Pubkey,
-        recipient_ata: &Pubkey,
-        dst_token_program: &Pubkey,
+        recipient: &Pubkey,
         dst_token: &Pubkey,
         handler_program: &Pubkey,
-        handker_token: &Pubkey,
+        handler_account: &Pubkey,
     ) -> Result<[u8; 32]> {
-        let amount_token: Token = Token::Uint(U256::from(u128::from(self.amount.clone())));
-        let src_chain_id_token: Token = Token::FixedBytes(self.src_chain_id.to_vec());
-        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(self.deposit_id)));
-        let dest_program_token: Token = Token::Bytes(dst_token_program.as_ref().to_vec());
-        let dest_token: Token = Token::Bytes(dst_token.as_ref().to_vec());
-        let recipient_token: Token = Token::Bytes(recipient_ata.as_ref().to_vec());
-        let contract_program_id_token: Token = Token::Bytes(program_id.as_ref().to_vec());
-        let contract_account_token = Token::Bytes(program_account.as_ref().to_vec());
-        let handler_program: Token = Token::Bytes(handler_program.as_ref().to_vec());
-        let handker_token: Token = Token::Bytes(handker_token.as_ref().to_vec());
-        let message_token: Token = Token::Bytes(self.message.clone());
-
-        let encoded_data = encode(&[
-            amount_token,
-            src_chain_id_token,
-            deposit_id_token,
-            dest_program_token,
-            dest_token,
-            recipient_token,
-            contract_program_id_token,
-            contract_account_token,
-            handler_program,
-            handker_token,
-            message_token,
-        ]);
-        let msg_hash = keccak256(&encoded_data).try_into();
+        let len = 8 + 32 + 16 + 2 + 32 + 32 + 32 + 32 + 32 + 32;
+        let mut output = vec![0u8; len];
+        output[0..8].copy_from_slice(&self.amount.to_be_bytes());
+        let mut offset = 8;
+        output[offset..offset + self.src_chain_id.len()].copy_from_slice(&self.src_chain_id);
+        offset += self.src_chain_id.len();
+        output[offset..offset + 16].copy_from_slice(&self.deposit_id.to_be_bytes());
+        offset += 16;
+        output[offset..offset + 32].copy_from_slice(&dst_token.as_ref());
+        offset += 32;
+        // recipient info
+        output[offset..offset + 1].copy_from_slice(&self.is_recipient_pda.try_to_vec().unwrap());
+        offset += 1;
+        output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
+        offset += 32;
+        // handler_program_id + handler_account = [u8; 64]
+        output[offset..offset + 32].copy_from_slice(&handler_program.as_ref());
+        offset += 32;
+        output[offset..offset + 32].copy_from_slice(&handler_account.as_ref());
+        offset += 32;
+        // program_id + program_account = [u8; 64]
+        output[offset..offset + 32].copy_from_slice(&program_id.as_ref());
+        offset += 32;
+        output[offset..offset + 32].copy_from_slice(&program_account.as_ref());
+        let msg_hash = keccak256(&output).try_into();
         if msg_hash.is_err() {
             return Err(AssetForwarderError::MessageHashCalculateError.into());
         }

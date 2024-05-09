@@ -22,19 +22,19 @@ pub struct Pauseable<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn pause(ctx: Context<Pauseable>) -> Result<()> {
+pub(crate) fn pause(ctx: Context<Pauseable>) -> Result<()> {
     _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
     ctx.accounts.asset_forwarder_account.paused = true;
     Ok(())
 }
 
-pub fn unpause(ctx: Context<Pauseable>) -> Result<()> {
+pub(crate) fn unpause(ctx: Context<Pauseable>) -> Result<()> {
     _when_pause(&ctx.accounts.asset_forwarder_account)?;
     ctx.accounts.asset_forwarder_account.paused = false;
     Ok(())
 }
 
-pub fn switch_pause(ctx: Context<Pauseable>) -> Result<()> {
+pub(crate) fn switch_pause(ctx: Context<Pauseable>) -> Result<()> {
     ctx.accounts.asset_forwarder_account.paused = !ctx.accounts.asset_forwarder_account.paused;
     Ok(())
 }

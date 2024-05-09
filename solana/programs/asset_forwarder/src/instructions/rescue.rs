@@ -1,6 +1,6 @@
-use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY, RESOURCE_SETTER};
+use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
 use crate::{
-    AssetForwarderAccount, Balance, DstDetails, RoleAccount, _is_native, _transfer_native_from,
+    AssetForwarderAccount, Balance, RoleAccount, _is_native, _transfer_native_from,
     _transfer_token_from,
 };
 use anchor_lang::prelude::*;
@@ -24,7 +24,7 @@ pub struct Rescue<'info> {
     // Vault Will Be Responsible For Managing Contract Balance, also responsible for signing
     #[account(mut,seeds=[AUTHORITY],bump)]
     pub authority: Account<'info, Balance>,
-    #[account(mut,constraint = asset_forwarder_account.authority == authority.key())]
+    #[account(mut)]
     pub authority_ata: Option<InterfaceAccount<'info, TokenAccount>>,
     // this will vaildate if signer have resource setter role or not
     #[account(
@@ -38,7 +38,7 @@ pub struct Rescue<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle(
+pub(crate) fn handle(
     ctx: Context<Rescue>,
     src_token: Pubkey,
     amount: u64,

@@ -3,11 +3,8 @@ use crate::state::RoleAccount;
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
-#[instruction(role:String,grantee_pub_key:Pubkey)]
+#[instruction(role:String, grantee_pub_key: Pubkey)]
 pub struct GrantRole<'info> {
-    #[account(mut)]
-    pub signer: Signer<'info>,
-
     // Role Based Account
     #[account(
         seeds = [
@@ -17,12 +14,11 @@ pub struct GrantRole<'info> {
         bump
     )]
     pub admin_pda_account: Account<'info, RoleAccount>,
-
     // If Already Exist Then It Will Through Error While Initializing
     #[account(
         init,
         payer = signer,
-        space=RoleAccount::SIZE,
+        space= RoleAccount::SIZE,
         seeds = [
             role.as_bytes(),
             grantee_pub_key.to_bytes().as_ref()
@@ -30,6 +26,8 @@ pub struct GrantRole<'info> {
         bump
     )]
     pub grantee_role_account: Account<'info, RoleAccount>,
+    #[account(mut)]
+    pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -63,11 +61,15 @@ pub struct RevokeRole<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn grant_role(_ctx: Context<GrantRole>, _role: String, _grantee_pub_key: Pubkey) -> Result<()> {
+pub(crate) fn grant_role(
+    _ctx: Context<GrantRole>,
+    _role: String,
+    _grantee_pub_key: Pubkey,
+) -> Result<()> {
     Ok(())
 }
 
-pub fn revoke_role(
+pub(crate) fn revoke_role(
     _ctx: Context<RevokeRole>,
     _role: String,
     _revokee_pub_key: Pubkey,

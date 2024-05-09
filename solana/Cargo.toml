@@ -1,5 +1,9 @@
 [workspace]
-members = ["programs/*"]
+members = [
+    "programs/asset_forwarder",
+    "programs/message_handler",
+    "programs/external_bridge",
+]
 
 [profile.release]
 overflow-checks = true

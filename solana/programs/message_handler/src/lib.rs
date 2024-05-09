@@ -1,7 +1,9 @@
 use anchor_lang::prelude::*;
+use asset_forwarder::PacketAccount;
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 
+const MESSAGE_HANDLER_ACCOUNT: &[u8] = b"message_handler";
 #[program]
 pub mod message_handler {
     use super::*;
@@ -15,8 +17,7 @@ pub mod message_handler {
     pub fn handle_message(
         _ctx: Context<HandleMessage>,
         _token_sent: Pubkey,
-        _amount: u128,
-        _message: Vec<u8>,
+        _amount: u64,
     ) -> Result<Vec<u8>> {
         Ok(vec![])
     }
@@ -24,20 +25,21 @@ pub mod message_handler {
 
 #[derive(Accounts)]
 pub struct HandleMessage<'info> {
-    #[account(mut)]
-    /// CHECK: message_handler can have different storage structure, message_handler have to validate account
-    pub message_handler_account: UncheckedAccount<'info>,
-    pub system_program: Program<'info, System>,
-
+    #[account(mut, seeds = [MESSAGE_HANDLER_ACCOUNT], bump)]
+    pub message_handler_account: Box<Account<'info, MessageHandlerAccount>>,
+    #[account()]
+    pub packet_account: AccountLoader<'info, PacketAccount>,
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
     //NOTE: all remaining account will be passed as well
 }
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
-    #[account(init, payer = signer, space = MessageHandlerAccount::SIZE)] // Adjust space as needed
+    #[account(init, seeds = [MESSAGE_HANDLER_ACCOUNT], bump, payer = signer, space = MessageHandlerAccount::SIZE)]
+    // Adjust space as needed
     pub message_handler_account: Account<'info, MessageHandlerAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,

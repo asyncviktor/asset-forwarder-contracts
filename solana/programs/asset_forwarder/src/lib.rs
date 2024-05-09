@@ -1,3 +1,4 @@
+pub mod _impl;
 pub mod _internal;
 pub mod constants;
 pub mod error;
@@ -15,6 +16,7 @@ use anchor_lang::{
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
 declare_id!("G7jXcrNe4R8ohJoZQwNRWYvWrfEJkR1r8M4f9yfxmdtU");
 
+pub use _impl::*;
 pub use _internal::*;
 pub use constants::*;
 pub use error::*;
@@ -40,17 +42,6 @@ pub mod asset_forwarder {
     /// Execute
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    pub fn i_deposit_usdc(
-        ctx: Context<IDepositUSDC>,
-        partner_id: u64,
-        dst_chain_id_bytes: Pubkey,
-        mint_recipient: Pubkey,
-        amount: u64,
-    ) -> Result<u64> {
-        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_usdc::handle(ctx, partner_id, dst_chain_id_bytes, mint_recipient, amount)
-    }
-
     pub fn i_deposit(
         ctx: Context<IDeposit>,
         deposit_data: DepositData,
@@ -60,7 +51,6 @@ pub mod asset_forwarder {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_deposit::handle(ctx, deposit_data, dst_token, recipient)
     }
-    // /*
 
     pub fn i_deposit_info(
         ctx: Context<IDepositInfo>,
@@ -83,13 +73,13 @@ pub mod asset_forwarder {
 
     pub fn i_deposit_message(
         ctx: Context<IDepositMessage>,
+        packet_seed: Vec<u8>,
         deposit_data: DepositData,
-        dst_token: Bytes,
-        recipient: Bytes,
-        message: Bytes,
+        dst_token: Vec<u8>,
+        recipient: Vec<u8>,
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_message::handle(ctx, deposit_data, dst_token, recipient, message)
+        i_deposit_message::handle(ctx, packet_seed, deposit_data, dst_token, recipient)
     }
 
     pub fn i_relay(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
@@ -97,44 +87,30 @@ pub mod asset_forwarder {
         i_relay::handle(ctx, relay_data)
     }
 
-    pub fn i_relay_message(
-        ctx: Context<IRelayMessage>,
+    pub fn i_relay_message<'info>(
+        ctx: Context<'_, '_, '_, 'info, IRelayMessage<'info>>,
+        packet_seed: Vec<u8>,
         relay_data: RelayDataMessage,
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay_message::handle(ctx, relay_data)
+        i_relay_message::handle(ctx, packet_seed, relay_data)
     }
 
     pub fn i_receive(
         ctx: Context<IReceive>,
         request_sender: String,
-        packet: Vec<u8>,
         src_chain_id: String,
     ) -> Result<Vec<u8>> {
-        _when_not_pause(&ctx.accounts.dapp_account)?;
-        i_receive::handle(ctx, request_sender, packet, src_chain_id)
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_receive::handle(ctx, request_sender, src_chain_id)
     }
 
-    // */
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// Setter
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     pub fn set_gateway(ctx: Context<Setter>, gateway: Pubkey) -> Result<()> {
         setter::set_gateway(ctx, gateway)
-    }
-
-    pub fn set_dst_details(
-        ctx: Context<SetDstDetails>,
-        dst_chain_id_bytes: Pubkey,
-        dst_domain: u32,
-        forwarding_fee: u64,
-    ) -> Result<()> {
-        setter::set_dst_details(ctx, dst_chain_id_bytes,dst_domain,forwarding_fee)
-    }
-
-    pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_chain_id_bytes: Pubkey) -> Result<()> {
-        Ok(())
     }
 
     pub fn rescue(
@@ -180,5 +156,28 @@ pub mod asset_forwarder {
         revokee_pub_key: Pubkey,
     ) -> Result<()> {
         access_control::revoke_role(ctx, role, revokee_pub_key)
+    }
+
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    /// CRUD: ARGS ACCOUNT
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    pub fn initialize_packet_account(
+        ctx: Context<InitializePacketAccount>,
+        seed: Vec<u8>,
+    ) -> Result<()> {
+        args_account::initialize_packet_account(ctx, seed)
+    }
+
+    pub fn update_packet_account(
+        ctx: Context<UpdatePacketAccount>,
+        seed: Vec<u8>,
+        packet: Vec<u8>,
+    ) -> Result<()> {
+        args_account::update_packet_account(ctx, seed, packet)
+    }
+
+    pub fn delete_packet_account(ctx: Context<DeletePacketAccount>, seed: Vec<u8>) -> Result<()> {
+        args_account::delete_packet_account(ctx, seed)
     }
 }

@@ -1,75 +1,72 @@
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaidWithMessage, RelayDataMessage,
-    _is_in_limit, _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, AUTHORITY,
+    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaidWithMessage, PacketAccount,
+    RelayDataMessage, _is_in_limit, _transfer_native_from, ASSET_FORWARDER, AUTHORITY,
     NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token_2022::transfer_checked;
+use anchor_spl::token_interface::TransferChecked;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
+//NOTE: While iDepositMessage From Other Chain [[index 0: 0/1, if recipient is pda or not] ,Recipient, HandlerProgram, HandlerAccount]
+#[event_cpi]
 #[derive(Accounts)]
+#[instruction(packet_seed: Vec<u8>)]
 pub struct IRelayMessage<'info> {
-    #[account(mut,seeds=[ASSET_FORWARDER],bump)]
-    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
-
+    #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+    #[account(seeds=[AUTHORITY], bump)]
+    pub authority: Account<'info, Balance>,
     #[account(mut)]
-    pub relayer: Signer<'info>,
-
+    ///CHECK: can be pda, or associate account
+    pub recipient: UncheckedAccount<'info>,
+    #[account(mut, seeds = [&packet_seed], bump)]
+    pub packet_account: AccountLoader<'info, PacketAccount>,
+    /// CHECK: Each dapp account can be different storage structure
     #[account(mut)]
-    pub from: Box<InterfaceAccount<'info, TokenAccount>>,
-    /// CHECK: will have to move it to sysyem account, authority key
-    #[account(seeds=[AUTHORITY],bump)]
-    pub to: Account<'info, Balance>,
-    #[account(
-        init_if_needed,
-        associated_token::mint = mint,
-        associated_token::authority = recipient,
-        payer = relayer,
-    )]
-    pub recipient_ata: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
-    pub recipient: SystemAccount<'info>,
-    ///CHECK: handler account can have different data struct
     pub handler_account: UncheckedAccount<'info>,
-    pub handler_program:
-        Program<'info, message_handler_interface::program::MessageHandlerInterface>,
-
+    /// CHECK: Can have different program id
+    pub handler_program: UncheckedAccount<'info>,
     #[account(mut)]
-    pub mint: Option<Box<InterfaceAccount<'info, Mint>>>,
+    pub depositor: Signer<'info>,
+    #[account(
+        mut,
+        // associated_token::mint = mint,
+        // associated_token::authority = depositor,
+        // token::token_program = token_program
+    )]
+    pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    #[account(mut)]
+    pub mint: Option<InterfaceAccount<'info, Mint>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
     pub associated_token_program: Option<Program<'info, AssociatedToken>>,
     pub system_program: Program<'info, System>,
 }
 
 /// Set Fee Payer Dapp
-pub fn handle(ctx: Context<IRelayMessage>, relay_data: RelayDataMessage) -> Result<()> {
+pub(crate) fn handle<'info>(
+    ctx: Context<'_, '_, '_, 'info, IRelayMessage<'info>>,
+    _packet_seed: Vec<u8>,
+    relay_data: RelayDataMessage,
+) -> Result<()> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(relay_data.amount)?;
 
     let mint = ctx.accounts.mint.clone();
-    let (dst_token_program, dst_token, recipient_acc) = if mint.is_none() {
-        (
-            ctx.accounts.system_program.key(),
-            NATIVE_TOKEN.into(),
-            ctx.accounts.recipient.key(),
-        )
+    let dst_token = if mint.is_none() {
+        NATIVE_TOKEN.into()
     } else {
-        (
-            ctx.accounts.system_program.key(),
-            mint.clone().unwrap().key(),
-            ctx.accounts.recipient_ata.clone().unwrap().key(),
-        )
+        mint.clone().unwrap().key()
     };
-
     let msg_hash = relay_data.get_msg_hash(
         ctx.program_id,
         &af_account.key(),
-        &recipient_acc,
-        &dst_token_program,
+        ctx.accounts.recipient.key,
         &dst_token,
-        &ctx.accounts.handler_program.key(),
-        &ctx.accounts.handler_account.key(),
+        ctx.accounts.handler_program.key,
+        ctx.accounts.handler_account.key,
     )?;
-
     // try to create pda, if exist it means i relay already handled
     let (expected_pda, bump_seed) =
         Pubkey::find_program_address(&[msg_hash.as_slice()], &ctx.program_id);
@@ -84,50 +81,48 @@ pub fn handle(ctx: Context<IRelayMessage>, relay_data: RelayDataMessage) -> Resu
     if mint.is_none() {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
-            ctx.accounts.from.to_account_info(),
+            ctx.accounts.depositor.to_account_info(),
             ctx.accounts.recipient.to_account_info(),
             relay_data.amount,
-            false,
+            relay_data.is_recipient_pda,
         )?;
     } else {
         let token_program = ctx.accounts.token_program.clone().unwrap();
-        let recipient_ata = &ctx.accounts.recipient_ata.clone().unwrap();
+        let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
-        _transfer_token_from(
+        let ctx: CpiContext<TransferChecked> = CpiContext::new(
             token_program.to_account_info(),
-            ctx.accounts.from.to_account_info(),
-            recipient_ata.to_account_info(),
-            ctx.accounts.to.to_account_info(),
-            mint.to_account_info(),
-            ctx.bumps.to,
-            relay_data.amount,
-            relay_data.decimals.unwrap(),
-        )?;
+            TransferChecked {
+                from: depositor_associate_token.to_account_info(),
+                to: ctx.accounts.recipient.to_account_info(),
+                authority: ctx.accounts.depositor.to_account_info(),
+                mint: mint.to_account_info(),
+            },
+        );
+        transfer_checked(ctx, relay_data.amount, relay_data.decimals.unwrap())?;
     }
     af_account.deposit_nonce = af_account.deposit_nonce + 1;
 
-    let binding = [AUTHORITY, &[ctx.bumps.to]];
+    let binding = [AUTHORITY, &[ctx.bumps.authority]];
     let binding = [binding.as_slice()];
     let signer_seeds = binding.as_slice();
-
     let mut handle_message_ctx =
         CpiContext::<message_handler_interface::cpi::accounts::HandleMessage>::new_with_signer(
             ctx.accounts.handler_program.to_account_info(),
             message_handler_interface::cpi::accounts::HandleMessage {
                 message_handler_account: ctx.accounts.handler_account.to_account_info(),
+                packet_account: ctx.accounts.packet_account.to_account_info(),
+                af_authority: ctx.accounts.authority.to_account_info(),
                 system_program: ctx.accounts.system_program.to_account_info(),
-                af_authority: ctx.accounts.to.to_account_info(),
             },
             signer_seeds,
         );
-    // handle_message_ctx.remaining_accounts = ctx.remaining_accounts.into();
+    handle_message_ctx.remaining_accounts = ctx.remaining_accounts.into();
     let res = message_handler_interface::cpi::handle_message(
         handle_message_ctx,
         dst_token,
         relay_data.amount,
-        relay_data.message,
     );
-
     let mut exec_flag = true;
     let mut exec_data = vec![];
     if res.is_err() {
@@ -135,10 +130,9 @@ pub fn handle(ctx: Context<IRelayMessage>, relay_data: RelayDataMessage) -> Resu
     } else {
         exec_data = res.unwrap().get();
     }
-
-    emit!(FundsPaidWithMessage {
+    emit_cpi!(FundsPaidWithMessage {
         message_hash: msg_hash,
-        forwarder: ctx.accounts.relayer.key(),
+        forwarder: ctx.accounts.depositor.key(),
         nonce: af_account.deposit_nonce,
         deposit_id: relay_data.deposit_id,
         src_chain_id: af_account.chain_id.clone(),

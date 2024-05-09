@@ -10,7 +10,6 @@ pub mod message_handler_interface {
         _ctx: Context<HandleMessage>,
         _token_sent: Pubkey,
         _amount: u64,
-        _message: Vec<u8>,
     ) -> Result<Vec<u8>> {
         Ok(vec![])
     }
@@ -21,10 +20,12 @@ pub struct HandleMessage<'info> {
     //CHECK: message_handler can have different storage structure, message_handler have to validate account
     #[account(mut)]
     pub message_handler_account: UncheckedAccount<'info>,
-    pub system_program: Program<'info, System>,
-
+    // CHECK: _
+    #[account()]
+    pub packet_account: UncheckedAccount<'info>,
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
     //NOTE: all remaining account will be passed as well
 }

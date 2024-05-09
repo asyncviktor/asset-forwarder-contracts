@@ -1,27 +1,27 @@
-use anchor_lang::prelude::*;
-
 use crate::Bytes32;
+use anchor_lang::prelude::*;
 
 #[account]
 #[derive(Default)]
 pub struct AssetForwarderAccount {
     // chain_id of this chain
-    pub chain_id: String, // size: 4 + 30 = 34 // max length 30
+    pub chain_id: String, // size: 4 + 40 = 44 // max length 30
     // keccak256(bytes(router_middleware_address))
     pub router_middleware_base: Bytes32,
     // address of gateway contract on this chain
-    pub gateway: Pubkey,
+    pub gateway_authority: Pubkey,
     // deposit nonce counter
     pub deposit_nonce: u128,
     // bool suggesting if the contract is paused
     pub paused: bool,
-    // used for signing, managing funds
-    pub authority: Pubkey, // size:32
+    pub authority_bump: u8,
+    pub vault_bump: u8,
+    pub asset_forwarder_bump: u8,
 }
 
 impl AssetForwarderAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 34 + 32 + 32 + 16 + 1 + 32;
+    pub const SIZE: usize = 8 + 44 + 32 + 32 + 16 + 1 + (3 * 1);
 }
 
 #[account]
@@ -57,20 +57,19 @@ impl MessageSentEventData {
 }
 
 #[account]
-pub struct DstDetails {
-    pub forwarding_fee: u64,
-    pub domain:  u32
-}
-
-impl DstDetails {
-    // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 8 + 4;
-}
-
-#[account]
 pub struct MessageHashBin {}
 
 impl MessageHashBin {
     // refer for space: https://www.anchor-lang.com/docs/space
     pub const SIZE: usize = 8;
+}
+
+#[account(zero_copy)]
+#[repr(C)]
+pub struct PacketAccount {
+    // 10232 = 10240 - 8 (account desciminator)
+    pub data: [u8; 10232],
+    // stored in-order in data
+    // pub creator: PubKey,
+    // pub packet: Vec<u8>,
 }

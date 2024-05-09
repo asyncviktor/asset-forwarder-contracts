@@ -26,7 +26,7 @@ pub struct FundsDepositedWithMessage {
     pub recipient: Vec<u8>,
     pub depositor: Pubkey,
     pub dest_token: Vec<u8>,
-    pub message: Vec<u8>,
+    pub packet: Pubkey,
 }
 
 /// Event emitted when the contract receives ack for corresponding isend

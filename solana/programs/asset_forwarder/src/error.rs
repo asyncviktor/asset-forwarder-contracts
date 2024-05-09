@@ -79,6 +79,8 @@ pub enum AssetForwarderError {
 
     #[msg("error while decoding data")]
     DecodeError,
+    #[msg("only creator")]
+    OnlyCreator,
 }
 
 #[error_code]

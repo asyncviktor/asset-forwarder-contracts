@@ -1,12 +1,7 @@
 use crate::state::AssetForwarderAccount;
-use crate::{
-    AssetForwarderError, Bytes32, PausableError, AUTHORITY, MAX_TRANSFER_SIZE, NATIVE_TOKEN,
-};
+use crate::{AssetForwarderError, Bytes32, PausableError, MAX_TRANSFER_SIZE, NATIVE_TOKEN, VAULT};
 use anchor_lang::accounts::account::Account;
-use anchor_lang::error;
-use anchor_lang::require_eq;
 use anchor_lang::{
-    accounts::signer::Signer,
     context::CpiContext,
     error::Error,
     solana_program::{account_info::AccountInfo, pubkey::Pubkey},
@@ -46,7 +41,7 @@ pub fn _get_str_from_account_id(account_id: &Pubkey) -> String {
     hex::encode(account_id)
 }
 
-pub fn _transfer_token_from<'info>(
+pub(crate) fn _transfer_token_from<'info>(
     token_program: AccountInfo<'info>,
     from: AccountInfo<'info>,
     to: AccountInfo<'info>,
@@ -56,7 +51,7 @@ pub fn _transfer_token_from<'info>(
     amount: u64,
     decimals: u8,
 ) -> Result<(), Error> {
-    let binding = [AUTHORITY, &[authority_bump]];
+    let binding = [VAULT, &[authority_bump]];
     let binding = [binding.as_slice()];
     let signer_seeds = binding.as_slice();
     let ctx = CpiContext::new_with_signer(
@@ -72,7 +67,7 @@ pub fn _transfer_token_from<'info>(
     transfer_checked(ctx, amount, decimals)
 }
 
-pub fn _transfer_native_from<'info>(
+pub(crate) fn _transfer_native_from<'info>(
     system_program: AccountInfo<'info>,
     from: AccountInfo<'info>,
     to: AccountInfo<'info>,
