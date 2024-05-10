@@ -64,7 +64,7 @@ pub(crate) fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> 
             ctx.accounts.depositor.to_account_info(),
             ctx.accounts.recipient.to_account_info(),
             relay_data.amount,
-            relay_data.is_recipient_pda,
+            false,
         )?;
     } else {
         let token_program: Interface<TokenInterface> = ctx.accounts.token_program.clone().unwrap();

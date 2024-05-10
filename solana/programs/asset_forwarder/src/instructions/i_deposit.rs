@@ -7,6 +7,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
+//TODO: Need to fix issue for defining constrait for associate token
 #[event_cpi]
 #[derive(Accounts)]
 pub struct IDeposit<'info> {
@@ -64,9 +65,8 @@ pub(crate) fn handle(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),
             vault_associate_token.to_account_info(),
-            ctx.accounts.vault.to_account_info(),
+            ctx.accounts.depositor.to_account_info(),
             mint.to_account_info(),
-            af_account.vault_bump,
             deposit_data.amount,
             deposit_data.decimals.unwrap(),
         )?;

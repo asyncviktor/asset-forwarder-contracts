@@ -45,6 +45,8 @@ pub enum AssetForwarderError {
     AddressFromStrError,
     #[msg("Insufficient Fee")]
     InsufficientFee,
+    #[msg("Insufficient Balance")]
+    InsufficientBalance,
     #[msg("SOL Transfer Failed")]
     SolTransferFailed,
     #[msg("wrong program passed")]

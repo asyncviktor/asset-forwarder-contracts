@@ -120,7 +120,7 @@ export const iDepositTests = async (testClient: TestClient) => {
     );
     const depositData = {
       partnerId: new anchor.BN(1),
-      amount: new anchor.BN(10),
+      amount: new anchor.BN(1000),
       destAmount: new anchor.BN(10),
       srcToken: new PublicKey(0),
       refundRecipient: testClient.deployer.publicKey,

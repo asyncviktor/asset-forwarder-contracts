@@ -2,6 +2,8 @@ use crate::ASSET_FORWARDER;
 use crate::{AssetForwarderAccount, AssetForwarderError, _transfer_token_from};
 use anchor_lang::prelude::*;
 use gateway::PacketAccount;
+/// FOR TESTING I_RECEIVE
+// use crate::PacketAccount;
 
 #[derive(Accounts)]
 pub struct IReceive<'info> {
@@ -29,37 +31,54 @@ pub(crate) fn handle(
     let packet_account = &ctx.accounts.packet_account.load()?;
     let remaining_accounts = ctx.remaining_accounts;
     let mut idx = 1;
+    let mut offset = 0;
     while idx < remaining_accounts.len() {
         let recipient_account = remaining_accounts[idx].to_account_info();
-        let is_native =
-            u8::from_le_bytes(packet_account.get_packet_slice(0, 1).try_into().unwrap()) == 1;
-        let amount = u64::from_le_bytes(packet_account.get_packet_slice(1, 9).try_into().unwrap());
+        let is_native = u8::from_le_bytes(
+            packet_account
+                .get_packet_slice(offset, offset + 1)
+                .try_into()
+                .unwrap(),
+        ) == 1;
+        offset += 1;
+        let amount = u64::from_le_bytes(
+            packet_account
+                .get_packet_slice(offset, offset + 8)
+                .try_into()
+                .unwrap(),
+        );
+        offset += 8;
         if is_native {
             let vault_account = remaining_accounts[0].to_account_info();
             if vault_account.lamports() < amount {
-                return Err(AssetForwarderError::InsufficientFee.into());
+                return Err(AssetForwarderError::InsufficientBalance.into());
             }
-            let to = recipient_account.to_account_info();
             **vault_account.try_borrow_mut_lamports()? -= amount;
-            **to.try_borrow_mut_lamports()? += amount;
+            **recipient_account
+                .to_account_info()
+                .try_borrow_mut_lamports()? += amount;
             idx += 1;
         } else {
             let token_program = remaining_accounts[idx + 1].to_account_info();
             let vault_associate_token = remaining_accounts[idx + 2].to_account_info();
             let mint = remaining_accounts[idx + 3].to_account_info();
-            let decimals =
-                u8::from_le_bytes(packet_account.get_packet_slice(0, 1).try_into().unwrap());
+            let decimals = u8::from_le_bytes(
+                packet_account
+                    .get_packet_slice(offset, offset + 1)
+                    .try_into()
+                    .unwrap(),
+            );
+            offset += 1;
             _transfer_token_from(
                 token_program.to_account_info(),
                 vault_associate_token.to_account_info(),
                 recipient_account.to_account_info(),
                 remaining_accounts[0].to_account_info(),
                 mint.to_account_info(),
-                af_account.vault_bump,
                 amount,
                 decimals,
             )?;
-            idx += 3;
+            idx += 4;
         }
     }
     Ok(vec![])

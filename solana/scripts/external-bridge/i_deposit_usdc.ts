@@ -16,7 +16,7 @@ import {
   parseCommandLineArgs,
 } from "../../utils/utils";
 import { getClustorConfig } from "../../utils/network.config";
-import { getDepositForBurnMessageInfo } from "../utils";
+import { getDepositForBurnMessageInfo } from "../../utils/utils";
 import { MessageTransmitter } from "../../target/types/message_transmitter";
 import { getExternalBridgePda } from "./utils";
 import { ExternalBridge } from "../../target/types/external_bridge";

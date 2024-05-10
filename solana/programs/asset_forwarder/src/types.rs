@@ -22,7 +22,6 @@ pub struct RelayData {
     pub amount: u64,
     pub src_chain_id: [u8; 32],
     pub deposit_id: u128,
-    pub is_recipient_pda: bool,
     pub decimals: Option<u8>,
 }
 
@@ -44,8 +43,6 @@ impl RelayData {
         offset += 16;
         output[offset..offset + 32].copy_from_slice(&dst_token.as_ref());
         offset += 32;
-        output[offset..offset + 1].copy_from_slice(&self.is_recipient_pda.try_to_vec().unwrap());
-        offset += 1;
         output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
         offset += 32;
         // program_id + program_account = [u8; 64]
@@ -73,7 +70,6 @@ pub struct RelayDataMessage {
     pub amount: u64,
     pub src_chain_id: [u8; 32],
     pub deposit_id: u128,
-    pub is_recipient_pda: bool,
     pub decimals: Option<u8>,
 }
 
@@ -98,8 +94,6 @@ impl RelayDataMessage {
         output[offset..offset + 32].copy_from_slice(&dst_token.as_ref());
         offset += 32;
         // recipient info
-        output[offset..offset + 1].copy_from_slice(&self.is_recipient_pda.try_to_vec().unwrap());
-        offset += 1;
         output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
         offset += 32;
         // handler_program_id + handler_account = [u8; 64]

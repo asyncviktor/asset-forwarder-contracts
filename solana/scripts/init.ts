@@ -1,25 +1,44 @@
-import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { AssetForwarder } from "../target/types/asset_forwarder";
+require("dotenv").config();
 import { ethers } from "ethers";
-import { Keypair, PublicKey } from "@solana/web3.js";
 import {
-  ADMIN,
-  PAUSER,
-  RESOURCE_SETTER,
-  getAssetForwarderPda,
+  DeploymentStore,
+  Environment,
   parseCommandLineArgs,
 } from "../utils/utils";
+import { Client } from "../utils/client";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import * as anchor from "@coral-xyz/anchor";
 import { getClustorConfig } from "../utils/network.config";
-import { grantRole } from "./utils";
-require("dotenv").config();
 
-// export ANCHOR_WALLET="/Users/priyanshu/.config/solana/id.json"
-// ts-node ./scripts/init.ts --network "devnet" --args "solana-devnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,G2xsdjFczqthxBDxKAVjMreebRrFy8sePUk1FtgAaXAo"
+// ts-node ./scripts/init --network solana-devnet --env alpha --type token --args "USDT,USDT,6,usdt.io"
+// ts-node ./scripts/init --network solana-devnet --env alpha --type "lp-token" --args "USDT,USDT,6,usdt.io"
+// ts-node ./scripts/init --network solana-devnet --env alpha --type "asset-forwarder" --program_id 2qqmHdRXrnpb2k9d8owJYxP7jByQM4YG3HuPgVxCAWya --args "solana-devnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,Bizi334agp8HRWhSLBJ3JDLCSJ6gHLQb41iJ2XUS1kpx"
+// ts-node ./scripts/init --network solana-devnet --env alpha --type "message-handler"
 (async () => {
+  let { private_key, network, type, env } = parseCommandLineArgs();
+
+  if (!type)
+    throw new Error(
+      "Please provide type --type ...type, can be `dapp, route_token, gateway`"
+    );
+
+  // env: stands for router chain net
+  // network stands for sui
+
+  private_key = private_key ? private_key : process.env.PRIVATE_KEY;
+  if (!private_key) throw new Error("provide private key");
+  if (!env) env = "alpha";
+
+  const store = new DeploymentStore();
+  if (!network) throw new Error("network undefined, pass as --net");
+  if (!env) env = "solana-testnet";
+  if (!type)
+    throw new Error(
+      "Please provide type --type ...type, can be `irelay, ireceive, isend`"
+    );
   const privateKey = process.env.PRIVATE_KEY;
   if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
-  const signer = process.env.PRIVATE_KEY.startsWith("[")
+  const deployer = privateKey.startsWith("[")
     ? Keypair.fromSecretKey(
         Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
       )
@@ -28,45 +47,151 @@ require("dotenv").config();
           privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
         )
       );
-  let { network, args } = parseCommandLineArgs();
   const clustorConfig = getClustorConfig(network);
   const provider = anchor.AnchorProvider.local(clustorConfig.url);
-  anchor.setProvider(provider);
+  const client = new Client(provider, deployer);
 
-  const cargs = args.split(",");
-  if (cargs.length != 3) throw new Error("wrong args passed");
-
-  const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
-  const [gatewayAuthority] = anchor.web3.PublicKey.findProgramAddressSync(
-    [anchor.utils.bytes.utf8.encode("authority")],
-    af_program.programId
-  );
-  const [adminPdaPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
-    [anchor.utils.bytes.utf8.encode(ADMIN), signer.publicKey.toBuffer()],
-    af_program.programId
-  );
-
-  let sig = await af_program.methods
-    .initialize(cargs[0], cargs[1], new PublicKey(cargs[2]))
-    .accounts({
-      assetForwarderAccount: getAssetForwarderPda(af_program.programId),
-      signer: signer.publicKey,
-      authority: gatewayAuthority,
-      adminPdaAccount: adminPdaPubKey,
-    })
-    .signers([signer])
-    .rpc({
-      commitment: "confirmed",
-    });
-  console.log(
-    "Program With Id: ",
-    af_program.programId,
-    ", Initiated With Sig: ",
-    sig
-  );
-  sig = await grantRole(signer, provider, signer.publicKey, RESOURCE_SETTER);
-  console.log("RESOURCE_SETTER role granted to signer with sig: ", sig);
-
-  sig = await grantRole(signer, provider, signer.publicKey, PAUSER);
-  console.log("PAUSER role granted to signer with sig: ", sig);
+  switch (type) {
+    case "asset-forwarder":
+      await deployAssetForwarder(client, env, store);
+      break;
+    case "message-handler":
+      await deployMessageHandler(client, env, store);
+      break;
+    case "lp-token":
+      await deployLpToken(client, env, store);
+      break;
+    case "token":
+      await deployToken(client, env, store);
+      break;
+    default:
+      throw new Error(
+        "Invalid Type, provide --type ...type, can be `asset-forwarder, message-handler, lp-token, token`"
+      );
+  }
 })();
+
+async function deployToken(
+  client: Client,
+  env: Environment,
+  store: DeploymentStore
+) {
+  const { network, args } = parseCommandLineArgs();
+  const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
+  if (cargs.length < 3)
+    throw new Error(
+      `Pass contract args as --args "symbol,name,decimal,uri, where uri is option"`
+    );
+  console.log("Initializing Token, Pls Wait!!");
+  const { mintKeyPair, signature } = await client.initNonMintableToken(
+    cargs[0],
+    cargs[1],
+    cargs[2],
+    new anchor.BN("1000000000"),
+    client.deployer.publicKey,
+    cargs.length >= 4 ? cargs[3] : ""
+  );
+  console.log(`[Token Initialized] Signature: ${signature}`);
+  let tokens = await store.pskGetInfo(env, network, "token");
+  tokens = !Object.keys(tokens).length || !Array.isArray(tokens) ? [] : tokens;
+  tokens = [
+    ...tokens,
+    {
+      "mint_to": client.deployer.publicKey.toString(),
+      "signature": signature,
+      "mint_pub_key": mintKeyPair.publicKey.toString(),
+      "min_secret_key": Array.from(mintKeyPair.secretKey),
+      "symbol": cargs[0],
+      "name": cargs[1],
+      "decimal": cargs[2],
+      "uri": cargs.length >= 4 ? cargs[3] : "",
+    },
+  ];
+  await store.store(env, network, "token", "", "", tokens);
+}
+
+async function deployLpToken(
+  client: Client,
+  env: Environment,
+  store: DeploymentStore
+) {
+  const { network, args } = parseCommandLineArgs();
+  const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
+  if (cargs.length != 3)
+    throw new Error(`Pass contract args as --args "name,symbol,decimal"`);
+  console.log("Publishing LpToken, Pls Wait!!");
+  const { mintKeyPair, signature } = await client.initMintableToken(
+    cargs[0],
+    cargs[1],
+    cargs[2],
+    cargs.length >= 4 ? cargs[3] : ""
+  );
+  console.log(`[Lp Token Initialized] Signature: ${signature}`);
+  let lpTokens = await store.pskGetInfo(env, network, "lp_token");
+  lpTokens =
+    !Object.keys(lpTokens).length || !Array.isArray(lpTokens) ? [] : lpTokens;
+  lpTokens = [
+    ...lpTokens,
+    {
+      "signature": signature,
+      "mint_pub_key": mintKeyPair.publicKey.toString(),
+      "min_secret_key": Array.from(mintKeyPair.secretKey),
+      "symbol": cargs[0],
+      "name": cargs[1],
+      "decimal": cargs[2],
+      "uri": length >= 4 ? cargs[3] : "",
+    },
+  ];
+  await store.store(env, network, "lp_token", "", "", lpTokens);
+}
+
+async function deployMessageHandler(
+  client: Client,
+  env: Environment,
+  store: DeploymentStore
+) {
+  const { network, program_id } = parseCommandLineArgs();
+  client = client.connect({
+    messageHandlerProgramId: program_id,
+  });
+  console.log("Initializing Message Handler, Pls Wait!!");
+  const signature = await client.initMessageHandler();
+  console.log(`[Message Handler Initialized] Signature: ${signature}`);
+  await store.store(env, network, "message_handler", "", "", {
+    "signature": signature,
+    "program_id": client.messageHandlerInstance.programId.toString(),
+  });
+}
+
+async function deployAssetForwarder(
+  client: Client,
+  env: Environment,
+  store: DeploymentStore
+) {
+  let { args, network, program_id } = parseCommandLineArgs();
+  client = client.connect({
+    assetForwarderProgramId: program_id,
+  });
+  const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
+  if (cargs.length != 3)
+    throw new Error(
+      `Pass contract args as --args "chain_id, router_middleware_base, gateway"`
+    );
+  console.log("Initializing Asset Forwarder, Please Wait!!");
+  const signature = await client.initAssetForwarder(
+    cargs[0],
+    cargs[1],
+    new PublicKey(cargs[2])
+  );
+  console.log(`[Asset Forwarder Initialized] Signature: ${signature} `);
+  const txReciept = await client.getTranactionReceipt(signature);
+  await store.store(env, network, "asset_forwarder", "", "", {
+    "program_id": program_id,
+    "signature": signature,
+    "slot": txReciept.slot,
+  });
+  // sig = await grantRole(signer, provider, signer.publicKey, RESOURCE_SETTER);
+  // console.log("RESOURCE_SETTER role granted to signer with sig: ", sig);
+  // sig = await grantRole(signer, provider, signer.publicKey, PAUSER);
+  // console.log("PAUSER role granted to signer with sig: ", sig);
+}

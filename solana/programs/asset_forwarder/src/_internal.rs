@@ -47,14 +47,10 @@ pub(crate) fn _transfer_token_from<'info>(
     to: AccountInfo<'info>,
     authority: AccountInfo<'info>,
     mint: AccountInfo<'info>,
-    authority_bump: u8,
     amount: u64,
     decimals: u8,
 ) -> Result<(), Error> {
-    let binding = [VAULT, &[authority_bump]];
-    let binding = [binding.as_slice()];
-    let signer_seeds = binding.as_slice();
-    let ctx = CpiContext::new_with_signer(
+    let ctx = CpiContext::new(
         token_program.to_account_info(),
         TransferChecked {
             from,
@@ -62,7 +58,6 @@ pub(crate) fn _transfer_token_from<'info>(
             authority,
             mint,
         },
-        signer_seeds,
     );
     transfer_checked(ctx, amount, decimals)
 }

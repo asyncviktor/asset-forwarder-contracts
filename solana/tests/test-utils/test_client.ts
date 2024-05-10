@@ -82,10 +82,7 @@ export class TestClient {
 
   // RouterChain Instance
   //SEEDS
-  currentValsetSeed = anchor.utils.bytes.utf8.encode("current_valset");
-  gatewayAccountSeed = anchor.utils.bytes.utf8.encode("gateway_account");
   authoritySeed = anchor.utils.bytes.utf8.encode("authority");
-  asmAccountSeed = anchor.utils.bytes.utf8.encode("asm_account");
   eventAuthoritySeed = anchor.utils.bytes.utf8.encode("__event_authority");
   assetForwarderVaultSeed = anchor.utils.bytes.utf8.encode("vault");
   assetForwarderSeed = anchor.utils.bytes.utf8.encode("asset_forwarder");
@@ -94,6 +91,7 @@ export class TestClient {
   // Accounts
   deployer: Keypair;
   pauser: Keypair;
+  recipient: Keypair;
   mintKeypair: Keypair;
   gatewayCurrentValsetAccount: PublicKey;
   gatewayAccount: PublicKey;
@@ -131,6 +129,7 @@ export class TestClient {
     this.deployer = await getPayer();
     this.pauser = anchor.web3.Keypair.generate();
     this.mintKeypair = anchor.web3.Keypair.generate();
+    this.recipient = anchor.web3.Keypair.generate();
 
     // asset-forwarder
     [this.assetForwarderVaultAccount] =

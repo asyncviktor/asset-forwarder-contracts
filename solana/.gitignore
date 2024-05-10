@@ -12,3 +12,8 @@ test-ledger
 keystore
 
 temp
+
+scripts/config/asset-forwarder.json
+
+
+deployment

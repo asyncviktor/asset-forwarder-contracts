@@ -84,7 +84,7 @@ pub(crate) fn handle<'info>(
             ctx.accounts.depositor.to_account_info(),
             ctx.accounts.recipient.to_account_info(),
             relay_data.amount,
-            relay_data.is_recipient_pda,
+            false,
         )?;
     } else {
         let token_program = ctx.accounts.token_program.clone().unwrap();

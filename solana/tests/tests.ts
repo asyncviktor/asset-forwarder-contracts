@@ -37,4 +37,8 @@ describe("test", () => {
   describe("i_relay_message", async () => {
     await iRelayMessageTests(testClient);
   });
+
+  describe("i_receive", async () => {
+    await iReceiveTests(testClient);
+  });
 });
