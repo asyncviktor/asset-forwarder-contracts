@@ -9,6 +9,7 @@ import {
 } from "@solana/web3.js";
 import fse from "fs-extra";
 import fs from "fs";
+import { ethers } from "ethers";
 
 export type Environment = "alpha" | "testnet";
 
@@ -407,3 +408,185 @@ export const getDepositForBurnMessageInfo = async (txHash: string) => {
   }
   return attestationResponse;
 };
+
+export function toLeBytes(
+  from: number | anchor.BN | string,
+  length: number
+): Uint8Array {
+  return ethers.getBytes(
+    ethers.zeroPadBytes(
+      Uint8Array.from(new anchor.BN(from).toArray().reverse()),
+      length
+    )
+  );
+}
+
+export function getIRelayMsgHash(
+  amount: number, // u64
+  src_chain_id: Uint8Array,
+  deposit_id: anchor.BN,
+  dst_token: PublicKey,
+  recipient: PublicKey,
+  program_id: PublicKey,
+  program_account: PublicKey
+): any {
+  const data = new Uint8Array(8 + src_chain_id.length + 16 + 4 * 32); // Allocate the correct size for the data
+  data.set(toLeBytes(amount, 8), 0); // 8
+  let offset = 8;
+  data.set(src_chain_id, offset);
+  offset += src_chain_id.length;
+  data.set(toLeBytes(deposit_id, 8), offset); // 16
+  offset += 16;
+  data.set(dst_token.toBytes(), offset);
+  offset += 32;
+  data.set(recipient.toBytes(), offset);
+  offset += 32;
+  data.set(program_id.toBytes(), offset);
+  offset += 32;
+  data.set(program_account.toBytes(), offset);
+  return ethers.getBytes(ethers.keccak256(data));
+}
+
+export function getIRelayMessageMsgHash(
+  amount: number, // u64
+  src_chain_id: Uint8Array,
+  deposit_id: anchor.BN,
+  dst_token: PublicKey,
+  handler_program: PublicKey,
+  handler_account: PublicKey,
+  recipient: PublicKey,
+  remaining_accounts: PublicKey[],
+  program_id: PublicKey,
+  program_account: PublicKey,
+  packet: any
+): any {
+  const before = ethers.getBytes(
+    getIRelayMessageMsgHashBeforeAttestingPacket(
+      amount,
+      src_chain_id,
+      deposit_id,
+      dst_token,
+      handler_program,
+      handler_account,
+      recipient,
+      remaining_accounts,
+      program_id,
+      program_account
+    )
+  );
+  const after = ethers.getBytes(getMsgHashAfterAttestingPacket(before, packet));
+  return ethers.getBytes(after);
+}
+
+function getIRelayMessageMsgHashBeforeAttestingPacket(
+  amount: number, // u64
+  src_chain_id: Uint8Array,
+  deposit_id: anchor.BN,
+  dst_token: PublicKey,
+  handler_program: PublicKey,
+  handler_account: PublicKey,
+  recipient: PublicKey,
+  remaining_accounts: PublicKey[],
+  program_id: PublicKey,
+  program_account: PublicKey
+): any {
+  const data = new Uint8Array(
+    8 +
+      src_chain_id.length +
+      16 +
+      4 * 32 +
+      remaining_accounts.length * 32 +
+      32 +
+      32
+  ); // Allocate the correct size for the data
+  data.set(toLeBytes(amount, 8), 0); // 8
+  let offset = 8;
+  data.set(src_chain_id, offset);
+  offset += src_chain_id.length;
+  data.set(toLeBytes(deposit_id, 8), offset); // 16
+  offset += 16;
+  data.set(dst_token.toBytes(), offset);
+  offset += 32;
+  data.set(handler_program.toBytes(), offset);
+  offset += 32;
+  data.set(handler_account.toBytes(), offset);
+  offset += 32;
+  data.set(recipient.toBytes(), offset);
+  offset += 32;
+  // add remaining account
+  let len = remaining_accounts.length * 32;
+  let remaining_account = [];
+  for (let idx = 0; idx < remaining_accounts.length; idx++) {
+    remaining_account = [
+      ...remaining_account,
+      ...remaining_accounts[idx].toBytes(),
+    ];
+  }
+  data.set(remaining_account, offset);
+  offset += len;
+  data.set(program_id.toBytes(), offset);
+  offset += 32;
+  data.set(program_account.toBytes(), offset);
+  return ethers.keccak256(data);
+}
+
+function getMsgHashAfterAttestingPacket(msg_hash: any, packet: any): any {
+  const CHUNK_LIMIT = 800;
+  let result = msg_hash;
+  let times =
+    Math.floor(packet.length / CHUNK_LIMIT) +
+    (packet.length % CHUNK_LIMIT == 0 ? 0 : 1);
+  let copied_till = 0;
+  for (let idx = 0; idx < times; idx++) {
+    let to = CHUNK_LIMIT + copied_till;
+    if (to >= packet.length) to = packet.length;
+    const chunkSize = to - copied_till;
+    const data = new Uint8Array(32 + chunkSize); // Allocate the correct size for the data
+    data.set(result, 0);
+    data.set(packet.slice(copied_till, to), 32);
+    result = ethers.keccak256(data);
+  }
+  return result;
+}
+
+type TokenType = {
+  isNative: boolean;
+  amount: number;
+  decimals?: number;
+};
+
+export function getIReceivePayload(tokens: TokenType[]): Uint8Array {
+  let size = 0;
+  for (let idx = 0; idx < tokens.length; idx++) {
+    if (tokens[idx].isNative) size += 9; // 1 + 8
+    else size += 10; // 1 + 8 + 1
+  }
+  const data = new Uint8Array(size);
+  let offset = 0;
+  for (let idx = 0; idx < tokens.length; idx++) {
+    data.set(tokens[idx].isNative ? [1] : [0], offset);
+    offset += 1;
+    data.set(
+      ethers.getBytes(
+        ethers.zeroPadBytes(
+          ethers
+            .getBytes(ethers.toBeHex(tokens[idx].amount.toString()))
+            .reverse(),
+          8
+        )
+      ),
+      offset
+    );
+    offset += 8;
+    if (!tokens[idx].isNative) {
+      data.set(
+        ethers.getBytes(
+          ethers.zeroPadBytes(ethers.toBeHex(tokens[idx].decimals), 1)
+        ),
+        offset
+      );
+      offset += 1;
+    }
+  }
+  return data;
+}

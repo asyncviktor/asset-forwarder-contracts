@@ -73,3 +73,25 @@ pub struct PacketAccount {
     // pub creator: PubKey,
     // pub packet: Vec<u8>,
 }
+
+#[account()]
+// #[repr(C)]
+pub struct IRelayMessageExecution {
+    pub creator: Pubkey, // to avoid misue of account creator args
+    pub packet_pub_key: Pubkey,
+    pub handler_program_pub_key: Pubkey,
+    pub handler_account_pub_key: Pubkey,
+    pub recipient: Pubkey,
+    pub dst_token: Pubkey,
+    pub remaining_accounts_pub_keys: Vec<Pubkey>, // max 10 pub key
+    pub copied_till: u64,
+    pub amount: u64,
+    pub deposit_id: u128,
+    pub decimals: Option<u8>,
+    pub src_chain_id: [u8; 32],
+    pub msg_hash: [u8; 32],
+}
+
+impl IRelayMessageExecution {
+    pub const SIZE: usize = 8 + (6 * 32) + (10 * 32) + 8 + 8 + 16 + 2 + 32 + 32; // 587
+}

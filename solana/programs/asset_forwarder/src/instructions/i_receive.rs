@@ -1,10 +1,12 @@
-use crate::ASSET_FORWARDER;
-use crate::{AssetForwarderAccount, AssetForwarderError, _transfer_token_from};
+use crate::{AssetForwarderAccount, AssetForwarderError};
+use crate::{_transfer_token_from_pda, ASSET_FORWARDER};
 use anchor_lang::prelude::*;
 use gateway::PacketAccount;
 /// FOR TESTING I_RECEIVE
 // use crate::PacketAccount;
 
+// While Passing List Of Accounts And Packet: Native Token Should At Last Else Exxecution Will Revert
+// https://solana.stackexchange.com/questions/4481/error-processing-instruction-0-sum-of-account-balances-before-and-after-instruc
 #[derive(Accounts)]
 pub struct IReceive<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
@@ -69,11 +71,12 @@ pub(crate) fn handle(
                     .unwrap(),
             );
             offset += 1;
-            _transfer_token_from(
+            _transfer_token_from_pda(
                 token_program.to_account_info(),
                 vault_associate_token.to_account_info(),
                 recipient_account.to_account_info(),
                 remaining_accounts[0].to_account_info(),
+                af_account.vault_bump,
                 mint.to_account_info(),
                 amount,
                 decimals,

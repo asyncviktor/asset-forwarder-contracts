@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 
+// NOTE: Need To Remove, Atrr Which Is Not Required Or Can Be Fetch From Instruction Data
 /// Event emitted when a request created to dst chain
 #[event]
 pub struct FundsDeposited {

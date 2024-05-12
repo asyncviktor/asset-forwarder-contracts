@@ -1,6 +1,6 @@
 import * as anchor from "@coral-xyz/anchor";
 import { ethers } from "ethers";
-import { SystemProgram } from "@solana/web3.js";
+import { PublicKey, SystemProgram } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
   getOrCreateAssociatedTokenAccount,
@@ -8,6 +8,7 @@ import {
 } from "@solana/spl-token";
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
+import { getIRelayMsgHash, toLeBytes } from "../utils/utils";
 
 export const iRelayTests = async (testClient: TestClient) => {
   it("i_relay", async () => {
@@ -20,14 +21,13 @@ export const iRelayTests = async (testClient: TestClient) => {
 
     const relayData = {
       amount: new anchor.BN(10),
-      src_chain_id: Array.from(
+      srcChainId: Array.from(
         ethers.getBytes(
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
-      deposit_id: new anchor.BN(1),
+      depositId: new anchor.BN(1),
       decimals: tokenInfo.decimal,
-      is_recipient_pda: false,
     };
     const recipientAssociateAccount = await getOrCreateAssociatedTokenAccount(
       testClient.provider.connection,
@@ -47,7 +47,6 @@ export const iRelayTests = async (testClient: TestClient) => {
     );
 
     const signature = await testClient.asset_forwarder_program.methods
-      //@ts-ignore
       .iRelay(relayData)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
@@ -80,6 +79,20 @@ export const iRelayTests = async (testClient: TestClient) => {
     );
     assert(
       beforeDepositorBalance.sub(relayData.amount).eq(afterDepositorBalance)
+    );
+    const msg_hash = getIRelayMsgHash(
+      relayData.amount.toNumber(),
+      Uint8Array.from(relayData.srcChainId),
+      relayData.depositId,
+      tokenInfo.mint,
+      recipientAssociateAccount.address,
+      testClient.asset_forwarder_program.programId,
+      testClient.assetForwarderAccount
+    );
+    assert(
+      Array.from(msg_hash).toString() ==
+        Array.from(iRelayEvent.messageHash).toString(),
+      "Wrong Message Calulated"
     );
   });
 

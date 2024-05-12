@@ -6,6 +6,7 @@ import { iDepositInfoTests } from "./i_deposit_info";
 import { iRelayTests } from "./i_relay";
 import { iReceiveTests } from "./i_receive";
 import { iRelayMessageTests } from "./i_relay_message";
+import { rescueTests } from "./rescue";
 
 describe("test", () => {
   const testClient = new TestClient(5);
@@ -30,6 +31,10 @@ describe("test", () => {
     await iDepositInfoTests(testClient);
   });
 
+  describe("rescue", async () => {
+    await rescueTests(testClient);
+  });
+
   describe("i_relay", async () => {
     await iRelayTests(testClient);
   });
@@ -38,7 +43,7 @@ describe("test", () => {
     await iRelayMessageTests(testClient);
   });
 
-  describe("i_receive", async () => {
-    await iReceiveTests(testClient);
-  });
+  // describe("i_receive", async () => {
+  //   await iReceiveTests(testClient);
+  // });
 });

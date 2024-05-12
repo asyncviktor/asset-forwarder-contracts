@@ -1,5 +1,5 @@
 
-use crate::{AssetForwarderError, PacketAccount};
+use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -64,3 +64,12 @@ pub(crate) fn delete_packet_account(
     ctx.accounts.packet_account.close(signer.to_account_info())
 }
 
+
+#[derive(Accounts)]
+#[instruction(seed: Vec<u8>)]
+pub struct DeleteIRelayMessageExecution<'info> {
+    #[account(mut, seeds=[&seed], bump, constraint = i_relay_message_execution.creator == signer.key(), close = signer)]
+    pub i_relay_message_execution: Account<'info, IRelayMessageExecution>,
+    #[account()]
+    pub signer: Signer<'info>,
+}

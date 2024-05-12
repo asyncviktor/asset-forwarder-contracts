@@ -1,10 +1,10 @@
 use crate::constants::{ASSET_FORWARDER, RESOURCE_SETTER};
-use crate::{AssetForwarderAccount, RoleAccount};
+use crate::{AssetForwarderAccount, RoleAccount, _keccak256};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Setter<'info> {
-    #[account(mut, seeds=[ASSET_FORWARDER],bump)]
+    #[account(mut, seeds = [ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -22,4 +22,24 @@ pub struct Setter<'info> {
 pub(crate) fn set_gateway(ctx: Context<Setter>, gateway: Pubkey) -> Result<()> {
     ctx.accounts.asset_forwarder_account.gateway_authority = gateway;
     Ok(())
+}
+
+pub(crate) fn set_chain_id(ctx: Context<Setter>, chain_id: String) -> Result<()> {
+    ctx.accounts.asset_forwarder_account.chain_id = chain_id;
+    Ok(())
+}
+
+pub(crate) fn set_router_middleware_base(
+    ctx: Context<Setter>,
+    router_middleware_base: String,
+) -> Result<()> {
+    ctx.accounts.asset_forwarder_account.router_middleware_base =
+        _keccak256(&router_middleware_base.as_bytes().to_vec());
+    Ok(())
+}
+
+#[derive(Accounts)]
+pub struct Getter<'info> {
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
 }

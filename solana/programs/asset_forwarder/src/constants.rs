@@ -2,6 +2,7 @@ pub const MAX_TRANSFER_SIZE: u64 = 10_u64.pow(19);
 
 // Assumed: zero address as chain's native address
 pub const NATIVE_TOKEN: [u8; 32] = [0; 32];
+pub const CHUNK_LIMIT: usize = 800;
 
 pub const AUTHORITY: &[u8] = b"authority";
 pub const EXECUTE_RECORD: &[u8] = b"execute_record";

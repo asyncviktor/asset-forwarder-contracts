@@ -2,7 +2,7 @@ import { SystemProgram } from "@solana/web3.js";
 import { TestClient } from "./test-utils/test_client";
 import * as anchor from "@coral-xyz/anchor";
 import { ethers } from "ethers";
-import { transferSOL } from "../utils/utils";
+import { getIReceivePayload, transferSOL } from "../utils/utils";
 import assert from "assert";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -12,48 +12,6 @@ import {
 } from "@solana/spl-token";
 
 export const iReceiveTests = async (testClient: TestClient) => {
-  type TokenType = {
-    isNative: boolean;
-    amount: number;
-    decimals?: number;
-  };
-
-  function getIReceivePayload(tokens: TokenType[]): Uint8Array {
-    let size = 0;
-    for (let idx = 0; idx < tokens.length; idx++) {
-      if (tokens[idx].isNative) size += 9; // 1 + 8
-      else size += 10; // 1 + 8 + 1
-    }
-    const data = new Uint8Array(size);
-    let offset = 0;
-    for (let idx = 0; idx < tokens.length; idx++) {
-      data.set(tokens[idx].isNative ? [1] : [0], offset);
-      offset += 1;
-      data.set(
-        ethers.getBytes(
-          ethers.zeroPadBytes(
-            ethers
-              .getBytes(ethers.toBeHex(tokens[idx].amount.toString()))
-              .reverse(),
-            8
-          )
-        ),
-        offset
-      );
-      offset += 8;
-      if (!tokens[idx].isNative) {
-        data.set(
-          ethers.getBytes(
-            ethers.zeroPadBytes(ethers.toBeHex(tokens[idx].decimals), 1)
-          ),
-          offset
-        );
-        offset += 1;
-      }
-    }
-    return data;
-  }
-
   it("i_receive_native_withdrawal", async () => {
     const native = {
       isNative: true,

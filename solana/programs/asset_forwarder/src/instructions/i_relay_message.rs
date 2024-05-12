@@ -1,7 +1,7 @@
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaidWithMessage, PacketAccount,
-    RelayDataMessage, _is_in_limit, _transfer_native_from, ASSET_FORWARDER, AUTHORITY,
-    NATIVE_TOKEN,
+    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaidWithMessage,
+    IRelayMessageExecution, PacketAccount, RelayDataMessage, _is_in_limit, _keccak256,
+    _transfer_native_from, ASSET_FORWARDER, AUTHORITY, CHUNK_LIMIT,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -9,34 +9,119 @@ use anchor_spl::token_2022::transfer_checked;
 use anchor_spl::token_interface::TransferChecked;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
-//NOTE: While iDepositMessage From Other Chain [[index 0: 0/1, if recipient is pda or not] ,Recipient, HandlerProgram, HandlerAccount]
+//NOTE: While iDepositMessage From Other Chain [[HandlerProgram, HandlerAccount, Recipient, ...RemainingAccounts]]
+#[derive(Accounts)]
+#[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
+pub struct IRelayMessage<'info> {
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
+    #[account(init, seeds=[&i_relay_message_execution_seed], bump, payer = depositor, space = IRelayMessageExecution::SIZE)]
+    pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
+    #[account(seeds = [&packet_seed], bump)]
+    pub packet_account: AccountLoader<'info, PacketAccount>,
+    #[account(mut)]
+    pub depositor: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+/// Set Fee Payer Dapp
+pub(crate) fn i_relay_message<'info>(
+    ctx: Context<IRelayMessage>,
+    _i_relay_message_execution_seed: Vec<u8>,
+    _packet_seed: Vec<u8>,
+    relay_data: RelayDataMessage,
+) -> Result<()> {
+    _is_in_limit(relay_data.amount)?;
+    let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution;
+    i_relay_message_execution.packet_pub_key = ctx.accounts.packet_account.key();
+    i_relay_message_execution.handler_account_pub_key = relay_data.handler_account;
+    i_relay_message_execution.handler_program_pub_key = relay_data.handler_program;
+    i_relay_message_execution.amount = relay_data.amount;
+    i_relay_message_execution.src_chain_id = relay_data.src_chain_id;
+    i_relay_message_execution.dst_token = relay_data.dst_token;
+    i_relay_message_execution.remaining_accounts_pub_keys =
+        ctx.remaining_accounts.iter().map(|acc| acc.key()).collect();
+    i_relay_message_execution.recipient = relay_data.recipient;
+    i_relay_message_execution.decimals = relay_data.decimals;
+    i_relay_message_execution.deposit_id = relay_data.deposit_id;
+    i_relay_message_execution.creator = ctx.accounts.depositor.key();
+    i_relay_message_execution.copied_till = 0;
+    i_relay_message_execution.msg_hash = relay_data.get_msg_hash(
+        ctx.program_id,
+        &ctx.accounts.asset_forwarder_account.key(),
+        ctx.remaining_accounts,
+    )?;
+    Ok(())
+}
+
+#[derive(Accounts)]
+#[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
+pub struct IRelayMessageAttachPacket<'info> {
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
+    #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
+    pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
+    #[account(seeds = [&packet_seed], bump)]
+    pub packet_account: AccountLoader<'info, PacketAccount>,
+}
+
+pub(crate) fn attach_i_relay_message(
+    ctx: Context<IRelayMessageAttachPacket>,
+    _i_relay_message_execution_seed: Vec<u8>,
+    _packet_seed: Vec<u8>,
+) -> Result<()> {
+    let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution;
+    if i_relay_message_execution.packet_pub_key != ctx.accounts.packet_account.key() {
+        return Err(AssetForwarderError::WrongAccountInfo.into());
+    }
+    let packet_account = &ctx.accounts.packet_account.load()?;
+    if i_relay_message_execution.copied_till as usize == packet_account.packet_len() {
+        return Err(AssetForwarderError::AlreadyCopied.into());
+    }
+    let mut to = CHUNK_LIMIT + i_relay_message_execution.copied_till as usize;
+    if to >= packet_account.packet_len() {
+        to = packet_account.packet_len();
+    }
+    let chunk_size = to - i_relay_message_execution.copied_till as usize;
+    let mut output = vec![0u8; 32 + chunk_size];
+    output[0..32].copy_from_slice(&i_relay_message_execution.msg_hash);
+    output[32..].copy_from_slice(
+        &packet_account.get_packet_slice(i_relay_message_execution.copied_till as usize, to),
+    );
+    i_relay_message_execution.msg_hash = _keccak256(&output);
+    i_relay_message_execution.copied_till = to as u64;
+    Ok(())
+}
+
 #[event_cpi]
 #[derive(Accounts)]
-#[instruction(packet_seed: Vec<u8>)]
-pub struct IRelayMessage<'info> {
+#[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
+pub struct CompleteIRelayMessage<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
-    #[account(seeds=[AUTHORITY], bump)]
-    pub authority: Account<'info, Balance>,
-    #[account(mut)]
-    ///CHECK: can be pda, or associate account
-    pub recipient: UncheckedAccount<'info>,
+    #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
+    pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
     #[account(mut, seeds = [&packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
-    /// CHECK: Each dapp account can be different storage structure
-    #[account(mut)]
-    pub handler_account: UncheckedAccount<'info>,
-    /// CHECK: Can have different program id
-    pub handler_program: UncheckedAccount<'info>,
+    #[account(seeds=[AUTHORITY], bump)]
+    pub authority: Account<'info, Balance>,
     #[account(mut)]
     pub depositor: Signer<'info>,
     #[account(
         mut,
         // associated_token::mint = mint,
         // associated_token::authority = depositor,
-        // token::token_program = token_program
+        token::token_program = token_program
     )]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    ///CHECK: can be pda, or associate account
+    #[account(mut)]
+    pub recipient: UncheckedAccount<'info>,
+    /// CHECK: Can have different program id
+    pub handler_program: UncheckedAccount<'info>,
+    /// CHECK: Each dapp account can be different storage structure
+    #[account(mut)]
+    pub handler_account: UncheckedAccount<'info>,
     #[account(mut)]
     pub mint: Option<InterfaceAccount<'info, Mint>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
@@ -45,51 +130,52 @@ pub struct IRelayMessage<'info> {
 }
 
 /// Set Fee Payer Dapp
-pub(crate) fn handle<'info>(
-    ctx: Context<'_, '_, '_, 'info, IRelayMessage<'info>>,
+pub(crate) fn complete_i_relay_message<'info>(
+    ctx: Context<'_, '_, '_, 'info, CompleteIRelayMessage<'info>>,
+    _i_relay_message_execution_seed: Vec<u8>,
     _packet_seed: Vec<u8>,
-    relay_data: RelayDataMessage,
 ) -> Result<()> {
-    let af_account = &mut ctx.accounts.asset_forwarder_account;
-    _is_in_limit(relay_data.amount)?;
-
-    let mint = ctx.accounts.mint.clone();
-    let dst_token = if mint.is_none() {
-        NATIVE_TOKEN.into()
-    } else {
-        mint.clone().unwrap().key()
-    };
-    let msg_hash = relay_data.get_msg_hash(
-        ctx.program_id,
-        &af_account.key(),
-        ctx.accounts.recipient.key,
-        &dst_token,
-        ctx.accounts.handler_program.key,
-        ctx.accounts.handler_account.key,
-    )?;
+    let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution;
+    if i_relay_message_execution.recipient != ctx.accounts.recipient.key()
+        || i_relay_message_execution.handler_account_pub_key != ctx.accounts.handler_account.key()
+        || i_relay_message_execution.handler_program_pub_key != ctx.accounts.handler_program.key()
+        || i_relay_message_execution.packet_pub_key != ctx.accounts.packet_account.key()
+        || i_relay_message_execution.copied_till
+            != ctx.accounts.packet_account.load()?.packet_len() as u64
+    {
+        return Err(AssetForwarderError::WrongAccountInfo.into());
+    }
+    let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
     // try to create pda, if exist it means i relay already handled
-    let (expected_pda, bump_seed) =
-        Pubkey::find_program_address(&[msg_hash.as_slice()], &ctx.program_id);
-    let res = Pubkey::create_program_address(&[msg_hash.as_slice(), &[bump_seed]], &ctx.program_id);
+    let (expected_pda, bump_seed) = Pubkey::find_program_address(
+        &[i_relay_message_execution.msg_hash.as_slice()],
+        &ctx.program_id,
+    );
+    let res = Pubkey::create_program_address(
+        &[i_relay_message_execution.msg_hash.as_slice(), &[bump_seed]],
+        &ctx.program_id,
+    );
     if res.is_err() {
         return Err(AssetForwarderError::IRelayAlreadyHandled.into());
     }
     if res.unwrap() != expected_pda {
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
-
-    if mint.is_none() {
+    if i_relay_message_execution.dst_token == Pubkey::from([0; 32]) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
             ctx.accounts.recipient.to_account_info(),
-            relay_data.amount,
+            i_relay_message_execution.amount,
             false,
         )?;
     } else {
         let token_program = ctx.accounts.token_program.clone().unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
+        if i_relay_message_execution.dst_token != mint.key() {
+            return Err(AssetForwarderError::WrongAccountInfo.into());
+        }
         let ctx: CpiContext<TransferChecked> = CpiContext::new(
             token_program.to_account_info(),
             TransferChecked {
@@ -99,10 +185,13 @@ pub(crate) fn handle<'info>(
                 mint: mint.to_account_info(),
             },
         );
-        transfer_checked(ctx, relay_data.amount, relay_data.decimals.unwrap())?;
+        transfer_checked(
+            ctx,
+            i_relay_message_execution.amount,
+            i_relay_message_execution.decimals.unwrap(),
+        )?;
     }
-    af_account.deposit_nonce = af_account.deposit_nonce + 1;
-
+    asset_forwarder_account.deposit_nonce = asset_forwarder_account.deposit_nonce + 1;
     let binding = [AUTHORITY, &[ctx.bumps.authority]];
     let binding = [binding.as_slice()];
     let signer_seeds = binding.as_slice();
@@ -118,10 +207,22 @@ pub(crate) fn handle<'info>(
             signer_seeds,
         );
     handle_message_ctx.remaining_accounts = ctx.remaining_accounts.into();
+    // By Default All Remaining Acoounts Should Be Writable and Not Signer
+    for idx in 0..handle_message_ctx.remaining_accounts.len() {
+        if handle_message_ctx.remaining_accounts[idx].is_signer {
+            handle_message_ctx.remaining_accounts[idx].is_signer = false;
+        }
+        if !handle_message_ctx.remaining_accounts[idx].is_writable
+            || ctx.remaining_accounts[idx].key()
+                != i_relay_message_execution.remaining_accounts_pub_keys[idx]
+        {
+            return Err(AssetForwarderError::WrongAccountInfo.into());
+        }
+    }
     let res = message_handler_interface::cpi::handle_message(
         handle_message_ctx,
-        dst_token,
-        relay_data.amount,
+        i_relay_message_execution.dst_token,
+        i_relay_message_execution.amount,
     );
     let mut exec_flag = true;
     let mut exec_data = vec![];
@@ -131,13 +232,13 @@ pub(crate) fn handle<'info>(
         exec_data = res.unwrap().get();
     }
     emit_cpi!(FundsPaidWithMessage {
-        message_hash: msg_hash,
+        message_hash: i_relay_message_execution.msg_hash,
         forwarder: ctx.accounts.depositor.key(),
-        nonce: af_account.deposit_nonce,
-        deposit_id: relay_data.deposit_id,
-        src_chain_id: af_account.chain_id.clone(),
-        dest_token: dst_token,
-        dest_amount: relay_data.amount,
+        nonce: asset_forwarder_account.deposit_nonce,
+        deposit_id: i_relay_message_execution.deposit_id,
+        src_chain_id: asset_forwarder_account.chain_id.clone(),
+        dest_token: i_relay_message_execution.dst_token,
+        dest_amount: i_relay_message_execution.amount,
         exec_data,
         exec_flag
     });

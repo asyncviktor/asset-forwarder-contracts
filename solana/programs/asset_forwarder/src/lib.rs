@@ -9,12 +9,12 @@ pub mod types;
 
 use anchor_lang::prelude::*;
 use anchor_lang::{
-    prelude::{Context, Pubkey},
+    prelude::Context,
     solana_program::{rent::Rent, sysvar::Sysvar},
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("2qqmHdRXrnpb2k9d8owJYxP7jByQM4YG3HuPgVxCAWya");
+declare_id!("Ga6xDt5zsY639Xtcwauvn5cLHv3DL1RpqrRraiGBJHiU");
 
 pub use _impl::*;
 pub use _internal::*;
@@ -88,12 +88,36 @@ pub mod asset_forwarder {
     }
 
     pub fn i_relay_message<'info>(
-        ctx: Context<'_, '_, '_, 'info, IRelayMessage<'info>>,
+        ctx: Context<IRelayMessage>,
+        i_relay_message_execution_seed: Vec<u8>,
         packet_seed: Vec<u8>,
         relay_data: RelayDataMessage,
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay_message::handle(ctx, packet_seed, relay_data)
+        i_relay_message::i_relay_message(
+            ctx,
+            i_relay_message_execution_seed,
+            packet_seed,
+            relay_data,
+        )
+    }
+
+    pub fn attach_i_relay_message(
+        ctx: Context<IRelayMessageAttachPacket>,
+        i_relay_message_execution_seed: Vec<u8>,
+        packet_seed: Vec<u8>,
+    ) -> Result<()> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_relay_message::attach_i_relay_message(ctx, i_relay_message_execution_seed, packet_seed)
+    }
+
+    pub fn complete_i_relay_message<'info>(
+        ctx: Context<'_, '_, '_, 'info, CompleteIRelayMessage<'info>>,
+        i_relay_message_execution_seed: Vec<u8>,
+        packet_seed: Vec<u8>,
+    ) -> Result<()> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_relay_message::complete_i_relay_message(ctx, i_relay_message_execution_seed, packet_seed)
     }
 
     pub fn i_receive(
@@ -105,6 +129,15 @@ pub mod asset_forwarder {
         i_receive::handle(ctx, request_sender, src_chain_id)
     }
 
+    pub fn rescue(
+        ctx: Context<Rescue>,
+        src_token: Pubkey,
+        amount: u64,
+        decimals: Option<u8>,
+    ) -> Result<()> {
+        rescue::handle(ctx, src_token, amount, decimals)
+    }
+
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// Setter
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -113,13 +146,15 @@ pub mod asset_forwarder {
         setter::set_gateway(ctx, gateway)
     }
 
-    pub fn rescue(
-        ctx: Context<Rescue>,
-        src_token: Pubkey,
-        amount: u64,
-        decimals: Option<u8>,
+    pub fn set_router_middleware_base(
+        ctx: Context<Setter>,
+        router_middleware_base: String,
     ) -> Result<()> {
-        rescue::handle(ctx, src_token, amount, decimals)
+        setter::set_router_middleware_base(ctx, router_middleware_base)
+    }
+
+    pub fn set_chain_id(ctx: Context<Setter>, chain_id: String) -> Result<()> {
+        setter::set_chain_id(ctx, chain_id)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -159,6 +194,27 @@ pub mod asset_forwarder {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    /// Getter
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    pub fn get_router_middleware_base(ctx: Context<Getter>) -> Result<Bytes32> {
+        Ok(ctx.accounts.asset_forwarder_account.router_middleware_base)
+    }
+
+    pub fn get_chain_id(ctx: Context<Getter>) -> Result<String> {
+        Ok(ctx.accounts.asset_forwarder_account.chain_id.clone())
+    }
+
+    pub fn get_gateway_authority(ctx: Context<Getter>) -> Result<Pubkey> {
+        Ok(ctx.accounts.asset_forwarder_account.gateway_authority)
+    }
+
+    pub fn get_deposit_nonce(ctx: Context<Getter>) -> Result<u128> {
+        Ok(ctx.accounts.asset_forwarder_account.deposit_nonce)
+    }
+    // get_execute_record, has_role [get_info_on_client_side]
+
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// CRUD: ARGS ACCOUNT
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -179,5 +235,12 @@ pub mod asset_forwarder {
 
     pub fn delete_packet_account(ctx: Context<DeletePacketAccount>, seed: Vec<u8>) -> Result<()> {
         args_account::delete_packet_account(ctx, seed)
+    }
+
+    pub fn delete_i_relay_message_execution(
+        ctx: Context<DeleteIRelayMessageExecution>,
+        seed: Vec<u8>,
+    ) -> Result<()> {
+        Ok(())
     }
 }

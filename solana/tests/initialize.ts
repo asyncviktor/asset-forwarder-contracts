@@ -6,6 +6,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   createAssociatedTokenAccountInstruction,
 } from "@solana/spl-token";
+import { ethers } from "ethers";
 
 export const initializeTests = async (
   testClient: TestClient,

@@ -40,7 +40,7 @@ pub struct IDepositMessage<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle(
+pub(crate) fn handle(
     ctx: Context<IDepositMessage>,
     _packet_seed: Vec<u8>,
     deposit_data: DepositData,

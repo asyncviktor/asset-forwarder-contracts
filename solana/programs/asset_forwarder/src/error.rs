@@ -83,6 +83,10 @@ pub enum AssetForwarderError {
     DecodeError,
     #[msg("only creator")]
     OnlyCreator,
+    #[msg("wrong account info")]
+    WrongAccountInfo,
+    #[msg("already copied")]
+    AlreadyCopied,
 }
 
 #[error_code]

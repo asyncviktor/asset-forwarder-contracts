@@ -32,7 +32,7 @@ pub struct IDepositInfo<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle(
+pub(crate) fn handle(
     ctx: Context<IDepositInfo>,
     src_token: Pubkey,
     fee_amount: u64,
