@@ -12,10 +12,11 @@ import {
   ss558AccountIdToHexEncodedString,
 } from "./utils";
 import { KeyringPair } from "@polkadot/keyring/types";
+import { ethers } from "ethers";
 
 require("dotenv").config();
 
-// ts-node ./scripts/deploy.ts --args "aleph-testnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,5CGtWsjqiJF6RTojLB7XcHQb6XdZUPfXUPCbS5AC8rz9DGyF" --net aleph-testnet
+// ts-node ./scripts/deploy.ts --args "aleph-testnet,router_9625-1,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,5CGtWsjqiJF6RTojLB7XcHQb6XdZUPfXUPCbS5AC8rz9DGyF" --net aleph-testnet
 async function main() {
   const store = new DeploymentStore();
   let { net, env, contract, args } = parseCommandLineArgs();
@@ -45,10 +46,11 @@ async function main() {
   let factory: any;
   const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
   if (contract == "asset_forwarder") {
-    if (cargs.length != 3)
+    if (cargs.length != 4)
       throw new Error(
-        `Pass contract args as --args "chain_id,router_middleware_base,gateway"`
+        `Pass contract args as --args "chain_id,router_chain_id,router_middleware_base,gateway"`
       );
+    cargs[1] = Array.from(ethers.toUtf8Bytes(cargs[1]));
     factory = new AssetForwarder_factory(api, deployer);
   }
 
@@ -56,7 +58,6 @@ async function main() {
     //❯ ts-node ./scripts/deploy.ts --contract "token" --args "Route,Route,18" --net aleph-testnet
     if (cargs.length != 3)
       throw new Error(`Pass contract args as --args "name,symbol,decimal"`);
-    cargs.push(deployer.address);
     cargs.push("1000000000");
     factory = new Token_factory(api, deployer);
   }

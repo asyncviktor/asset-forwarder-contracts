@@ -7,7 +7,6 @@ mod tests {
 
     use ink::prelude::string::String as InkString;
     use ink::prelude::vec::Vec as InkVec;
-    use scale::Encode;
 
     /// We test if the default constructor does its job.
     #[ink::test]

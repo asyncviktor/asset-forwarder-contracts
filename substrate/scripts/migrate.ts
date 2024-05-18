@@ -59,7 +59,7 @@ async function main() {
       break;
   }
 
-  const tx = await instance.tx.setCode(hash);
+  const tx = await instance.tx.setCodeHash(hash);
   console.log(
     `Contract Upgraded | TxHash: `,
     tx.txHash,

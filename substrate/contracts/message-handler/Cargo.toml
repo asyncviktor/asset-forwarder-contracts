@@ -7,26 +7,23 @@ description = "Sample Message Handler Contract implementation for the substrate 
 repository = "https://github.com/router-protocol/asset-forwarder-contracts.git"
 
 [dependencies]
-ink = { version = "4.3", default-features = false }
-scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
-    "derive",
-] }
-scale-info = { version = "2.6", default-features = false, features = [
-    "derive",
-], optional = true }
+ink = { version = "5.0.0", default-features = false }
 ethabi = { version = "18.0.0", default-features = false }
 hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
-
-[dev-dependencies]
-ink_e2e = "4.2.0"
-
+message_handler_trait = { path = "./../../traits/message-handler", default-features = false, features = [
+    "ink-as-dependency",
+] }
+asset_forwarder = { path = "./../asset-forwarder", default-features = false, features = [
+    "asset-forwarder-trait",
+    "ink-as-dependency",
+] }
 
 [lib]
 path = "src/lib.rs"
 
 [features]
 default = ["std"]
-std = ["ink/std", "scale/std", "scale-info/std"]
+std = ["ink/std", "message_handler_trait/std", "asset_forwarder/std"]
 ink-as-dependency = []
 
 [profile.release]

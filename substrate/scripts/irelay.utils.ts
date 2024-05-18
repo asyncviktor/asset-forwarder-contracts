@@ -59,7 +59,10 @@ export async function irelay(
   console.log(tx.events[0]);
 
   // assert event
-  assert(tx.events[0].name == "FundsPaid", "tx.events[0].name == FundsPaid");
+  assert(
+    tx.events[0].name == "asset_forwarder::asset_forwarder::FundsPaid",
+    "tx.events[0].name == asset_forwarder::asset_forwarder::FundsPaid"
+  );
   const args = tx.events[0].args;
   assert(
     args.forwarder == account.address,
@@ -150,8 +153,9 @@ export async function irelay_with_message(
 
   // assert event
   assert(
-    tx.events[0].name == "FundsPaidWithMessage",
-    "tx.events[0].name == FundsPaidWithMessage"
+    tx.events[0].name ==
+      "asset_forwarder::asset_forwarder::FundsPaidWithMessage",
+    "tx.events[0].name == asset_forwarder::asset_forwarder::FundsPaidWithMessage"
   );
   const args = tx.events[0].args;
   assert(
