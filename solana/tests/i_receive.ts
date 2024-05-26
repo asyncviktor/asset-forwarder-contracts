@@ -28,7 +28,7 @@ export const iReceiveTests = async (testClient: TestClient) => {
     await transferSOL(
       testClient.provider,
       testClient.deployer,
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       100
     );
     const beforeBalance = await testClient.provider.connection.getBalance(
@@ -49,11 +49,6 @@ export const iReceiveTests = async (testClient: TestClient) => {
       })
       .signers([testClient.deployer])
       .remainingAccounts([
-        {
-          pubkey: testClient.assetForwarderVaultAccount,
-          isSigner: false,
-          isWritable: true,
-        },
         {
           pubkey: testClient.recipient.publicKey,
           isSigner: false,
@@ -95,7 +90,7 @@ export const iReceiveTests = async (testClient: TestClient) => {
       testClient.provider.connection,
       testClient.deployer,
       tokenInfo.deployerAssociatePda,
-      tokenInfo.vaultAssociatePda,
+      tokenInfo.assetForwarderAssociatePda,
       testClient.deployer,
       splToken.amount,
       [testClient.deployer],
@@ -120,11 +115,6 @@ export const iReceiveTests = async (testClient: TestClient) => {
       .signers([testClient.deployer])
       .remainingAccounts([
         {
-          pubkey: testClient.assetForwarderVaultAccount,
-          isSigner: false,
-          isWritable: true,
-        },
-        {
           pubkey: recipientAssociateAccount.address,
           isSigner: false,
           isWritable: true,
@@ -135,7 +125,7 @@ export const iReceiveTests = async (testClient: TestClient) => {
           isWritable: true,
         },
         {
-          pubkey: tokenInfo.vaultAssociatePda,
+          pubkey: tokenInfo.assetForwarderAssociatePda,
           isSigner: false,
           isWritable: true,
         },

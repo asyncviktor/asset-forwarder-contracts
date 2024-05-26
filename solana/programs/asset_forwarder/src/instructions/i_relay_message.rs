@@ -1,5 +1,5 @@
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, Balance, FundsPaidWithMessage,
+    AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaidWithMessage,
     IRelayMessageExecution, PacketAccount, RelayDataMessage, _is_in_limit, _keccak256,
     _transfer_native_from, ASSET_FORWARDER, AUTHORITY, CHUNK_LIMIT,
 };
@@ -13,7 +13,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 #[derive(Accounts)]
 #[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
 pub struct IRelayMessage<'info> {
-    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
     #[account(init, seeds=[&i_relay_message_execution_seed], bump, payer = depositor, space = IRelayMessageExecution::SIZE)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
@@ -57,7 +57,7 @@ pub(crate) fn i_relay_message<'info>(
 #[derive(Accounts)]
 #[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
 pub struct IRelayMessageAttachPacket<'info> {
-    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
     #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
@@ -97,14 +97,14 @@ pub(crate) fn attach_i_relay_message(
 #[derive(Accounts)]
 #[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
 pub struct CompleteIRelayMessage<'info> {
-    #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
     #[account(mut, seeds = [&packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(seeds=[AUTHORITY], bump)]
-    pub authority: Account<'info, Balance>,
+    pub authority: Account<'info, EmptyAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
     #[account(

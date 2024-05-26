@@ -14,7 +14,7 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("Ga6xDt5zsY639Xtcwauvn5cLHv3DL1RpqrRraiGBJHiU");
+declare_id!("WLTEvSAjaBmDtYA7SLibCF8YBYBu3zLCSnHqWzRwf8h");
 
 pub use _impl::*;
 pub use _internal::*;
@@ -120,8 +120,8 @@ pub mod asset_forwarder {
         i_relay_message::complete_i_relay_message(ctx, i_relay_message_execution_seed, packet_seed)
     }
 
-    pub fn i_receive(
-        ctx: Context<IReceive>,
+    pub fn i_receive<'info>(
+        ctx: Context<'_, '_, '_, 'info, IReceive<'info>>,
         request_sender: String,
         src_chain_id: String,
     ) -> Result<Vec<u8>> {

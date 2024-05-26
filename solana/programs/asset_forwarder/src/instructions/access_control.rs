@@ -1,5 +1,5 @@
 use crate::constants::ADMIN;
-use crate::state::RoleAccount;
+use crate::state::EmptyAccount;
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -13,19 +13,19 @@ pub struct GrantRole<'info> {
         ],
         bump
     )]
-    pub admin_pda_account: Account<'info, RoleAccount>,
+    pub admin_pda_account: Account<'info, EmptyAccount>,
     // If Already Exist Then It Will Through Error While Initializing
     #[account(
         init,
         payer = signer,
-        space= RoleAccount::SIZE,
+        space= EmptyAccount::SIZE,
         seeds = [
             role.as_bytes(),
             grantee_pub_key.to_bytes().as_ref()
         ],
         bump
     )]
-    pub grantee_role_account: Account<'info, RoleAccount>,
+    pub grantee_role_account: Account<'info, EmptyAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
@@ -46,7 +46,7 @@ pub struct RevokeRole<'info> {
         ],
         bump
     )]
-    pub admin_pda_account: Account<'info, RoleAccount>,
+    pub admin_pda_account: Account<'info, EmptyAccount>,
     // If Already Exist Then It Will Through Error While Initializing
     #[account(
         mut,
@@ -57,7 +57,7 @@ pub struct RevokeRole<'info> {
         bump,
         close = recipient
     )]
-    pub revokee_role_account: Account<'info, RoleAccount>,
+    pub revokee_role_account: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,
 }
 

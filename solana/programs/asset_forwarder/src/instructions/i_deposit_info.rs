@@ -1,6 +1,6 @@
 use crate::{
-    AssetForwarderAccount, Balance, DepositInfoUpdate, _is_in_limit, _is_native,
-    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, VAULT,
+    AssetForwarderAccount, DepositInfoUpdate, _is_in_limit, _is_native, _transfer_native_from,
+    _transfer_token_from, ASSET_FORWARDER,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -15,16 +15,13 @@ pub struct IDepositInfo<'info> {
     pub depositor: Signer<'info>,
     #[account(mut)]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    /// CHECK: will have to move it to sysyem account, authority key
-    #[account(mut, seeds= [VAULT], bump = asset_forwarder_account.vault_bump)]
-    pub vault: Option<Account<'info, Balance>>,
     #[account(
         mut,
         // associated_token::mint = mint,
         // associated_token::authority = vault,
         // token::token_program = token_program
     )]
-    pub vault_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut)]
     pub mint: Option<InterfaceAccount<'info, Mint>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
@@ -54,24 +51,27 @@ pub(crate) fn handle(
         return Ok(af_account.deposit_nonce);
     }
     _is_in_limit(fee_amount)?;
-    let vault = &ctx.accounts.vault.clone().unwrap();
     if _is_native(src_token) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
-            vault.to_account_info(),
+            af_account.to_account_info(),
             fee_amount,
             false,
         )?;
     } else {
         let depositor_associate_token = &ctx.accounts.depositor_associate_token.clone().unwrap();
         let token_program: Interface<TokenInterface> = ctx.accounts.token_program.clone().unwrap();
-        let vault_associate_token = ctx.accounts.vault_associate_token.clone().unwrap();
+        let asset_forwarder_associate_token = ctx
+            .accounts
+            .asset_forwarder_associate_token
+            .clone()
+            .unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
         _transfer_token_from(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),
-            vault_associate_token.to_account_info(),
+            asset_forwarder_associate_token.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
             mint.to_account_info(),
             fee_amount,

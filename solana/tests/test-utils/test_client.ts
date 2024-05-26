@@ -68,7 +68,7 @@ interface Token {
   deployerAssociatePda: PublicKey;
   mintKeyPair: Keypair;
   isMintable: boolean;
-  vaultAssociatePda: PublicKey;
+  assetForwarderAssociatePda: PublicKey;
 }
 
 export class TestClient {
@@ -84,7 +84,6 @@ export class TestClient {
   //SEEDS
   authoritySeed = anchor.utils.bytes.utf8.encode("authority");
   eventAuthoritySeed = anchor.utils.bytes.utf8.encode("__event_authority");
-  assetForwarderVaultSeed = anchor.utils.bytes.utf8.encode("vault");
   assetForwarderSeed = anchor.utils.bytes.utf8.encode("asset_forwarder");
   messageHandlerAccountSeed = anchor.utils.bytes.utf8.encode("message_handler");
 
@@ -107,7 +106,6 @@ export class TestClient {
   asmAccount: PublicKey;
   gatewayEventAuthorityAccount: PublicKey;
   assetForwarderAuthorityAccount: PublicKey;
-  assetForwarderVaultAccount: PublicKey;
   assetForwarderEventAuthorityAccount: PublicKey;
   assetForwarderAccount: PublicKey;
   messageHandlerAccount: PublicKey;
@@ -132,11 +130,6 @@ export class TestClient {
     this.recipient = anchor.web3.Keypair.generate();
 
     // asset-forwarder
-    [this.assetForwarderVaultAccount] =
-      anchor.web3.PublicKey.findProgramAddressSync(
-        [this.assetForwarderVaultSeed],
-        this.asset_forwarder_program.programId
-      );
     [this.assetForwarderAuthorityAccount] =
       anchor.web3.PublicKey.findProgramAddressSync(
         [this.authoritySeed],
@@ -176,9 +169,9 @@ export class TestClient {
       decimal,
       isMintable: false,
       deployerAssociatePda: new PublicKey(0),
-      vaultAssociatePda: getAssociatedTokenAddressSync(
+      assetForwarderAssociatePda: getAssociatedTokenAddressSync(
         mintKeyPair.publicKey,
-        this.assetForwarderVaultAccount,
+        this.assetForwarderAccount,
         true,
         TOKEN_2022_PROGRAM_ID,
         ASSOCIATED_TOKEN_PROGRAM_ID
@@ -325,7 +318,6 @@ export class TestClient {
       .accounts({
         assetForwarderAccount: this.assetForwarderAccount,
         signer: this.deployer.publicKey,
-        vault: this.assetForwarderVaultAccount,
         authority: this.assetForwarderAuthorityAccount,
         adminPdaAccount: this.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,

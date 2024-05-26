@@ -1,59 +1,12 @@
 import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { AssetForwarder } from "../target/types/asset_forwarder";
-import { MessageHandler } from "../target/types/message_handler";
-import { ADMIN, PAUSER, RESOURCE_SETTER, getPayer } from "./utils";
-import { ethers } from "ethers";
+import { SystemProgram, PublicKey } from "@solana/web3.js";
 import {
-  Keypair,
-  Transaction,
-  LAMPORTS_PER_SOL,
-  sendAndConfirmTransaction,
-  SystemProgram,
-  Account,
-  PublicKey,
-} from "@solana/web3.js";
-import {
-  ExtensionType,
-  createInitializeMintInstruction,
-  createInitializePermanentDelegateInstruction,
-  mintTo,
-  createAccount,
-  getMintLen,
   TOKEN_2022_PROGRAM_ID,
-  createMint,
-  getAccount,
-  createAssociatedTokenAccount,
-  TYPE_SIZE,
-  LENGTH_SIZE,
-  createInitializeMetadataPointerInstruction,
-  createAssociatedTokenAccountInstruction,
-  getTokenMetadata,
-  getOrCreateAssociatedTokenAccount,
-  getMint,
-  getAssociatedTokenAddressSync,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approve,
-  approveChecked,
-  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { BorshCoder, EventParser, web3 } from "@coral-xyz/anchor";
-import type { TokenMetadata } from "@solana/spl-token-metadata";
-import {
-  createInitializeInstruction,
-  pack,
-  createUpdateFieldInstruction,
-  createRemoveKeyInstruction,
-} from "@solana/spl-token-metadata";
 import { BN, min } from "bn.js";
 import assert from "assert";
-import { requestAndConfirmAirdrop } from "@solana-developers/helpers";
 import { TestClient } from "./test-utils/test_client";
-
-const CHAIN_ID = "CHAIN_ID";
-const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
-const MAX_APPROVAL = new anchor.BN("100000000000000000000000000000");
-const USDC_DATA_FEE = new anchor.BN(10000000);
 
 export const iDepositInfoTests = async (testClient: TestClient) => {
   it("i_deposit_info_with_withdraw", async () => {
@@ -64,8 +17,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
         depositorAssociateToken: null,
-        vault: null,
-        vaultAssociateToken: null,
+        assetForwarderAssociateToken: null,
         mint: null,
         tokenProgram: null,
         associatedTokenProgram: null,
@@ -85,7 +37,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
 
   it("i_deposit_info_with_native_fee", async () => {
     const beforeBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     let deposit_id = new anchor.BN(1);
@@ -97,8 +49,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
         depositorAssociateToken: null,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssociateToken: null,
+        assetForwarderAssociateToken: null,
         mint: null,
         tokenProgram: null,
         associatedTokenProgram: null,
@@ -115,7 +66,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
     );
     console.log(iDepositInfoEvent);
     const afterBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     assert(beforeBalance + fee_amount.toNumber() == afterBalance);
@@ -127,7 +78,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
       tokenInfo.deployerAssociatePda
     );
     const beforeVaultBalance = await testClient.tokenBalance(
-      tokenInfo.vaultAssociatePda
+      tokenInfo.assetForwarderAssociatePda
     );
     let deposit_id = new anchor.BN(1);
     let fee_amount = new anchor.BN(1000);
@@ -135,7 +86,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
       tokenInfo.mint,
       "USDT",
       fee_amount,
-      testClient.assetForwarderVaultAccount
+      testClient.assetForwarderAccount
     );
     const signature = await testClient.asset_forwarder_program.methods
       .iDepositInfo(
@@ -149,8 +100,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
         depositorAssociateToken: tokenInfo.deployerAssociatePda,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssociateToken: tokenInfo.vaultAssociatePda,
+        assetForwarderAssociateToken: tokenInfo.assetForwarderAssociatePda,
         mint: tokenInfo.mint,
         tokenProgram: TOKEN_2022_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -170,7 +120,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
       tokenInfo.deployerAssociatePda
     );
     const afterVaultBalance = await testClient.tokenBalance(
-      tokenInfo.vaultAssociatePda
+      tokenInfo.assetForwarderAssociatePda
     );
     assert(beforeDeployerBalance.sub(fee_amount).eq(afterDeployerBalance));
     assert(beforeVaultBalance.add(fee_amount).eq(afterVaultBalance));

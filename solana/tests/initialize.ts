@@ -40,14 +40,14 @@ export const initializeTests = async (
     );
   });
 
-  it("create asset forwarder vault token address", async () => {
+  it("create asset forwarder associate token address", async () => {
     const transaction = new Transaction();
     Object.keys(testClient.tokens).map(async (symbol) => {
       transaction.add(
         createAssociatedTokenAccountInstruction(
           testClient.deployer.publicKey,
-          testClient.tokens[symbol].vaultAssociatePda,
-          testClient.assetForwarderVaultAccount,
+          testClient.tokens[symbol].assetForwarderAssociatePda,
+          testClient.assetForwarderAccount,
           testClient.tokens[symbol].mint,
           TOKEN_2022_PROGRAM_ID,
           ASSOCIATED_TOKEN_PROGRAM_ID

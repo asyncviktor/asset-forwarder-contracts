@@ -78,7 +78,7 @@ export const iDepositTests = async (testClient: TestClient) => {
       tokenInfo.mint,
       "USDT",
       depositData.amount,
-      testClient.assetForwarderVaultAccount
+      testClient.assetForwarderAccount
     );
     const dst_token = Buffer.from("dst_token");
     const recipient = Buffer.from("recipient");
@@ -88,8 +88,7 @@ export const iDepositTests = async (testClient: TestClient) => {
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
         depositorAssociateToken: tokenInfo.deployerAssociatePda,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssociateToken: tokenInfo.vaultAssociatePda,
+        assetForwarderAssociateToken: tokenInfo.assetForwarderAssociatePda,
         mint: tokenInfo.mint,
         tokenProgram: TOKEN_2022_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -115,7 +114,7 @@ export const iDepositTests = async (testClient: TestClient) => {
 
   it("i_deposit_native_from_asset_forwarder", async () => {
     const beforeBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     const depositData = {
@@ -139,8 +138,7 @@ export const iDepositTests = async (testClient: TestClient) => {
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
         depositorAssociateToken: null,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssociateToken: null,
+        assetForwarderAssociateToken: null,
         mint: null,
         tokenProgram: null,
         associatedTokenProgram: null,
@@ -157,7 +155,7 @@ export const iDepositTests = async (testClient: TestClient) => {
     );
     console.log(fundDepositedEvent);
     const afterBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     assert(beforeBalance + depositData.amount.toNumber() == afterBalance);

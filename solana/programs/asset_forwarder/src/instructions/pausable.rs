@@ -1,5 +1,5 @@
 use crate::constants::{ASSET_FORWARDER, PAUSER};
-use crate::{AssetForwarderAccount, RoleAccount, _when_not_pause, _when_pause};
+use crate::{AssetForwarderAccount, EmptyAccount, _when_not_pause, _when_pause};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -18,7 +18,7 @@ pub struct Pauseable<'info> {
         ],
         bump
     )]
-    pub pauser_pda_account: Account<'info, RoleAccount>,
+    pub pauser_pda_account: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,
 }
 

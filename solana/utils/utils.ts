@@ -153,7 +153,6 @@ export const AssetForwarderAccountSeed =
 export const AuthoritySeed = anchor.utils.bytes.utf8.encode("authority");
 export const EventAuthoritySeed =
   anchor.utils.bytes.utf8.encode("__event_authority");
-export const AssetForwarderVaultSeed = anchor.utils.bytes.utf8.encode("vault");
 export const MessageHandlerSeed =
   anchor.utils.bytes.utf8.encode("message_handler");
 
@@ -172,7 +171,6 @@ export type AssetForwarderPdas = {
   assetForwarderAccount: PDA;
   assetForwarderAuthority: PDA;
   eventAuthority: PDA;
-  assetForwarderVaultAccount: PDA;
 };
 
 export type MessageHandlerPdas = {
@@ -231,11 +229,6 @@ export function getAssetForwarderPdas(
     [EventAuthoritySeed],
     program.programId
   );
-  const assetForwarderVaultAccount =
-    anchor.web3.PublicKey.findProgramAddressSync(
-      [AssetForwarderVaultSeed],
-      program.programId
-    );
   return {
     assetForwarderAccount: {
       account: assetForwarderAccount[0],
@@ -248,10 +241,6 @@ export function getAssetForwarderPdas(
     eventAuthority: {
       account: eventAuthority[0],
       bump: eventAuthority[1],
-    },
-    assetForwarderVaultAccount: {
-      account: assetForwarderVaultAccount[0],
-      bump: assetForwarderVaultAccount[1],
     },
   };
 }

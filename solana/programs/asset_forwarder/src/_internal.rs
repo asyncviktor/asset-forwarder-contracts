@@ -1,5 +1,7 @@
 use crate::state::AssetForwarderAccount;
-use crate::{AssetForwarderError, Bytes32, PausableError, MAX_TRANSFER_SIZE, NATIVE_TOKEN, VAULT};
+use crate::{
+    AssetForwarderError, Bytes32, PausableError, ASSET_FORWARDER, MAX_TRANSFER_SIZE, NATIVE_TOKEN,
+};
 use anchor_lang::accounts::account::Account;
 use anchor_lang::{
     context::CpiContext,
@@ -54,7 +56,7 @@ pub(crate) fn _transfer_token_from_pda<'info>(
     amount: u64,
     decimals: u8,
 ) -> Result<(), Error> {
-    let binding = [VAULT, &[authority_bump]];
+    let binding = [ASSET_FORWARDER, &[authority_bump]];
     let binding = [binding.as_slice()];
     let signer_seeds = binding.as_slice();
     let ctx = CpiContext::new_with_signer(

@@ -1,10 +1,10 @@
 use crate::constants::{ASSET_FORWARDER, RESOURCE_SETTER};
-use crate::{AssetForwarderAccount, RoleAccount, _keccak256};
+use crate::{AssetForwarderAccount, EmptyAccount, _keccak256};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Setter<'info> {
-    #[account(mut, seeds = [ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(mut, seeds = [ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -16,7 +16,7 @@ pub struct Setter<'info> {
         ],
         bump
     )]
-    resource_setter_account: Account<'info, RoleAccount>,
+    resource_setter_account: Account<'info, EmptyAccount>,
 }
 
 pub(crate) fn set_gateway(ctx: Context<Setter>, gateway: Pubkey) -> Result<()> {
@@ -40,6 +40,6 @@ pub(crate) fn set_router_middleware_base(
 
 #[derive(Accounts)]
 pub struct Getter<'info> {
-    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
 }

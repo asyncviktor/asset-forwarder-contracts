@@ -79,7 +79,7 @@ export const rescueTests = async (testClient: TestClient) => {
       testClient.provider.connection,
       testClient.deployer,
       tokenInfo.deployerAssociatePda,
-      tokenInfo.vaultAssociatePda,
+      tokenInfo.assetForwarderAssociatePda,
       testClient.deployer,
       amount.toNumber(),
       [testClient.deployer],
@@ -90,7 +90,7 @@ export const rescueTests = async (testClient: TestClient) => {
       recipientAssociateAccount.address
     );
     const beforeVaultBalance = await testClient.tokenBalance(
-      tokenInfo.vaultAssociatePda
+      tokenInfo.assetForwarderAssociatePda
     );
     await testClient.asset_forwarder_program.methods
       .rescue(tokenInfo.mint, amount, tokenInfo.decimal)
@@ -102,8 +102,7 @@ export const rescueTests = async (testClient: TestClient) => {
         mint: tokenInfo.mint,
         tokenProgram: TOKEN_2022_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssosicateToken: tokenInfo.vaultAssociatePda,
+        assetForwarderAssociateToken: tokenInfo.assetForwarderAssociatePda,
         adminPdaAccount: testClient.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,
       })
@@ -115,7 +114,7 @@ export const rescueTests = async (testClient: TestClient) => {
       recipientAssociateAccount.address
     );
     const afterVaultBalance = await testClient.tokenBalance(
-      tokenInfo.vaultAssociatePda
+      tokenInfo.assetForwarderAssociatePda
     );
     assert(beforeBalance.add(new anchor.BN(amount)).eq(afterBalance));
     assert(beforeVaultBalance.sub(new anchor.BN(amount)).eq(afterVaultBalance));
@@ -125,7 +124,7 @@ export const rescueTests = async (testClient: TestClient) => {
     await transferSOL(
       testClient.provider,
       testClient.deployer,
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       100
     );
     await transferSOL(
@@ -140,7 +139,7 @@ export const rescueTests = async (testClient: TestClient) => {
         { "commitment": "confirmed" }
       );
     const beforeVaultBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     let amount = new anchor.BN(1);
@@ -154,8 +153,7 @@ export const rescueTests = async (testClient: TestClient) => {
         mint: null,
         tokenProgram: null,
         associatedTokenProgram: null,
-        vault: testClient.assetForwarderVaultAccount,
-        vaultAssosicateToken: null,
+        assetForwarderAssociateToken: null,
         adminPdaAccount: testClient.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,
       })
@@ -169,7 +167,7 @@ export const rescueTests = async (testClient: TestClient) => {
         { "commitment": "confirmed" }
       );
     const afterVaultBalance = await testClient.provider.connection.getBalance(
-      testClient.assetForwarderVaultAccount,
+      testClient.assetForwarderAccount,
       { "commitment": "confirmed" }
     );
     assert(beforeRecipientBalance + amount.toNumber() == afterRecipientBalance);

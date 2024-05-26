@@ -9,7 +9,7 @@ use gateway::PacketAccount;
 // https://solana.stackexchange.com/questions/4481/error-processing-instruction-0-sum-of-account-balances-before-and-after-instruc
 #[derive(Accounts)]
 pub struct IReceive<'info> {
-    #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.asset_forwarder_bump)]
+    #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account()]
     pub packet_account: AccountLoader<'info, PacketAccount>,
@@ -20,8 +20,8 @@ pub struct IReceive<'info> {
 }
 
 //TODO: validate pda, recipient associate account, also vault_account
-pub(crate) fn handle(
-    ctx: Context<IReceive>,
+pub(crate) fn handle<'info>(
+    ctx: Context<'_, '_, '_, 'info, IReceive<'info>>,
     request_sender: String,
     src_chain_id: String,
 ) -> Result<Vec<u8>> {
@@ -32,7 +32,7 @@ pub(crate) fn handle(
     }
     let packet_account = &ctx.accounts.packet_account.load()?;
     let remaining_accounts = ctx.remaining_accounts;
-    let mut idx = 1;
+    let mut idx = 0;
     let mut offset = 0;
     while idx < remaining_accounts.len() {
         let recipient_account = remaining_accounts[idx].to_account_info();
@@ -51,18 +51,18 @@ pub(crate) fn handle(
         );
         offset += 8;
         if is_native {
-            let vault_account = remaining_accounts[0].to_account_info();
-            if vault_account.lamports() < amount {
+            let asset_forwarder_info = af_account.to_account_info();
+            if asset_forwarder_info.lamports() < amount {
                 return Err(AssetForwarderError::InsufficientBalance.into());
             }
-            **vault_account.try_borrow_mut_lamports()? -= amount;
+            **asset_forwarder_info.try_borrow_mut_lamports()? -= amount;
             **recipient_account
                 .to_account_info()
                 .try_borrow_mut_lamports()? += amount;
             idx += 1;
         } else {
             let token_program = remaining_accounts[idx + 1].to_account_info();
-            let vault_associate_token = remaining_accounts[idx + 2].to_account_info();
+            let asset_forwarder_associate_token = remaining_accounts[idx + 2].to_account_info();
             let mint = remaining_accounts[idx + 3].to_account_info();
             let decimals = u8::from_le_bytes(
                 packet_account
@@ -73,10 +73,10 @@ pub(crate) fn handle(
             offset += 1;
             _transfer_token_from_pda(
                 token_program.to_account_info(),
-                vault_associate_token.to_account_info(),
+                asset_forwarder_associate_token.to_account_info(),
                 recipient_account.to_account_info(),
-                remaining_accounts[0].to_account_info(),
-                af_account.vault_bump,
+                af_account.to_account_info(),
+                af_account.self_bump,
                 mint.to_account_info(),
                 amount,
                 decimals,

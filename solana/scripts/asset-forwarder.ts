@@ -56,7 +56,7 @@ export async function ifn() {
       case "i_relay":
         await i_relay(client);
         break;
-      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay_message" --net testnet
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay_message" --net solana-devnet
       case "i_relay_message":
         await i_relay_message(client);
         break;

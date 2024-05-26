@@ -15,36 +15,19 @@ pub struct AssetForwarderAccount {
     // bool suggesting if the contract is paused
     pub paused: bool,
     pub authority_bump: u8,
-    pub vault_bump: u8,
-    pub asset_forwarder_bump: u8,
+    pub self_bump: u8,
 }
 
 impl AssetForwarderAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 44 + 32 + 32 + 16 + 1 + (3 * 1);
+    pub const SIZE: usize = 8 + 44 + 32 + 32 + 16 + 1 + (2 * 1);
 }
 
 #[account]
-pub struct State {}
+pub struct EmptyAccount {}
 
-impl State {
+impl EmptyAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8;
-}
-
-#[account]
-pub struct Balance {}
-
-impl Balance {
-    // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8;
-}
-
-#[account]
-#[derive(Default)]
-pub struct RoleAccount {}
-
-impl RoleAccount {
     pub const SIZE: usize = 8;
 }
 
@@ -54,14 +37,6 @@ pub struct MessageSentEventData {}
 
 impl MessageSentEventData {
     pub const SIZE: usize = 8 + 100;
-}
-
-#[account]
-pub struct MessageHashBin {}
-
-impl MessageHashBin {
-    // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8;
 }
 
 #[account(zero_copy)]

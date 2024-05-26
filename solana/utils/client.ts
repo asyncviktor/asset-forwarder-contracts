@@ -497,7 +497,6 @@ export class Client extends ArgsClient {
         assetForwarderAccount:
           this.assetForwarderPdas.assetForwarderAccount.account,
         signer: this.deployer.publicKey,
-        vault: this.assetForwarderPdas.assetForwarderVaultAccount.account,
         authority: this.assetForwarderPdas.assetForwarderAuthority.account,
         adminPdaAccount: this.assetForwarderDeployerRoleAccount.admin.account,
         systemProgram: SystemProgram.programId,
@@ -583,12 +582,11 @@ export class Client extends ArgsClient {
               )
             ).address
           : null,
-        vault: this.assetForwarderPdas.assetForwarderVaultAccount.account,
-        vaultAssociateToken: !isNative
+        assetForwarderAssociateToken: !isNative
           ? (
               await this.getOrCreateAssociatedTokenAccount(
                 depositData.srcToken,
-                this.assetForwarderPdas.assetForwarderVaultAccount.account
+                this.assetForwarderPdas.assetForwarderAccount.account
               )
             ).address
           : null,
@@ -641,12 +639,11 @@ export class Client extends ArgsClient {
               )
             ).address
           : null,
-        vault: this.assetForwarderPdas.assetForwarderVaultAccount.account,
-        vaultAssociateToken: !isNative
+        assetForwarderAssociateToken: !isNative
           ? (
               await this.getOrCreateAssociatedTokenAccount(
                 depositData.srcToken,
-                this.assetForwarderPdas.assetForwarderVaultAccount.account
+                this.assetForwarderPdas.assetForwarderAccount.account
               )
             ).address
           : null,
