@@ -1,4 +1,6 @@
 
+use std::cell::RefMut;
+
 use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount};
 use anchor_lang::prelude::*;
 
@@ -32,17 +34,50 @@ pub struct UpdatePacketAccount<'info> {
     pub signer: Signer<'info>,
 }
 
-pub(crate) fn update_packet_account(
+fn _validate_only_creator(packet_account: &mut RefMut<PacketAccount>, signer_pub_key: Pubkey) ->  Result<()> {
+    if packet_account.get_creator() == Pubkey::from([0; 32]) {
+        packet_account.set_creator(signer_pub_key);
+    }
+    if packet_account.get_creator() != signer_pub_key {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
+    Ok(())
+}
+
+pub(crate) fn append_packet_account(
     ctx: Context<UpdatePacketAccount>,
     _seed: Vec<u8>,
     packet: Vec<u8>,
 ) -> Result<()> {
     let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
-    packet_account.set_creator(ctx.accounts.signer.key());
-    packet_account.update_packet(packet);
+    _validate_only_creator(packet_account,ctx.accounts.signer.key())?;
+    packet_account.append_packet(packet);
     Ok(())
 }
 
+pub(crate) fn update_packet_account(
+    ctx: Context<UpdatePacketAccount>,
+    _seed: Vec<u8>,
+    slice: Vec<u8>,
+    from: u64,
+    to: u64
+) -> Result<()> {
+    let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
+    _validate_only_creator(packet_account,ctx.accounts.signer.key() )?;
+    packet_account.update_packet(slice, from,to)?;
+    Ok(())
+}
+
+pub(crate) fn update_packet_creator(
+    ctx: Context<UpdatePacketAccount>,
+    _seed: Vec<u8>,
+    new_owner: Pubkey,
+) -> Result<()> {
+    let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
+    _validate_only_creator(packet_account,ctx.accounts.signer.key() )?;
+    packet_account.set_creator(new_owner.key());
+    Ok(())
+}
 
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]

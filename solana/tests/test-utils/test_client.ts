@@ -526,7 +526,7 @@ export class TestClient {
       .signers([this.deployer])
       .postInstructions([
         await this.asset_forwarder_program.methods
-          .updatePacketAccount(packetSeed, packet)
+          .appendPacketAccount(packetSeed, packet)
           .accounts({
             packetAccount: packetAccount,
             signer: this.deployer.publicKey,

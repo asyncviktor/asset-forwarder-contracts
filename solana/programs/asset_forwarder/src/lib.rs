@@ -225,12 +225,30 @@ pub mod asset_forwarder {
         args_account::initialize_packet_account(ctx, seed)
     }
 
-    pub fn update_packet_account(
+    pub fn append_packet_account(
         ctx: Context<UpdatePacketAccount>,
         seed: Vec<u8>,
         packet: Vec<u8>,
     ) -> Result<()> {
-        args_account::update_packet_account(ctx, seed, packet)
+        args_account::append_packet_account(ctx, seed, packet)
+    }
+
+    pub fn update_packet_account(
+        ctx: Context<UpdatePacketAccount>,
+        seed: Vec<u8>,
+        slice: Vec<u8>,
+        from: u64,
+        to: u64,
+    ) -> Result<()> {
+        args_account::update_packet_account(ctx, seed, slice, from, to)
+    }
+
+    pub fn update_packet_creator(
+        ctx: Context<UpdatePacketAccount>,
+        seed: Vec<u8>,
+        new_owner: Pubkey,
+    ) -> Result<()> {
+        args_account::update_packet_creator(ctx, seed, new_owner)
     }
 
     pub fn delete_packet_account(ctx: Context<DeletePacketAccount>, seed: Vec<u8>) -> Result<()> {
@@ -238,8 +256,8 @@ pub mod asset_forwarder {
     }
 
     pub fn delete_i_relay_message_execution(
-        ctx: Context<DeleteIRelayMessageExecution>,
-        seed: Vec<u8>,
+        _ctx: Context<DeleteIRelayMessageExecution>,
+        _seed: Vec<u8>,
     ) -> Result<()> {
         Ok(())
     }
