@@ -971,7 +971,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 [[package]]
 name = "gateway"
 version = "0.1.0"
-source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.4#e1e26226c357673869236d86e1b43c1bfc6ba2df"
+source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.alpha.0#d993cd375bd4c7210a9659f8288bd41c5cd24576"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
@@ -1108,7 +1108,7 @@ checksum = "9a3a5bfb195931eeb336b2a7b4d761daec841b97f947d34394601737a7bba5e4"
 [[package]]
 name = "iasm"
 version = "0.1.0"
-source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.4#e1e26226c357673869236d86e1b43c1bfc6ba2df"
+source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.alpha.0#d993cd375bd4c7210a9659f8288bd41c5cd24576"
 dependencies = [
  "anchor-lang",
 ]
@@ -1116,7 +1116,7 @@ dependencies = [
 [[package]]
 name = "idapp"
 version = "0.1.0"
-source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.4#e1e26226c357673869236d86e1b43c1bfc6ba2df"
+source = "git+https://github.com/router-protocol/router-gateway-contracts/?tag=solana.alpha.0#d993cd375bd4c7210a9659f8288bd41c5cd24576"
 dependencies = [
  "anchor-lang",
 ]

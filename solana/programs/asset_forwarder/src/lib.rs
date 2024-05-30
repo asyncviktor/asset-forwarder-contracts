@@ -14,7 +14,7 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("WLTEvSAjaBmDtYA7SLibCF8YBYBu3zLCSnHqWzRwf8h");
+declare_id!("3VGd2bi7Z5tT8aCbEmFoaTV9FQt71fiUXvwVsN4PbBXr");
 
 pub use _impl::*;
 pub use _internal::*;

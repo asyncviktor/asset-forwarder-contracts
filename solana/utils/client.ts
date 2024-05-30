@@ -165,7 +165,7 @@ export class ArgsClient {
       .signers([this.deployer])
       .postInstructions([
         await this.assetForwarderInstance.methods
-          .updatePacketAccount(packetSeed, packet)
+          .appendPacketAccount(packetSeed, packet)
           .accounts({
             packetAccount: packetAccount,
             signer: this.deployer.publicKey,
@@ -179,6 +179,19 @@ export class ArgsClient {
       packetAccount,
       packetSeed,
     };
+  }
+
+  async deleteIRelayMessageExecutionInstruction(
+    iRelayMessageExecutionSeed: Buffer,
+    iRelayMessageExecutionAccount: PublicKey
+  ): Promise<anchor.web3.TransactionInstruction> {
+    return await this.asset_forwarder_program.methods
+      .deleteIRelayMessageExecution(iRelayMessageExecutionSeed)
+      .accounts({
+        iRelayMessageExecution: iRelayMessageExecutionAccount,
+        signer: this.deployer.publicKey,
+      })
+      .instruction();
   }
 
   async deletePacketAccountInstruction(
@@ -625,6 +638,7 @@ export class Client extends ArgsClient {
     const { packetAccount, packetSeed } = await this.createPacketAccount(
       packet
     );
+
     const signature = await this.assetForwarderInstance.methods
       .iDepositMessage(packetSeed, depositData, dst_token, recipient)
       .accounts({
@@ -708,6 +722,197 @@ export class Client extends ArgsClient {
         signature,
         this.asset_forwarder_program,
         "FundsPaid"
+      ),
+    };
+  }
+
+  async iDepositInfo(
+    srcToken: PublicKey,
+    feeAmount: anchor.BN,
+    depositId: anchor.BN,
+    withDraw: boolean,
+    decimals?: number | null
+  ): Promise<{
+    signature: string;
+    depositInfoUpdateEvent: any;
+  }> {
+    const isNative = new PublicKey(0) == srcToken;
+    const signature = await this.asset_forwarder_program.methods
+      .iDepositInfo(
+        srcToken,
+        feeAmount,
+        depositId,
+        withDraw,
+        withDraw ? null : decimals
+      )
+      .accounts({
+        assetForwarderAccount:
+          this.assetForwarderPdas.assetForwarderAccount.account,
+        depositor: this.deployer.publicKey,
+        depositorAssociateToken: !isNative
+          ? (
+              await this.getOrCreateAssociatedTokenAccount(
+                srcToken,
+                this.deployer.publicKey
+              )
+            ).address
+          : null,
+        assetForwarderAssociateToken: !isNative
+          ? (
+              await this.getOrCreateAssociatedTokenAccount(
+                srcToken,
+                this.assetForwarderPdas.assetForwarderAccount.account
+              )
+            ).address
+          : null,
+        mint: !isNative ? srcToken : null,
+        tokenProgram: !isNative ? TOKEN_2022_PROGRAM_ID : null,
+        associatedTokenProgram: !isNative ? ASSOCIATED_TOKEN_PROGRAM_ID : null,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([this.deployer])
+      .rpc({
+        commitment: "confirmed",
+      });
+    return {
+      signature,
+      depositInfoUpdateEvent: await this.getEventByName(
+        signature,
+        this.assetForwarderInstance,
+        "DepositInfoUpdate"
+      ),
+    };
+  }
+
+  async iRelayMessage(
+    relayData: any,
+    packet: Buffer,
+    remainingAccounts: any[]
+  ): Promise<{
+    signature: string[];
+    fundsPaidWithMessageEvent: any;
+  }> {
+    const isNative =
+      new PublicKey(0).toString() == relayData.dstToken.toString();
+
+    const { packetAccount, packetSeed } = await this.createPacketAccount(
+      packet
+    );
+    const {
+      account: iRelayMessageExecutionAccount,
+      seed: iRelayMessageExecutionSeed,
+    } = this.getNewPdaAccount(this.assetForwarderInstance);
+
+    const instructions = [];
+    instructions.push(
+      await this.assetForwarderInstance.methods
+        .iRelayMessage(iRelayMessageExecutionSeed, packetSeed, relayData)
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          iRelayMessageExecution: iRelayMessageExecutionAccount,
+          packetAccount,
+          depositor: this.deployer.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .remainingAccounts(remainingAccounts)
+        .instruction()
+    );
+    instructions.push(
+      await this.assetForwarderInstance.methods
+        .attachIRelayMessage(iRelayMessageExecutionSeed, packetSeed)
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          iRelayMessageExecution: iRelayMessageExecutionAccount,
+          packetAccount,
+        })
+        .instruction()
+    );
+
+    instructions.push(
+      await this.assetForwarderInstance.methods
+        .completeIRelayMessage(iRelayMessageExecutionSeed, packetSeed)
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          iRelayMessageExecution: iRelayMessageExecutionAccount,
+          packetAccount,
+          authority: this.assetForwarderPdas.assetForwarderAuthority.account,
+          depositor: this.deployer.publicKey,
+          depositorAssociateToken: !isNative
+            ? (
+                await this.getOrCreateAssociatedTokenAccount(
+                  relayData.dstToken,
+                  this.deployer.publicKey
+                )
+              ).address
+            : null,
+          recipient: relayData.recipient,
+          handlerProgram: this.messageHandlerInstance.programId,
+          handlerAccount: this.messageHandlerPdas.messageHandlerAccount.account,
+          mint: !isNative ? relayData.dstToken : null,
+          tokenProgram: TOKEN_2022_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .remainingAccounts(remainingAccounts)
+        .instruction()
+    );
+
+    console.log(
+      `Sending ${instructions.length} Transactions For IRelayMessage!!`
+    );
+    const sigs = [];
+    for (let idx = 0; idx < instructions.length; idx++) {
+      let times = 0;
+      while (true) {
+        try {
+          const signature = await sendAndConfirmTransaction(
+            this.provider.connection,
+            new Transaction().add(instructions[idx]),
+            [this.deployer],
+            {
+              commitment: "confirmed",
+            }
+          );
+          sigs.push(signature);
+          break;
+        } catch (err) {
+          console.log(`Retrying Sending ${idx} Tx Again!!`);
+          if (times >= 5) throw err;
+          console.log(err);
+          await sleep(times * 1000);
+          times++;
+          continue;
+        }
+      }
+    }
+
+    await sendAndConfirmTransaction(
+      this.provider.connection,
+      new Transaction()
+        .add(
+          await this.deletePacketAccountInstruction(packetSeed, packetAccount)
+        )
+        .add(
+          await this.deleteIRelayMessageExecutionInstruction(
+            iRelayMessageExecutionSeed,
+            iRelayMessageExecutionAccount
+          )
+        ),
+      [this.deployer],
+      {
+        commitment: "confirmed",
+      }
+    );
+
+    return {
+      signature: sigs,
+      fundsPaidWithMessageEvent: await this.getEventByName(
+        sigs[sigs.length - 1],
+        this.assetForwarderInstance,
+        "FundsPaidWithMessage"
       ),
     };
   }

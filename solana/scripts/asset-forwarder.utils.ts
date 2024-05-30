@@ -1,4 +1,4 @@
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, sendAndConfirmTransaction } from "@solana/web3.js";
 import { Client } from "../utils/client";
 import { parseCommandLineArgs } from "../utils/utils";
 import afArgs from "./config/asset-forwarder.json";
@@ -108,16 +108,77 @@ export async function i_relay(client: Client) {
 }
 
 export async function i_relay_message(client: Client) {
-  let { program_id } = parseCommandLineArgs();
+  let { program_id, message_handler_program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_relay_message"];
   client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
+    messageHandlerProgramId: message_handler_program_id
+      ? new PublicKey(message_handler_program_id)
+      : new PublicKey(afArgs.messageHandler),
   });
 
-  //   console.log("FundPaidMessage Completed With Digest: ", result.digest);
-  //   console.log("FundPaidMessageEvent: ", result.events[0].parsedJson);
+  const relayMessageData = {
+    handlerProgram: client.messageHandlerInstance.programId,
+    handlerAccount: client.messageHandlerPdas.messageHandlerAccount.account,
+    recipient: (
+      await client.getOrCreateAssociatedTokenAccount(
+        new PublicKey(args.dst_token),
+        client.messageHandlerInstance.programId
+      )
+    ).address,
+    dstToken: new PublicKey(args.dst_token),
+    amount: new anchor.BN(args.amount),
+    srcChainId: Array.from(ethers.getBytes(args.src_chain_id)),
+    depositId: new anchor.BN(args.deposit_id),
+    decimals: args.decimals ? args.decimals : null,
+  };
+
+  const remainingAccounts = [
+    {
+      pubkey: client.deployer.publicKey,
+      isSigner: false,
+      isWritable: true,
+    },
+    {
+      pubkey: client.deployer.publicKey,
+      isSigner: false,
+      isWritable: true,
+    },
+  ];
+  const { signature, fundsPaidWithMessageEvent } = await client.iRelayMessage(
+    relayMessageData,
+    Buffer.from(ethers.getBytes(args.message)),
+    remainingAccounts
+  );
+  console.log("FundPaidMessage Completed With Signature: ", signature);
+  console.log("FundPaidMessageEvent: ", fundsPaidWithMessageEvent);
+}
+
+export async function i_deposit_info(client: Client) {
+  let { program_id } = parseCommandLineArgs();
+  const args: any = afArgs["i_deposit_info"];
+  client = client.connect({
+    assetForwarderProgramId: program_id
+      ? new PublicKey(program_id)
+      : new PublicKey(afArgs.assetForwarder),
+  });
+  const { signature, depositInfoUpdateEvent } = await client.iDepositInfo(
+    new PublicKey(args.src_token),
+    new anchor.BN(args.fee_amount),
+    new anchor.BN(args.deposit_id),
+    Boolean(args.withdraw),
+    args.decimals ? Number(args.decimals) : null
+  );
+  const txReceipt = await client.getTranactionReceipt(signature);
+  console.log(
+    "DepositInfoUpdate Completed With Signature: ",
+    signature,
+    ", Slot: ",
+    txReceipt.slot
+  );
+  console.log("DepositInfoUpdateEvent: ", depositInfoUpdateEvent);
 }
 
 export async function grantRole(client: Client) {

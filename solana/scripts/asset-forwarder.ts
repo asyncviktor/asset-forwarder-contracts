@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import {
   grantRole,
   i_deposit,
+  i_deposit_info,
   i_deposit_message,
   i_relay,
   i_relay_message,
@@ -43,7 +44,7 @@ export async function ifn() {
     const client = new Client(provider, deployer);
 
     switch (type) {
-      // 11111111111111111111111111111111
+      // 11111111111111111111111111111111 - 28kM9abGaQtkJqrT8EGEArc3DVzooFMTsEBTAJjmHTxU
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_deposit" --net solana-devnet
       case "i_deposit":
         await i_deposit(client);
@@ -59,6 +60,10 @@ export async function ifn() {
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay_message" --net solana-devnet
       case "i_relay_message":
         await i_relay_message(client);
+        break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_deposit_info" --net solana-devnet
+      case "i_deposit_info":
+        await i_deposit_info(client);
         break;
       case "grant-role":
         await grantRole(client);
