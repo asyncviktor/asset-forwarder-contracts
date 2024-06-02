@@ -12,7 +12,7 @@ use cw2::set_contract_version;
 use ibc_tracking::msg::IBCLifecycleComplete;
 
 use crate::state::{
-    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, MESSAGE_HANDLER, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
+    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -54,9 +54,6 @@ pub fn instantiate(
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
     DEPOSIT_NONCE.save(deps.storage, &1)?;
-
-    let msg_handler_addr = deps.api.addr_validate(&msg.msg_handler)?;
-    MESSAGE_HANDLER.save(deps.storage, &msg_handler_addr.to_string())?;
 
     VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
 

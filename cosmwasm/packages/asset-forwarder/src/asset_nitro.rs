@@ -16,7 +16,6 @@ pub struct InstantiateMsg {
     pub gateway_contract: String,
     pub router_middleware_base: String,
     pub channel_id: String,
-    pub msg_handler: String,
     pub voyager_module_account: String,
     pub pause_stake_amount_min: Uint128,
     pub pause_stake_amount_max: Uint128,
