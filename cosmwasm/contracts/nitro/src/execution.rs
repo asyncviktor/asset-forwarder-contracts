@@ -1203,13 +1203,16 @@ fn update_pause_stake_amount_config(
     deps: DepsMut,
     _env: Env,
     info: MessageInfo,
-    pause_stake_amount_in: Uint128,
-    pause_stake_amount_out: Uint128,
+    pause_stake_amount_min: Uint128,
+    pause_stake_amount_max: Uint128,
 ) -> Result<Response, ContractError> {
     has_resource_setter_role_modifier(deps.as_ref(), &info)?;
 
-    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_in)?;
-    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_out)?;
+    if pause_stake_amount_min >= pause_stake_amount_max {
+        return Err(ContractError::Custom{err: "pause stake amount min is larger than max".to_string()});
+    }
+    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_min)?;
+    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_max)?;
 
     Ok(Response::new()
         .add_attribute("action", "Update configs for pause stake amount"))
