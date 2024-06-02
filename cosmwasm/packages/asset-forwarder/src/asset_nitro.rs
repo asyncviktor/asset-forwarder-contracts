@@ -183,8 +183,6 @@ pub enum AcknowledgementMsg<S> {
 #[serde(rename_all = "snake_case")]
 pub enum HandlerExecMsg {
     HandleMessage {
-        dest_token: String,
-        amount: Uint128,
         message: Binary,
     }
 }

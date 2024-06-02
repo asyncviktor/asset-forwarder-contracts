@@ -769,6 +769,21 @@ pub fn relay_with_message(
 
     let mut incentive = fund.amount;
 
+    FORWARDER.save(deps.storage, &info.sender.to_string())?; 
+    FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
+    MESSAGE_HASH.save(deps.storage, &message_hash)?;
+
+    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
+    DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
+    
+    DEPOSIT_ID.save(deps.storage, &deposit_id)?;
+    DEST_TOKEN.save(deps.storage, &dest_token.clone())?;
+    DEST_AMOUNT.save(deps.storage, &amount.clone())?;
+    SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
+    INCENTIVE.save(deps.storage, &incentive)?;
+    RECIPIENT.save(deps.storage, &recipient)?;
+    DENOM.save(deps.storage, &fund.denom)?;
+
     if is_native(&dest_token) || is_ibc(&dest_token) {
         if fund.denom != dest_token {
             return Err(ContractError::Custom { err: format!("mismatch between denominations")});
@@ -779,6 +794,14 @@ pub fn relay_with_message(
         }
 
         incentive -= amount;
+
+        let handle_msg = HandlerExecMsg::HandleMessage { 
+            message,
+        };
+        let handler_wasm_msg = wasm_execute(recipient, &handle_msg, vec![Coin {denom: fund.denom, amount}])?;
+        let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
+
+        msgs.push(submsg);
     } else {
         if fund.amount < relayer_incentive {
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
@@ -797,35 +820,7 @@ pub fn relay_with_message(
         msgs.push(SubMsg::new(msg));
     }
 
-    FORWARDER.save(deps.storage, &info.sender.to_string())?; 
-    FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
-    MESSAGE_HASH.save(deps.storage, &message_hash)?;
-
-    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
-    DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
-    
-    DEPOSIT_ID.save(deps.storage, &deposit_id)?;
-    DEST_TOKEN.save(deps.storage, &dest_token.clone())?;
-    DEST_AMOUNT.save(deps.storage, &amount.clone())?;
-    SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
-    INCENTIVE.save(deps.storage, &incentive)?;
-    RECIPIENT.save(deps.storage, &recipient)?;
-    DENOM.save(deps.storage, &fund.denom)?;
-
-    // handle the message
-    let handle_msg = HandlerExecMsg::HandleMessage { 
-        dest_token,
-        amount,
-        message,
-    };
-    let handler_wasm_msg = wasm_execute(recipient, &handle_msg, vec![Coin {denom: fund.denom, amount}])?;
-    let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
-
-    msgs.push(submsg);
-    
-
     Ok(Response::new().add_submessages(msgs))
-
 }
 
 pub fn receive(
