@@ -85,6 +85,7 @@ pub enum ExecuteMsg {
     AccessControl(AccessControlExecuteMsg),
     Pause { },
     Unpause { },
+    ToggleCommunityPause { },
     UpdateRelayerIncentive {
         denom: String,
         amount: Uint128,
@@ -158,6 +159,7 @@ pub enum QueryMsg {
     },
     AccessControl(AccessControlQueryMsg),
     IsPaused {},
+    IsCommunityPausedEnabled {},
     RelayerIncentive {
         denom: String,
     },

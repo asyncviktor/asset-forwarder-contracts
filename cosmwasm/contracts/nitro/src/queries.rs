@@ -1,7 +1,8 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
-    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS,
+    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, 
+    ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
 };
 use crate::execution::DEFAULT_INCENTIVE;
 use hex;
@@ -19,6 +20,7 @@ pub fn handle_query_msg(
         } => to_json_binary(&is_executed(deps, message_hash)?),
         QueryMsg::AccessControl(ac_msg) => ac_query(deps, ac_msg),
         QueryMsg::IsPaused { } => to_json_binary(&is_paused(deps)),
+        QueryMsg::IsCommunityPausedEnabled {} => to_json_binary(&is_community_paused_enabled(deps)),
         QueryMsg::RelayerIncentive { denom } => to_json_binary(&relayer_incentive(deps, denom)?),
         QueryMsg::Middleware { } => to_json_binary(&get_middleware_contract(deps)?),
         QueryMsg::PauseStakeAmountConfig {} => to_json_binary(&get_pause_stake_amount_config(deps)?),
@@ -47,6 +49,10 @@ fn is_executed(
 
 pub fn is_paused(deps: Deps) -> bool {
     return IS_PAUSED.load(deps.storage).unwrap_or(false);
+}
+
+pub fn is_community_paused_enabled(deps: Deps) -> bool {
+    return IS_COMMUNITY_PAUSED_ENABLED.load(deps.storage).unwrap_or(false);
 }
 
 pub fn relayer_incentive(deps: Deps, denom: String) -> StdResult<Uint128> {

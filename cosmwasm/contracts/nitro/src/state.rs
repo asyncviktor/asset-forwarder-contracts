@@ -13,6 +13,7 @@ pub const ROUTER_MIDDLEWARE_BASE: Item<String> = Item::new("router_middleware_ba
 
 pub const CHAIN_ID: Item<String> = Item::new("chain_id");
 pub const IS_PAUSED: Item<bool> = Item::new("pause_config");
+pub const IS_COMMUNITY_PAUSED_ENABLED: Item<bool> = Item::new("is_community_paused_enabled");
 
 pub const EXECUTE_RECORD: Map<&str, bool> = Map::new("message_executed");
 pub const CHANNEL_ID: Item<String> = Item::new("channel_id");

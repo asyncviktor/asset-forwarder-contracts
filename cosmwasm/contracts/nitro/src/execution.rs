@@ -8,11 +8,13 @@ use cosmwasm_std::{
 };
 use crate::error::ContractError;
 
+use crate::modifiers::is_community_paused_enabled_modifier;
 use crate::modifiers::{
     is_chain_unpaused_modifier, is_chain_paused_modifier,   
 };
 
 use crate::reply::MsgReplyId;
+use crate::state::IS_COMMUNITY_PAUSED_ENABLED;
 use crate::state::{
     EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
     CHANNEL_ID, MESSAGE_HANDLER, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
@@ -184,6 +186,7 @@ pub fn handle_exec_msg(
         } => send_pending_event(deps, env, info, channel, sequence),
         ExecuteMsg::Pause { } => pause_chain(deps, env, info),
         ExecuteMsg::Unpause { } => unpause_chain(deps, env, info),
+        ExecuteMsg::ToggleCommunityPause {} => toggle_community_pause(deps, env, info),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
         ExecuteMsg::UpdateRelayerIncentive { denom, amount } => update_relayer_incentive(deps, env, info, denom, amount),
         ExecuteMsg::UpdateMiddleware { router_middleware_contract } => update_middleware_contract(deps, env, info, router_middleware_contract),
@@ -1123,6 +1126,7 @@ pub fn pause_chain(
     _env: Env,
     info: MessageInfo,
 ) -> Result<Response, ContractError> {
+    is_community_paused_enabled_modifier(deps.as_ref())?;
     is_chain_unpaused_modifier(deps.as_ref())?;
 
     let pause_stake_amount = pay_amount(&info, NATIVE_DENOM);
@@ -1209,6 +1213,26 @@ fn update_pause_stake_amount_config(
 
     Ok(Response::new()
         .add_attribute("action", "Update configs for pause stake amount"))
+}
+
+fn toggle_community_pause(
+    deps: DepsMut,
+    _env: Env,
+    info: MessageInfo,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+
+    let community_paused = IS_COMMUNITY_PAUSED_ENABLED.may_load(deps.storage)?;
+    let paused_enabled = if let Some(paused_enabled) = community_paused {
+        !paused_enabled
+    } else {
+        true
+    };
+
+    IS_COMMUNITY_PAUSED_ENABLED.save(deps.storage, &paused_enabled)?;
+
+    Ok(Response::new()
+        .add_attribute("action", "toggle community pause enabled flag"))
 }
 
 pub fn update_channel(

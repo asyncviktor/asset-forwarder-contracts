@@ -1,6 +1,6 @@
 use cosmwasm_std::{Deps, StdError, StdResult};
 
-use crate::state::IS_PAUSED;
+use crate::state::{IS_COMMUNITY_PAUSED_ENABLED, IS_PAUSED};
 
 pub fn is_chain_paused_modifier(deps: Deps) -> StdResult<()> {
     let is_paused: bool = IS_PAUSED.load(deps.storage).unwrap_or(false);
@@ -23,6 +23,18 @@ pub fn is_chain_unpaused_modifier(deps: Deps) -> StdResult<()> {
     }
     Ok(())
 }
+
+pub fn is_community_paused_enabled_modifier(deps: Deps) -> StdResult<()> {
+    let is_paused_enabled: bool = IS_COMMUNITY_PAUSED_ENABLED.load(deps.storage).unwrap_or(false);
+
+    if is_paused_enabled == false {
+        return StdResult::Err(StdError::GenericErr {
+            msg: String::from("community paused disabled"),
+        });
+    }
+    Ok(())
+}
+
 
 // pub fn is_valid_route_fund_modifier(info: &MessageInfo) -> StdResult<()> {
 //     if info.funds.len() != 1 {
