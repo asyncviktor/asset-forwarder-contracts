@@ -21,8 +21,8 @@ use crate::reply::handle_reply;
 use crate::ibc::{receive_timeout, receive_ack};
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
-const CONTRACT_NAME: &str = "asset-forwarder-contracts";
-const CONTRACT_VERSION: &str = "0.0.5";
+const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
+const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[entry_point]
 pub fn instantiate(
@@ -95,9 +95,9 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
     if version.contract != CONTRACT_NAME.to_string() {
         return Err(StdError::generic_err("Can only upgrade from same type"));
     }
-    // if version.version >= CONTRACT_VERSION.to_string() {
-    //     return Err(StdError::generic_err("Cannot upgrade from a newer version"));
-    // }
+    if version.version >= CONTRACT_VERSION.to_string() {
+        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+    }
 
     let info_str: String = format!(
         "migrating contract: {}, new_contract_version: {}, contract_name: {}",
