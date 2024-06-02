@@ -1090,6 +1090,7 @@ pub fn withdraw_stake_amount(
     has_default_admin_role_modifier(deps.as_ref(), &info)?;
 
     let total_stake_amount = TOTAL_STAKE_AMOUNT.load(deps.storage)?;
+    TOTAL_STAKE_AMOUNT.save(deps.storage, &Uint128::zero())?;
 
     // Send incentive amount to the contract
     let bank_msg = BankMsg::Send { 
@@ -1170,7 +1171,7 @@ pub fn update_relayer_incentive(
     denom: String,
     amount: Uint128,
 ) -> Result<Response, ContractError> {
-    has_resource_setter_role_modifier(deps, &info)?;
+    has_resource_setter_role_modifier(deps.as_ref(), &info)?;
 
     IBC_RELAYER_INCENTIVE.save(deps.storage, denom.as_str(), &amount)?;
 
@@ -1186,7 +1187,7 @@ fn update_middleware_contract(
     info: MessageInfo,
     router_middleware_contract: String,
 ) -> Result<Response, ContractError> {
-    has_resource_setter_role_modifier(deps, &info)?;
+    has_resource_setter_role_modifier(deps.as_ref(), &info)?;
 
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_contract)?;
 
@@ -1201,7 +1202,7 @@ fn update_pause_stake_amount_config(
     pause_stake_amount_in: Uint128,
     pause_stake_amount_out: Uint128,
 ) -> Result<Response, ContractError> {
-    has_resource_setter_role_modifier(deps, &info)?;
+    has_resource_setter_role_modifier(deps.as_ref(), &info)?;
 
     PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_in)?;
     PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_out)?;
