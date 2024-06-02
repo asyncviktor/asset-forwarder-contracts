@@ -995,7 +995,7 @@ fn deposit_info_update(
         memo,
     };
 
-    msgs.push(SubMsg::new(ibc_transfer));
+    msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
 
     store_ibc_transfer_reply_state(
         deps.storage,
