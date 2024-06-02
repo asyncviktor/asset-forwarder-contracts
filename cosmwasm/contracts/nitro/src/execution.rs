@@ -271,7 +271,7 @@ pub fn deposit_funds(
 
     let dest_chain_type;
 
-    if dest_token.starts_with("0x") {
+    if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
         dest_chain_type = ChainType::ChainTypeEvm
     } else {
         dest_chain_type = ChainType::ChainTypeNone
