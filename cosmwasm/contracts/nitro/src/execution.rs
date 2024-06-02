@@ -1028,6 +1028,8 @@ pub fn send_pending_event(
     channel: String,
     sequence: u64,
 ) -> Result<Response, ContractError> {
+    is_chain_unpaused_modifier(deps.as_ref())?;
+
     let fund = one_coin(&info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
