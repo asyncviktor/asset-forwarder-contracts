@@ -794,6 +794,7 @@ pub fn relay_with_message(
         }
 
         incentive -= amount;
+        INCENTIVE.save(deps.storage, &incentive)?;
 
         let handle_msg = HandlerExecMsg::HandleMessage { 
             message,
@@ -924,6 +925,10 @@ fn deposit_info_update(
         }
 
         if is_native(&src_token) || is_ibc(&src_token){
+            if src_token != fund.denom {
+                return Err(ContractError::Custom { err: "incorrect src token".to_string() });
+            }
+
             if fund.amount < fee_amount + relayer_incentive {
                 return Err(ContractError::Custom { err: "insufficient funds".to_string() });
             }
