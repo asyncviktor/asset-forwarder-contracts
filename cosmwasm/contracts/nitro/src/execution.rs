@@ -2,6 +2,7 @@ use std::vec;
 use std::str;
 use std::collections::BTreeMap;
 
+use access_control::modifiers::has_resource_setter_role_modifier;
 use cosmwasm_std::{
     DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, SubMsg, Coin,
 };
@@ -1167,7 +1168,7 @@ pub fn update_relayer_incentive(
     denom: String,
     amount: Uint128,
 ) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+    has_resource_setter_role_modifier(deps, &info)?;
 
     IBC_RELAYER_INCENTIVE.save(deps.storage, denom.as_str(), &amount)?;
 
@@ -1183,7 +1184,7 @@ fn update_middleware_contract(
     info: MessageInfo,
     router_middleware_contract: String,
 ) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+    has_resource_setter_role_modifier(deps, &info)?;
 
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_contract)?;
 
@@ -1198,7 +1199,7 @@ fn update_pause_stake_amount_config(
     pause_stake_amount_in: Uint128,
     pause_stake_amount_out: Uint128,
 ) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+    has_resource_setter_role_modifier(deps, &info)?;
 
     PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_in)?;
     PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_out)?;
