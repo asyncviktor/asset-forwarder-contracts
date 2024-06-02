@@ -383,7 +383,7 @@ pub fn deposit_funds_with_message(
     let mut msgs: Vec<SubMsg> = Vec::new();
 
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(10));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
     let mut incentive = fund.amount;
 
@@ -560,7 +560,7 @@ pub fn relay(
     // pay the funds
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(10));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
     let mut incentive = fund.amount;
 
@@ -769,7 +769,7 @@ pub fn relay_with_message(
     // pay the funds
     let mut msgs: Vec<SubMsg> = vec![];
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(10));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
     let mut incentive = fund.amount;
 
@@ -911,7 +911,7 @@ fn deposit_info_update(
     let mut msgs: Vec<SubMsg> = Vec::new();
 
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(10));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
     let mut incentive = fund.amount;
 
