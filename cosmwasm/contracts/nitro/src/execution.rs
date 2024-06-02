@@ -22,7 +22,7 @@ use crate::state::{
     IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer,
 };
 
-use crate::helper::{pay_amount, is_ibc, is_native};
+use crate::helper::{is_ibc, is_native};
 
 use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_types::U256};
 use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
@@ -1129,17 +1129,20 @@ pub fn pause_chain(
     is_community_paused_enabled_modifier(deps.as_ref())?;
     is_chain_unpaused_modifier(deps.as_ref())?;
 
-    let pause_stake_amount = pay_amount(&info, NATIVE_DENOM);
+    let pause_stake_amount = one_coin(&info).unwrap();
+    if pause_stake_amount.denom != NATIVE_DENOM {
+        return Err(ContractError::Custom { err: "additional funds except osmo sent to the contract".to_string() });
+    }
 
     let mut total_staked_amount = TOTAL_STAKE_AMOUNT.load(deps.storage).unwrap_or(Uint128::zero());
     let pause_stake_amount_min = PAUSE_STAKE_AMOUNT_MIN.load(deps.storage)?;
     let pause_stake_amount_max = PAUSE_STAKE_AMOUNT_MAX.load(deps.storage)?;
 
-    if pause_stake_amount < pause_stake_amount_min || pause_stake_amount > pause_stake_amount_max {
+    if pause_stake_amount.amount < pause_stake_amount_min || pause_stake_amount.amount > pause_stake_amount_max {
         return Err(ContractError::Custom { err: "Stake amount out of range".to_string() })
     }
 
-    total_staked_amount = total_staked_amount + pause_stake_amount;
+    total_staked_amount = total_staked_amount + pause_stake_amount.amount;
 
     TOTAL_STAKE_AMOUNT.save(deps.storage, &total_staked_amount)?;
 
