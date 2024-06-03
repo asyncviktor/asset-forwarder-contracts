@@ -33,6 +33,7 @@ pub enum ExecuteMsg {
         src_token: String,
         dest_token: String,
         refund_recipient: String,
+        max_relayer_fee: Option<Uint128>,
     },
     IDepositMessage {
         partner_id: u128,
@@ -44,6 +45,7 @@ pub enum ExecuteMsg {
         dest_token: String,
         message: Binary,
         refund_recipient: String,
+        max_relayer_fee: Option<Uint128>,
     },
     IRelay {
         dest_token: String,
@@ -52,6 +54,7 @@ pub enum ExecuteMsg {
         deposit_id: Uint128,
         recipient: String,
         forwarder_router_address: String,
+        max_relayer_fee: Option<Uint128>,
     },    
     IRelayMessage {
         dest_token: String,
@@ -61,6 +64,7 @@ pub enum ExecuteMsg {
         recipient: String,
         message: Binary,
         forwarder_router_address: String,
+        max_relayer_fee: Option<Uint128>,
     },
     IReceive {
         src_chain_id: String,
@@ -72,6 +76,7 @@ pub enum ExecuteMsg {
         fee_amount: Uint128,
         deposit_id: u64,
         initiate_withdrawal: bool,
+        max_relayer_fee: Option<Uint128>,
     },
     UpdateChannelId {
         channel_id: String,

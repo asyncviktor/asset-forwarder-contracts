@@ -71,6 +71,7 @@ pub fn handle_exec_msg(
             src_token,
             dest_token,
             refund_recipient,
+            max_relayer_fee,
 		} => deposit_funds(
 			deps,
 			&env,
@@ -82,7 +83,8 @@ pub fn handle_exec_msg(
             dest_amount,
             src_token,
             dest_token,
-            refund_recipient
+            refund_recipient,
+            max_relayer_fee,
 		),
         ExecuteMsg::IDepositMessage {
 			partner_id,
@@ -94,6 +96,7 @@ pub fn handle_exec_msg(
             dest_token,
             message,
             refund_recipient,
+            max_relayer_fee,
 		} => deposit_funds_with_message(
 			deps,
 			&env,
@@ -107,6 +110,7 @@ pub fn handle_exec_msg(
             dest_token,
             message,
             refund_recipient,
+            max_relayer_fee,
 		),
         ExecuteMsg::IRelay { 
             dest_token,
@@ -115,6 +119,7 @@ pub fn handle_exec_msg(
             deposit_id,
             recipient,
             forwarder_router_address,
+            max_relayer_fee,
         } => relay(
             deps,
             &env,
@@ -125,6 +130,7 @@ pub fn handle_exec_msg(
             deposit_id,
             recipient,
             forwarder_router_address,
+            max_relayer_fee,
         ),
         ExecuteMsg::IRelayMessage { 
             dest_token,
@@ -134,6 +140,7 @@ pub fn handle_exec_msg(
             recipient,
             message,
             forwarder_router_address,
+            max_relayer_fee,
         } => relay_with_message(
             deps,
             &env,
@@ -145,11 +152,12 @@ pub fn handle_exec_msg(
             recipient,
             message,
             forwarder_router_address,
+            max_relayer_fee,
         ),
         ExecuteMsg::IReceive {
             src_chain_id: _,
             request_sender, 
-            packet 
+            packet ,
         } => receive(
             deps,
             &env,
@@ -161,7 +169,8 @@ pub fn handle_exec_msg(
             src_token, 
             fee_amount, 
             deposit_id, 
-            initiate_withdrawal 
+            initiate_withdrawal ,
+            max_relayer_fee,
         } => deposit_info_update(
             deps,
             &env,
@@ -170,9 +179,10 @@ pub fn handle_exec_msg(
             fee_amount,
             deposit_id,
             initiate_withdrawal,
+            max_relayer_fee,
         ),
         ExecuteMsg::UpdateChannelId { 
-            channel_id 
+            channel_id ,
         } => update_channel_id(
             deps,
             env,
@@ -226,6 +236,7 @@ pub fn deposit_funds(
     src_token: String,
     dest_token: String,
     refund_recipient: String,
+    max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -239,6 +250,11 @@ pub fn deposit_funds(
     let fund = one_coin(info).unwrap();
 
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    if let Some(max_fee) = max_relayer_fee {
+        if max_fee < relayer_incentive {
+            return Err(ContractError::Custom { err: "incentive too large".to_string() });
+        }
+    }
 
     let mut incentive = fund.amount;
 
@@ -371,6 +387,7 @@ pub fn deposit_funds_with_message(
     dest_token: String,
     message: Binary,
     refund_recipient: String,
+    max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -384,6 +401,11 @@ pub fn deposit_funds_with_message(
 
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    if let Some(max_fee) = max_relayer_fee {
+        if max_fee < relayer_incentive {
+            return Err(ContractError::Custom { err: "incentive too large".to_string() });
+        }
+    }
 
     let mut incentive = fund.amount;
 
@@ -517,6 +539,7 @@ pub fn relay(
     deposit_id: Uint128,
     recipient: String,
     forwarder_router_address: String,
+    max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -561,6 +584,11 @@ pub fn relay(
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    if let Some(max_fee) = max_relayer_fee {
+        if max_fee < relayer_incentive {
+            return Err(ContractError::Custom { err: "incentive too large".to_string() });
+        }
+    }
 
     let mut incentive = fund.amount;
 
@@ -725,6 +753,7 @@ pub fn relay_with_message(
     recipient: String,
     message: Binary,
     forwarder_router_address: String,
+    max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -770,6 +799,11 @@ pub fn relay_with_message(
     let mut msgs: Vec<SubMsg> = vec![];
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    if let Some(max_fee) = max_relayer_fee {
+        if max_fee < relayer_incentive {
+            return Err(ContractError::Custom { err: "incentive too large".to_string() });
+        }
+    }
 
     let mut incentive = fund.amount;
 
@@ -905,6 +939,7 @@ fn deposit_info_update(
     fee_amount: Uint128,
     deposit_id: u64,
     initiate_withdrawal: bool,
+    max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -912,6 +947,11 @@ fn deposit_info_update(
 
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    if let Some(max_fee) = max_relayer_fee {
+        if max_fee < relayer_incentive {
+            return Err(ContractError::Custom { err: "incentive too large".to_string() });
+        }
+    }
 
     let mut incentive = fund.amount;
 
@@ -1062,7 +1102,7 @@ pub fn send_pending_event(
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
         source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.clone().denom, amount: fund.amount}.into()),
+        token: Some(Coin { denom: fund.denom.clone(), amount: fund.amount}.into()),
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
