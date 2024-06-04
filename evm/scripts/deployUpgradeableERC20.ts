@@ -17,8 +17,8 @@ task("deploy:UpgradeableERC20")
             return;
         }
 
-        const _name = "Test Route";
-        const _symbol = "TEST ROUTE";
+        const _name = "Route";
+        const _symbol = "ROUTE";
         const _decimal = 18;
         const [deployer] = await hre.ethers.getSigners();
         console.log("deployer.address ->", deployer.address);
