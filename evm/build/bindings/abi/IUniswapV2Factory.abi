@@ -1,0 +1,1 @@
+[{"type":"function","name":"getPair","inputs":[{"name":"tokenA","type":"address","internalType":"contract IERC20Upgradeable"},{"name":"tokenB","type":"address","internalType":"contract IERC20Upgradeable"}],"outputs":[{"name":"pair","type":"address","internalType":"contract IUniswapV2Exchange"}],"stateMutability":"view"}]

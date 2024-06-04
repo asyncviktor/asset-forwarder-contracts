@@ -1,0 +1,1 @@
+{"abi":[{"type":"function","name":"getExchange","inputs":[{"name":"token","type":"address","internalType":"contract IERC20Upgradeable"}],"outputs":[{"name":"exchange","type":"address","internalType":"contract IUniswapExchange"}],"stateMutability":"view"}],"bytecode":"0x"}

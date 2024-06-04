@@ -5,7 +5,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
 import "../contracts/mock/Native.sol";
 import "../contracts/AssetForwarder.sol";
-import "../contracts/ERC20Upgradable.sol";
+import "../contracts/UpgradeableERC20.sol";
 import "../contracts/interfaces/IAssetForwarder.sol";
 
 import "../contracts/mock/Interactor.sol";
@@ -41,14 +41,14 @@ contract AssetForwarderTest is Test {
     function setUp() public {
         chainId = "80001";
         token = new UpgradeableERC20();
-        token.initialize("TEST1", "TEST1");
+        token.initialize("TEST1", "TEST1", 18);
         route = new UpgradeableERC20();
-        route.initialize("TEST1", "TEST1");
+        route.initialize("TEST1", "TEST1", 18);
         usdc = new UpgradeableERC20();
-        usdc.initialize("TEST1", "TEST1");
+        usdc.initialize("TEST1", "TEST1", 18);
 
         UpgradeableERC20 token2 = new UpgradeableERC20();
-        token2.initialize("TEST2", "TEST2");
+        token2.initialize("TEST2", "TEST2", 18);
 
         gatewayContract = address(this);
         routerMiddleware = address(2);
@@ -59,6 +59,7 @@ contract AssetForwarderTest is Test {
         assetForwarder = new AssetForwarder(
             gatewayContract,
             bytes("routerMiddlewareAddress"),
+            0,
             0
         );
 
