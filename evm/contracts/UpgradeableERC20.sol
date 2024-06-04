@@ -5,6 +5,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20PermitUpgradeable.sol";
 
 
 contract UpgradeableERC20 is
@@ -12,6 +13,7 @@ contract UpgradeableERC20 is
     ERC20Upgradeable,
     PausableUpgradeable,
     AccessControlUpgradeable,
+    ERC20PermitUpgradeable,
     UUPSUpgradeable
 {
     
@@ -29,8 +31,8 @@ contract UpgradeableERC20 is
         uint8 _decimal
     ) external initializer {
         __AccessControl_init();
-        __Pausable_init();
         __ERC20_init(_name, _symbol);
+        __ERC20Permit_init(_name);
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         decimal = _decimal;
     }
