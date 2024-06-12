@@ -49,6 +49,7 @@ pub struct FundsPaid {
     pub src_chain_id: String,
     pub dest_token: Pubkey,
     pub dest_amount: u64,
+    pub forwarder_router_address: String,
 }
 
 #[event]
@@ -62,6 +63,7 @@ pub struct FundsPaidWithMessage {
     pub src_chain_id: String,
     pub dest_token: Pubkey,
     pub dest_amount: u64,
+    pub forwarder_router_address: String,
 }
 
 #[event]

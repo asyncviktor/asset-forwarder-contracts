@@ -1,5 +1,5 @@
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, FundsPaid, RelayData, _is_in_limit,
+    AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaid, RelayData, _is_in_limit,
     _transfer_native_from, ASSET_FORWARDER, NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
@@ -10,11 +10,14 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[event_cpi]
 #[derive(Accounts)]
+#[instruction(claim_msg_hash: [u8; 32])]
 pub struct IRelay<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
+    #[account(init, seeds=[&claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
+    pub msg_hash_account: Account<'info, EmptyAccount>,
     #[account(
         mut,
         // associated_token::mint = mint,
@@ -33,7 +36,12 @@ pub struct IRelay<'info> {
 }
 
 /// Set Fee Payer Dapp
-pub(crate) fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
+pub(crate) fn handle(
+    ctx: Context<IRelay>,
+    claim_msg_hash: [u8; 32],
+    relay_data: RelayData,
+    forwarder_router_address: String,
+) -> Result<()> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(relay_data.amount)?;
     let mint = ctx.accounts.mint.clone();
@@ -42,20 +50,14 @@ pub(crate) fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> 
     } else {
         mint.clone().unwrap().key()
     };
-    let msg_hash: [u8; 32] = relay_data.get_msg_hash(
-        ctx.program_id,
-        &af_account.key(),
-        ctx.accounts.recipient.key,
-        &dst_token,
-    )?;
-    // try to create pda, if exist it means i relay already handled
-    let (expected_pda, bump_seed) =
-        Pubkey::find_program_address(&[msg_hash.as_slice()], &ctx.program_id);
-    let res = Pubkey::create_program_address(&[msg_hash.as_slice(), &[bump_seed]], &ctx.program_id);
-    if res.is_err() {
-        return Err(AssetForwarderError::IRelayAlreadyHandled.into());
-    }
-    if res.unwrap() != expected_pda {
+    if claim_msg_hash
+        != relay_data.get_msg_hash(
+            ctx.program_id,
+            &af_account.key(),
+            ctx.accounts.recipient.key,
+            &dst_token,
+        )?
+    {
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
     if mint.is_none() {
@@ -83,13 +85,14 @@ pub(crate) fn handle(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> 
     }
     af_account.deposit_nonce = af_account.deposit_nonce + 1;
     emit_cpi!(FundsPaid {
-        message_hash: msg_hash,
+        message_hash: claim_msg_hash,
         forwarder: ctx.accounts.depositor.key(),
         nonce: af_account.deposit_nonce,
         deposit_id: relay_data.deposit_id,
         src_chain_id: af_account.chain_id.clone(),
         dest_token: dst_token,
         dest_amount: relay_data.amount,
+        forwarder_router_address
     });
     Ok(())
 }

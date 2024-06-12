@@ -28,8 +28,6 @@ pub enum AssetForwarderError {
     AmountToLarge,
     #[msg("irelay already handled")]
     IRelayAlreadyHandled,
-    #[msg("irelay message already handled")]
-    IRelayMessageAlreadyHandled,
     #[msg("wrong pda generated while creating")]
     WrongPdaGenerated,
     #[msg("wrong authority fund recipient")]

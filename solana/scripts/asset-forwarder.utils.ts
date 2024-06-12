@@ -101,7 +101,8 @@ export async function i_relay(client: Client) {
         args.recipient.startsWith("0x") ? args.recipient : `0x${args.recipient}`
       )
     ),
-    new PublicKey(args.dst_token)
+    new PublicKey(args.dst_token),
+    args.forwarder_router_address
   );
   console.log("FundPaid Completed With Signature: ", signature);
   console.log("FundPaidEvent: ", iRelayEvent);
@@ -150,7 +151,8 @@ export async function i_relay_message(client: Client) {
   const { signature, fundsPaidWithMessageEvent } = await client.iRelayMessage(
     relayMessageData,
     Buffer.from(ethers.getBytes(args.message)),
-    remainingAccounts
+    remainingAccounts,
+    args.forwarder_router_address
   );
   console.log("FundPaidMessage Completed With Signature: ", signature);
   console.log("FundPaidMessageEvent: ", fundsPaidWithMessageEvent);

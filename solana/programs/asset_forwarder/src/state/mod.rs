@@ -31,14 +31,6 @@ impl EmptyAccount {
     pub const SIZE: usize = 8;
 }
 
-#[account]
-#[derive(Default)]
-pub struct MessageSentEventData {}
-
-impl MessageSentEventData {
-    pub const SIZE: usize = 8 + 100;
-}
-
 #[account(zero_copy)]
 #[repr(C)]
 pub struct PacketAccount {
@@ -65,6 +57,7 @@ pub struct IRelayMessageExecution {
     pub decimals: Option<u8>,
     pub src_chain_id: [u8; 32],
     pub msg_hash: [u8; 32],
+    pub forwarder_router_address: String,
 }
 
 impl IRelayMessageExecution {

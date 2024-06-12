@@ -18,7 +18,6 @@ export const iRelayTests = async (testClient: TestClient) => {
     const beforeDepositorBalance = await testClient.tokenBalance(
       tokenInfo.deployerAssociatePda
     );
-
     const relayData = {
       amount: new anchor.BN(10),
       srcChainId: Array.from(
@@ -45,12 +44,33 @@ export const iRelayTests = async (testClient: TestClient) => {
     const beforeRecipientBalance = await testClient.tokenBalance(
       recipientAssociateAccount.address
     );
-
+    const msg_hash = getIRelayMsgHash(
+      relayData.amount.toNumber(),
+      Uint8Array.from(relayData.srcChainId),
+      relayData.depositId,
+      tokenInfo.mint,
+      recipientAssociateAccount.address,
+      testClient.asset_forwarder_program.programId,
+      testClient.assetForwarderAccount
+    );
+    const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
+      [msg_hash],
+      testClient.asset_forwarder_program.programId
+    );
+    try {
+      await testClient.asset_forwarder_program.account.emptyAccount.fetch(
+        msgHashAccount
+      );
+      assert(false);
+    } catch (error) {
+      assert(true);
+    }
     const signature = await testClient.asset_forwarder_program.methods
-      .iRelay(relayData)
+      .iRelay(msg_hash, relayData, "forwarder-router-address")
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
+        msgHashAccount,
         depositorAssociateToken: tokenInfo.deployerAssociatePda,
         recipient: recipientAssociateAccount.address,
         mint: tokenInfo.mint,
@@ -80,19 +100,15 @@ export const iRelayTests = async (testClient: TestClient) => {
     assert(
       beforeDepositorBalance.sub(relayData.amount).eq(afterDepositorBalance)
     );
-    const msg_hash = getIRelayMsgHash(
-      relayData.amount.toNumber(),
-      Uint8Array.from(relayData.srcChainId),
-      relayData.depositId,
-      tokenInfo.mint,
-      recipientAssociateAccount.address,
-      testClient.asset_forwarder_program.programId,
-      testClient.assetForwarderAccount
-    );
+
     assert(
       Array.from(msg_hash).toString() ==
         Array.from(iRelayEvent.messageHash).toString(),
       "Wrong Message Calulated"
+    );
+
+    await testClient.asset_forwarder_program.account.emptyAccount.fetch(
+      msgHashAccount
     );
   });
 

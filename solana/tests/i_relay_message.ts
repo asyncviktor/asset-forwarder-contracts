@@ -1,55 +1,14 @@
 import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { AssetForwarder } from "../target/types/asset_forwarder";
-import { MessageHandler } from "../target/types/message_handler";
-import { ADMIN, PAUSER, RESOURCE_SETTER, getPayer } from "./utils";
 import { ethers } from "ethers";
+import { SystemProgram } from "@solana/web3.js";
 import {
-  Keypair,
-  Transaction,
-  LAMPORTS_PER_SOL,
-  sendAndConfirmTransaction,
-  SystemProgram,
-  Account,
-  PublicKey,
-} from "@solana/web3.js";
-import {
-  ExtensionType,
-  createInitializeMintInstruction,
-  createInitializePermanentDelegateInstruction,
-  mintTo,
-  createAccount,
-  getMintLen,
   TOKEN_2022_PROGRAM_ID,
-  createMint,
-  getAccount,
-  createAssociatedTokenAccount,
-  TYPE_SIZE,
-  LENGTH_SIZE,
-  createInitializeMetadataPointerInstruction,
-  createAssociatedTokenAccountInstruction,
-  getTokenMetadata,
   getOrCreateAssociatedTokenAccount,
-  getMint,
-  getAssociatedTokenAddressSync,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approve,
-  approveChecked,
-  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { BorshCoder, EventParser, web3 } from "@coral-xyz/anchor";
-import type { TokenMetadata } from "@solana/spl-token-metadata";
-import {
-  createInitializeInstruction,
-  pack,
-  createUpdateFieldInstruction,
-  createRemoveKeyInstruction,
-} from "@solana/spl-token-metadata";
-import { BN, min } from "bn.js";
 import assert from "assert";
-import { requestAndConfirmAirdrop } from "@solana-developers/helpers";
 import { TestClient } from "./test-utils/test_client";
-import { getIRelayMessageMsgHash, toLeBytes } from "../utils/utils";
+import { getIRelayMessageMsgHash } from "../utils/utils";
 
 const CHAIN_ID = "CHAIN_ID";
 const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
@@ -113,7 +72,12 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       },
     ];
     await testClient.asset_forwarder_program.methods
-      .iRelayMessage(iRelayMessageExecutionSeed, packetSeed, relayDataMessage)
+      .iRelayMessage(
+        iRelayMessageExecutionSeed,
+        packetSeed,
+        relayDataMessage,
+        "forwarder-router-address"
+      )
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         iRelayMessageExecution: iRelayMessageExecutionAccount,
@@ -138,15 +102,32 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
-
+    const msg_hash = getIRelayMessageMsgHash(
+      relayDataMessage.amount.toNumber(),
+      Uint8Array.from(relayDataMessage.srcChainId),
+      relayDataMessage.depositId,
+      relayDataMessage.dstToken,
+      relayDataMessage.handlerProgram,
+      relayDataMessage.handlerAccount,
+      relayDataMessage.recipient,
+      remainingAccounts.map((ac) => ac.pubkey),
+      testClient.asset_forwarder_program.programId,
+      testClient.assetForwarderAccount,
+      message
+    );
+    const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
+      [msg_hash],
+      testClient.asset_forwarder_program.programId
+    );
     const signature = await testClient.asset_forwarder_program.methods
-      .completeIRelayMessage(iRelayMessageExecutionSeed, packetSeed)
+      .completeIRelayMessage(iRelayMessageExecutionSeed, packetSeed, msg_hash)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         iRelayMessageExecution: iRelayMessageExecutionAccount,
         packetAccount,
         authority: testClient.assetForwarderAuthorityAccount,
         depositor: testClient.deployer.publicKey,
+        msgHashAccount,
         depositorAssociateToken: tokenInfo.deployerAssociatePda,
         recipient: recipientAssociateAccount.address,
         handlerProgram: testClient.message_handler_program.programId,
@@ -182,19 +163,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         .sub(relayDataMessage.amount)
         .eq(afterDepositorBalance)
     );
-    const msg_hash = getIRelayMessageMsgHash(
-      relayDataMessage.amount.toNumber(),
-      Uint8Array.from(relayDataMessage.srcChainId),
-      relayDataMessage.depositId,
-      relayDataMessage.dstToken,
-      relayDataMessage.handlerProgram,
-      relayDataMessage.handlerAccount,
-      relayDataMessage.recipient,
-      remainingAccounts.map((ac) => ac.pubkey),
-      testClient.asset_forwarder_program.programId,
-      testClient.assetForwarderAccount,
-      message
-    );
+
     assert(
       Array.from(msg_hash).toString() ==
         Array.from(iRelayMessageEvent.messageHash).toString(),

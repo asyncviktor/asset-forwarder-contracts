@@ -14,6 +14,8 @@ import { getClustorConfig } from "../utils/network.config";
 // ts-node ./scripts/init --network solana-devnet --env alpha --type "lp-token" --args "USDT,USDT,6,usdt.io"
 // ts-node ./scripts/init --network solana-devnet --env alpha --type "asset-forwarder" --program_id 3VGd2bi7Z5tT8aCbEmFoaTV9FQt71fiUXvwVsN4PbBXr  --args "solana-devnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,6nvgt32bQLaKmQV5b8CiqA8r53wQVnomdjCNVn7MW42M"
 // ts-node ./scripts/init --network solana-devnet --env alpha --type "message-handler" --program_id 54VywinfTJGUKvGr2ejt8w8VSQNrLjELVUbT1Ryf2HFJ
+
+// ts-node ./scripts/init --network solana-devnet --env alpha --type "asset-forwarder" --program_id 76jog9u7JDioEThuwbRubro5hkWerr7ccxwJpSzjSbFL  --args "solana-devnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt,3yhVL36aFcssZsbKCMMU6i8vFkkUu1gV3JVZHng4krLu"
 (async () => {
   let { private_key, network, type, env } = parseCommandLineArgs();
   if (!type)

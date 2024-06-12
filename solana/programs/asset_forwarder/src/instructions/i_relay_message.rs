@@ -24,12 +24,12 @@ pub struct IRelayMessage<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// Set Fee Payer Dapp
 pub(crate) fn i_relay_message<'info>(
     ctx: Context<IRelayMessage>,
     _i_relay_message_execution_seed: Vec<u8>,
     _packet_seed: Vec<u8>,
     relay_data: RelayDataMessage,
+    forwarder_router_address: String,
 ) -> Result<()> {
     _is_in_limit(relay_data.amount)?;
     let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution;
@@ -51,6 +51,7 @@ pub(crate) fn i_relay_message<'info>(
         &ctx.accounts.asset_forwarder_account.key(),
         ctx.remaining_accounts,
     )?;
+    i_relay_message_execution.forwarder_router_address = forwarder_router_address;
     Ok(())
 }
 
@@ -95,7 +96,7 @@ pub(crate) fn attach_i_relay_message(
 
 #[event_cpi]
 #[derive(Accounts)]
-#[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>)]
+#[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>, claim_msg_hash: [u8; 32])]
 pub struct CompleteIRelayMessage<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
@@ -107,6 +108,8 @@ pub struct CompleteIRelayMessage<'info> {
     pub authority: Account<'info, EmptyAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
+    #[account(init, seeds=[&claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
+    pub msg_hash_account: Account<'info, EmptyAccount>,
     #[account(
         mut,
         // associated_token::mint = mint,
@@ -134,6 +137,7 @@ pub(crate) fn complete_i_relay_message<'info>(
     ctx: Context<'_, '_, '_, 'info, CompleteIRelayMessage<'info>>,
     _i_relay_message_execution_seed: Vec<u8>,
     _packet_seed: Vec<u8>,
+    claim_msg_hash: [u8; 32],
 ) -> Result<()> {
     let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution;
     if i_relay_message_execution.recipient != ctx.accounts.recipient.key()
@@ -145,22 +149,10 @@ pub(crate) fn complete_i_relay_message<'info>(
     {
         return Err(AssetForwarderError::WrongAccountInfo.into());
     }
-    let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
-    // try to create pda, if exist it means i relay already handled
-    let (expected_pda, bump_seed) = Pubkey::find_program_address(
-        &[i_relay_message_execution.msg_hash.as_slice()],
-        &ctx.program_id,
-    );
-    let res = Pubkey::create_program_address(
-        &[i_relay_message_execution.msg_hash.as_slice(), &[bump_seed]],
-        &ctx.program_id,
-    );
-    if res.is_err() {
-        return Err(AssetForwarderError::IRelayAlreadyHandled.into());
-    }
-    if res.unwrap() != expected_pda {
+    if claim_msg_hash != i_relay_message_execution.msg_hash {
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
+    let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
     if i_relay_message_execution.dst_token == Pubkey::from([0; 32]) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
@@ -240,7 +232,8 @@ pub(crate) fn complete_i_relay_message<'info>(
         dest_token: i_relay_message_execution.dst_token,
         dest_amount: i_relay_message_execution.amount,
         exec_data,
-        exec_flag
+        exec_flag,
+        forwarder_router_address: i_relay_message_execution.forwarder_router_address.clone()
     });
     Ok(())
 }

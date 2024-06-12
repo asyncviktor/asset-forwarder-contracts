@@ -14,7 +14,8 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 // RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-declare_id!("3VGd2bi7Z5tT8aCbEmFoaTV9FQt71fiUXvwVsN4PbBXr");
+// 3VGd2bi7Z5tT8aCbEmFoaTV9FQt71fiUXvwVsN4PbBXr
+declare_id!("76jog9u7JDioEThuwbRubro5hkWerr7ccxwJpSzjSbFL");
 
 pub use _impl::*;
 pub use _internal::*;
@@ -82,9 +83,14 @@ pub mod asset_forwarder {
         i_deposit_message::handle(ctx, packet_seed, deposit_data, dst_token, recipient)
     }
 
-    pub fn i_relay(ctx: Context<IRelay>, relay_data: RelayData) -> Result<()> {
+    pub fn i_relay(
+        ctx: Context<IRelay>,
+        claim_msg_hash: [u8; 32],
+        relay_data: RelayData,
+        forwarder_router_address: String,
+    ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay::handle(ctx, relay_data)
+        i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_router_address)
     }
 
     pub fn i_relay_message<'info>(
@@ -92,6 +98,7 @@ pub mod asset_forwarder {
         i_relay_message_execution_seed: Vec<u8>,
         packet_seed: Vec<u8>,
         relay_data: RelayDataMessage,
+        forwarder_router_address: String,
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_relay_message::i_relay_message(
@@ -99,6 +106,7 @@ pub mod asset_forwarder {
             i_relay_message_execution_seed,
             packet_seed,
             relay_data,
+            forwarder_router_address,
         )
     }
 
@@ -115,9 +123,15 @@ pub mod asset_forwarder {
         ctx: Context<'_, '_, '_, 'info, CompleteIRelayMessage<'info>>,
         i_relay_message_execution_seed: Vec<u8>,
         packet_seed: Vec<u8>,
+        claim_msg_hash: [u8; 32],
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay_message::complete_i_relay_message(ctx, i_relay_message_execution_seed, packet_seed)
+        i_relay_message::complete_i_relay_message(
+            ctx,
+            i_relay_message_execution_seed,
+            packet_seed,
+            claim_msg_hash,
+        )
     }
 
     pub fn i_receive<'info>(
