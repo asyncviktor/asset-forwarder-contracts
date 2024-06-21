@@ -7,6 +7,7 @@ use crate::contract::{
 use asset_forwarder_package::access_control::InstantiateMsg;
 
 use asset_forwarder_package::common::{DEFAULT_ADMIN_ROLE, MINTER_ROLE, PAUSER_ROLE};
+use cosmwasm_std::testing::mock_dependencies;
 use cosmwasm_std::{
     testing::{MockApi, MockQuerier, MockStorage},
     DepsMut, OwnedDeps, StdError,
@@ -17,16 +18,7 @@ const ADDR01: &str = "routeraddr01";
 const ADDR02: &str = "routeraddr02";
 const ADDR03: &str = "routeraddr03";
 
-fn get_mock_dependencies() -> OwnedDeps<MockStorage, MockApi, MockQuerier, RouterQuery> {
-    OwnedDeps {
-        storage: MockStorage::default(),
-        api: MockApi::default(),
-        querier: MockQuerier::default(),
-        custom_query_type: PhantomData,
-    }
-}
-
-fn do_instantiate(mut deps: DepsMut<RouterQuery>) {
+fn do_instantiate(mut deps: DepsMut) {
     let instantiate_msg = InstantiateMsg {
         role: DEFAULT_ADMIN_ROLE.to_string(),
         members: vec![ADDR01.to_string()],
@@ -46,7 +38,7 @@ fn do_instantiate(mut deps: DepsMut<RouterQuery>) {
 
 #[test]
 fn test_grant_role() {
-    let mut deps = get_mock_dependencies();
+    let mut deps = mock_dependencies();
 
     do_instantiate(deps.as_mut());
 
@@ -71,7 +63,7 @@ fn test_grant_role() {
 
 #[test]
 fn test_revoke_role() {
-    let mut deps = get_mock_dependencies();
+    let mut deps = mock_dependencies();
 
     do_instantiate(deps.as_mut());
 
@@ -99,7 +91,7 @@ fn test_revoke_role() {
 
 #[test]
 fn test_renounce_role() {
-    let mut deps = get_mock_dependencies();
+    let mut deps = mock_dependencies();
 
     do_instantiate(deps.as_mut());
     let renounce_role_result = renounce_role(deps.as_mut(), ADDR01, DEFAULT_ADMIN_ROLE);
@@ -110,7 +102,7 @@ fn test_renounce_role() {
 
 #[test]
 fn test_setup_role() {
-    let mut deps = get_mock_dependencies();
+    let mut deps = mock_dependencies();
 
     do_instantiate(deps.as_mut());
 
@@ -145,7 +137,7 @@ fn test_setup_role() {
 
 #[test]
 fn test_set_role_admin() {
-    let mut deps = get_mock_dependencies();
+    let mut deps = mock_dependencies();
     do_instantiate(deps.as_mut());
     let set_up_role_result = set_up_role(deps.as_mut(), ADDR01, MINTER_ROLE, DEFAULT_ADMIN_ROLE);
     assert_eq!(set_up_role_result.is_ok(), true);
@@ -172,6 +164,14 @@ fn test_set_role_admin() {
     let update_role_admin_result =
         update_role_admin(deps.as_mut(), ADDR01, MINTER_ROLE, MINTER_ROLE);
     assert_eq!(update_role_admin_result.is_ok(), true);
+    assert_eq!(
+        get_role_admin(deps.as_ref(), MINTER_ROLE),
+        Ok(MINTER_ROLE.to_string())
+    );
+
+    let update_role_admin_result =
+        update_role_admin(deps.as_mut(), ADDR01, "DUMMY_ROLE", MINTER_ROLE);
+    assert_eq!(update_role_admin_result.is_err(), true);
     assert_eq!(
         get_role_admin(deps.as_ref(), MINTER_ROLE),
         Ok(MINTER_ROLE.to_string())

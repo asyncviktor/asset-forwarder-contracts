@@ -4,7 +4,7 @@ use asset_forwarder_package::access_control::{
 };
 
 use cosmwasm_std::{
-    to_json_binary, Binary, CustomMsg, CustomQuery, Deps, Event, StdError, StdResult, Order,
+    to_json_binary, Binary, CustomMsg, CustomQuery, Deps, Event, Order, StdError, StdResult,
 };
 
 use cosmwasm_std::{DepsMut, Response};
@@ -63,12 +63,7 @@ pub fn ac_execute<T: CustomMsg>(
     Ok(Response::new().add_event(event))
 }
 
-pub fn grant_role(
-    deps: DepsMut,
-    caller: &str,
-    role: &str,
-    addr: &str,
-) -> StdResult<()> {
+pub fn grant_role(deps: DepsMut, caller: &str, role: &str, addr: &str) -> StdResult<()> {
     deps.api.addr_validate(caller)?;
     deps.api.addr_validate(addr)?;
     let admin_role = get_role_admin(deps.as_ref(), role)?;
@@ -89,12 +84,7 @@ pub fn grant_role(
     Ok(())
 }
 
-pub fn revoke_role(
-    deps: DepsMut,
-    caller: &str,
-    role: &str,
-    addr: &str,
-) -> StdResult<()> {
+pub fn revoke_role(deps: DepsMut, caller: &str, role: &str, addr: &str) -> StdResult<()> {
     deps.api.addr_validate(caller)?;
     deps.api.addr_validate(addr)?;
     let admin_role = get_role_admin(deps.as_ref(), role)?;
@@ -122,12 +112,7 @@ pub fn renounce_role(deps: DepsMut, caller: &str, role: &str) -> StdResult<()> {
     Ok(())
 }
 
-pub fn set_up_role(
-    deps: DepsMut,
-    caller: &str,
-    role: &str,
-    admin_role: &str,
-) -> StdResult<()> {
+pub fn set_up_role(deps: DepsMut, caller: &str, role: &str, admin_role: &str) -> StdResult<()> {
     deps.api.addr_validate(caller)?;
     let has_role = has_role(deps.as_ref(), &admin_role, caller);
     if !has_role {
@@ -158,17 +143,28 @@ pub fn update_role_admin(
         );
     }
 
+    let is_role_exists = ROLE_ADMIN.load(deps.storage, new_admin_role.clone());
+    if is_role_exists.is_err() {
+        return Err(
+            StdError::generic_err("AccessControl: the New Admin Role doesn't exist").into(),
+        );
+    }
+
     ROLE_ADMIN.save(deps.storage, &role, &new_admin_role.to_string())?;
     Ok(())
 }
 
 pub fn ac_query(deps: Deps, msg: AccessControlQueryMsg) -> StdResult<Binary> {
     match msg {
-        AccessControlQueryMsg::GetRoleAdmin { role } => to_json_binary(&get_role_admin(deps, &role)?),
+        AccessControlQueryMsg::GetRoleAdmin { role } => {
+            to_json_binary(&get_role_admin(deps, &role)?)
+        }
         AccessControlQueryMsg::RoleMemberCount { role } => {
             to_json_binary(&get_role_member_count(deps, &role))
         }
-        AccessControlQueryMsg::HasRole { role, addr } => to_json_binary(&has_role(deps, &role, &addr)),
+        AccessControlQueryMsg::HasRole { role, addr } => {
+            to_json_binary(&has_role(deps, &role, &addr))
+        }
     }
 }
 
