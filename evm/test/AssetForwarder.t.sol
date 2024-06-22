@@ -198,6 +198,68 @@ contract AssetForwarderTest is Test {
         assetForwarder.multicall(dataArray);
     }
 
+    function testIRelayBatched() public {
+        IAssetForwarder.RelayData memory relayDataWithToken = IAssetForwarder
+            .RelayData({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 1,
+                destToken: address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE),//native asset
+                recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
+            });
+        IAssetForwarder.RelayData memory relayDataWithRoute = IAssetForwarder
+            .RelayData({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 2,
+                destToken: address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE),
+                recipient: 0x777000622973412F5edc6F8EAd3A06CD614f66b0
+            });
+
+        IAssetForwarder.RelayData[] memory relayDataArray = new IAssetForwarder
+            .RelayData[](2);
+
+        relayDataArray[0] = relayDataWithToken;
+        relayDataArray[1] = relayDataWithRoute;
+
+        assetForwarder.iRelayBatched{value: 2000}(relayDataArray);
+    }
+
+    function testIRelayMessageBatched() public {
+        //message payload
+        bytes memory payload1 = abi.encode(address(dummy), bytes("message"));
+        bytes memory payload2 = abi.encode(address(dummy), bytes("message"));
+
+        address recip = address(interactor);
+
+        IAssetForwarder.RelayDataMessage
+            memory relayDataMessage1 = IAssetForwarder.RelayDataMessage({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 1,
+                destToken: address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE),
+                recipient: recip,
+                message: payload1
+            });
+        IAssetForwarder.RelayDataMessage
+            memory relayDataMessage2 = IAssetForwarder.RelayDataMessage({
+                amount: 1000,
+                srcChainId: bytes32("chainId"),
+                depositId: 2,
+                destToken: address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE),
+                recipient: recip,
+                message: payload2
+            });
+
+        IAssetForwarder.RelayDataMessage[] memory relayDataArray = new IAssetForwarder
+            .RelayDataMessage[](2);
+
+        relayDataArray[0] = relayDataMessage1;
+        relayDataArray[1] = relayDataMessage2;
+
+        assetForwarder.iRelayMessageBatched{value: 2000}(relayDataArray);
+    }
+
     function testIRelayNative() public {
         IAssetForwarder.RelayData memory relayData = IAssetForwarder.RelayData({
             amount: 100000,

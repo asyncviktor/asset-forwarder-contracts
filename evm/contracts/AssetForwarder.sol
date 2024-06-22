@@ -308,6 +308,52 @@ contract AssetForwarder is
         emit FundsPaid(messageHash, msg.sender, ++depositNonce);
     }
 
+    function iRelayBatched(
+        RelayData[] memory relayData
+    ) external payable nonReentrant whenNotPaused {
+        //total amount of native tokens
+        uint256 totalNative;
+        uint256 dataLength = relayData.length;
+
+        for(uint i = 0; i < dataLength; i++) {
+            // Check is message is already executed
+            if (relayData[i].amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+            if(isNative(relayData[i].destToken)) {
+                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
+            bytes32 messageHash = keccak256(
+                abi.encode(
+                    relayData[i].amount,
+                    relayData[i].srcChainId,
+                    relayData[i].depositId,
+                    relayData[i].destToken,
+                    relayData[i].recipient,
+                    address(this)
+                )
+            );
+            if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
+            executeRecord[messageHash] = true;
+
+            if (isNative(relayData[i].destToken)) {
+                //slither-disable-next-line arbitrary-send-eth
+                (bool success, ) = payable(relayData[i].recipient).call{
+                    value: relayData[i].amount
+                }("");
+                assert(success == true);
+            } else {
+                IERC20(relayData[i].destToken).safeTransferFrom(
+                    msg.sender,
+                    relayData[i].recipient,
+                    relayData[i].amount
+                );
+            }
+
+            emit FundsPaid(messageHash, msg.sender, ++depositNonce);
+        }
+        if(msg.value != totalNative) revert InvalidAmount();
+    }
+
     function iRelayMessage(
         RelayDataMessage memory relayData
     ) external payable nonReentrant whenNotPaused {
@@ -364,6 +410,73 @@ contract AssetForwarder is
             execFlag,
             execData
         );
+    }
+
+    function iRelayMessageBatched(
+        RelayDataMessage[] memory relayData
+    ) external payable nonReentrant whenNotPaused {
+
+        uint256 totalNative;
+        uint256 dataLength = relayData.length;
+        for(uint i = 0; i < dataLength; i++) {
+            if (relayData[i].amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
+            if(isNative(relayData[i].destToken)) {
+                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
+
+            // Check is message is already executed
+            bytes32 messageHash = keccak256(
+                abi.encode(
+                    relayData[i].amount,
+                    relayData[i].srcChainId,
+                    relayData[i].depositId,
+                    relayData[i].destToken,
+                    relayData[i].recipient,
+                    address(this),
+                    relayData[i].message
+                )
+            );
+            if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
+            executeRecord[messageHash] = true;
+
+            if (isNative(relayData[i].destToken)) {
+                (bool success, ) = payable(relayData[i].recipient).call{
+                    value: relayData[i].amount
+                }("");
+                assert(success == true);
+            } else {
+                IERC20(relayData[i].destToken).safeTransferFrom(
+                    msg.sender,
+                    relayData[i].recipient,
+                    relayData[i].amount
+                );
+            }
+
+            bytes memory execData;
+            bool execFlag;
+            if (isContract(relayData[i].recipient) && relayData[i].message.length > 0) {
+                (execFlag, execData) = relayData[i].recipient.call{gas: gasleft()}(
+                    abi.encodeWithSelector(
+                        IMessageHandler.handleMessage.selector,
+                        relayData[i].destToken,
+                        relayData[i].amount,
+                        relayData[i].message
+                    )
+                );
+                // if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                //     revert MessageExcecutionFailedWithLowGas();//@TODO: this check will fail in case of batched messages
+            }
+
+            emit FundsPaidWithMessage(
+                messageHash,
+                msg.sender,
+                ++depositNonce,
+                execFlag,
+                execData
+            );
+        }
+        if(msg.value != totalNative) revert InvalidAmount();
     }
 
     function iReceive(

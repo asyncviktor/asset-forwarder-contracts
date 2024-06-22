@@ -18,4 +18,6 @@ contract Interactor {
             payload
         );
     }
+
+    receive() external payable {}
 }
