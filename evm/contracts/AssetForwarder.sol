@@ -332,7 +332,7 @@ contract AssetForwarder is
                     address(this)
                 )
             );
-            if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
+            if (executeRecord[messageHash]) continue;
             executeRecord[messageHash] = true;
 
             if (isNative(relayData[i].destToken)) {
@@ -351,7 +351,11 @@ contract AssetForwarder is
 
             emit FundsPaid(messageHash, msg.sender, ++depositNonce);
         }
-        if(msg.value != totalNative) revert InvalidAmount();
+        if(msg.value > totalNative) {
+            //transfer back to forwarder
+            (bool success, ) = payable(msg.sender).call{value: msg.value - totalNative}("");
+            require(success);
+        }
     }
 
     function iRelayMessage(
