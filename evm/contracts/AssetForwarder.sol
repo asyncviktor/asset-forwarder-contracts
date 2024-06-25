@@ -420,10 +420,7 @@ contract AssetForwarder is
         uint256 dataLength = relayData.length;
         for(uint i = 0; i < dataLength; i++) {
             if (relayData[i].amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-            if(isNative(relayData[i].destToken)) {
-                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
-                totalNative += relayData[i].amount;
-            }
+            
 
             // Check is message is already executed
             bytes32 messageHash = keccak256(
@@ -437,8 +434,13 @@ contract AssetForwarder is
                     relayData[i].message
                 )
             );
-            if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
+            if (executeRecord[messageHash]) continue;
             executeRecord[messageHash] = true;
+
+            if(isNative(relayData[i].destToken)) {
+                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
 
             if (isNative(relayData[i].destToken)) {
                 (bool success, ) = payable(relayData[i].recipient).call{
@@ -476,7 +478,11 @@ contract AssetForwarder is
                 execData
             );
         }
-        if(msg.value != totalNative) revert InvalidAmount();
+        if(msg.value > totalNative) {
+            //transfer back to forwarder
+            (bool success, ) = payable(msg.sender).call{value: msg.value - totalNative}("");
+            require(success);
+        }
     }
 
     function iReceive(
