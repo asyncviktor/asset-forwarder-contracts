@@ -318,10 +318,7 @@ contract AssetForwarder is
         for(uint i = 0; i < dataLength; i++) {
             // Check is message is already executed
             if (relayData[i].amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-            if(isNative(relayData[i].destToken)) {
-                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
-                totalNative += relayData[i].amount;
-            }
+            
             bytes32 messageHash = keccak256(
                 abi.encode(
                     relayData[i].amount,
@@ -334,6 +331,11 @@ contract AssetForwarder is
             );
             if (executeRecord[messageHash]) continue;
             executeRecord[messageHash] = true;
+
+            if(isNative(relayData[i].destToken)) {
+                if((totalNative + relayData[i].amount) > msg.value) revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
 
             if (isNative(relayData[i].destToken)) {
                 //slither-disable-next-line arbitrary-send-eth
