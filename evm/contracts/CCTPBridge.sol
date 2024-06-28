@@ -20,7 +20,6 @@ contract CCTPBridge is
     MultiCaller
 {
     using SafeERC20 for IERC20;
-    using SafeMath for uint256;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;

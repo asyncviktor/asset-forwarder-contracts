@@ -5,13 +5,14 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20PermitUpgradeable.sol";
-
+import "@openzeppelin/contracts-upgradeable/token/ERC20/extensions/ERC20BurnableUpgradeable.sol";
 
 contract UpgradeableERC20 is
     Initializable,
-    ERC20Upgradeable,
     AccessControlUpgradeable,
+    ERC20Upgradeable,
     ERC20PermitUpgradeable,
+    ERC20BurnableUpgradeable,
     UUPSUpgradeable
 {
     
@@ -31,6 +32,8 @@ contract UpgradeableERC20 is
         __AccessControl_init();
         __ERC20_init(_name, _symbol);
         __ERC20Permit_init(_name);
+        __ERC20Burnable_init();
+        __UUPSUpgradeable_init();
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         decimal = _decimal;
     }
@@ -44,4 +47,6 @@ contract UpgradeableERC20 is
     function mint(address to, uint256 amount) public onlyRole(MINTER_ROLE) {
         _mint(to, amount);
     }
+
+    uint256[50] private __gap;
 }
