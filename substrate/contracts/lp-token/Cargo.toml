@@ -7,24 +7,18 @@ description = "Mintable Route Token implementation for the substrate based chain
 repository = "https://github.com/router-protocol/router-gateway-contracts.git"
 
 [dependencies]
-ink = { version = "4.3.0", default-features = false }
-openbrush = { version = "4.0.0-beta", git = "https://github.com/Brushfam/openbrush-contracts", default-features = false, features = [
-    "pausable",
-    "access_control",
-    "psp22",
+psp22 = { version = "2.0", default-features = false, features = [
+    "ink-as-dependency",
 ] }
-scale = { package = "parity-scale-codec", version = "3", default-features = false, features = [
-    "derive",
+ink = { version = "5.0.0", default-features = false }
+lp_token_trait = { path = "./../../traits/lp-token", default-features = false, features = [
+    "ink-as-dependency",
 ] }
-scale-info = { version = "2.6", default-features = false, features = [
-    "derive",
-], optional = true }
-
 
 [lib]
 path = "src/lib.rs"
 
 [features]
 default = ["std"]
-std = ["ink/std", "scale/std", "scale-info/std", "openbrush/std"]
+std = ["ink/std", "psp22/std", "lp_token_trait/std"]
 ink-as-dependency = []

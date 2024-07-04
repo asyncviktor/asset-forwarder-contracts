@@ -73,7 +73,7 @@ export async function isend(
 
   // assert event
   assert(
-    tx.events[0].name == "FundsDeposited",
+    tx.events[0].name == "asset_forwarder::asset_forwarder::FundsDeposited",
     "tx.events[0].name == FundsDeposited"
   );
   const args = tx.events[0].args;
@@ -178,8 +178,9 @@ export async function isend_with_message(
 
   // assert event
   assert(
-    tx.events[0].name == "FundsDepositedWithMessage",
-    "tx.events[0].name == FundsDepositedWithMessage"
+    tx.events[0].name ==
+      "asset_forwarder::asset_forwarder::FundsDepositedWithMessage",
+    "tx.events[0].name == asset_forwarder::asset_forwarder::FundsDepositedWithMessage"
   );
   const args = tx.events[0].args;
   assert(
@@ -245,7 +246,7 @@ export async function isend_info_update(
     .unwrap()
     .toNumber();
 
-  const tx = await assetForwarderInstance.tx.idepositInfoUpdate(
+  const tx = await assetForwarderInstance.tx.iDepositInfoUpdate(
     token,
     amount,
     depositId,
@@ -275,8 +276,8 @@ export async function isend_info_update(
 
   // assert event
   assert(
-    tx.events[0].name == "DepositInfoUpdate",
-    "tx.events[0].name == DepositInfoUpdate"
+    tx.events[0].name == "asset_forwarder::asset_forwarder::DepositInfoUpdate",
+    "tx.events[0].name == asset_forwarder::asset_forwarder::DepositInfoUpdate"
   );
   const args = tx.events[0].args;
   assert(args.srcToken == token.toString(), "args.srcToken == token");

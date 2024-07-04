@@ -2,34 +2,36 @@
 
 mod constants;
 mod helper;
+mod modifiers;
 mod tests;
+pub mod traits;
 mod types;
 mod utils;
 
 #[ink::contract]
 pub mod asset_forwarder {
-    use crate::helper::helper::{balance_of, call_handle_message, transfer, transfer_from};
+    use crate::constants::{
+        ADMIN_ROLE, CONTRACT_NAME, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER, VERSION,
+    };
+    use crate::helper::helper::call_handle_message;
+    use crate::modifiers;
     use crate::types::types::{
         Bytes, Bytes32, DepositData, Error, RelayData, RelayDataMessage, Result, RoleData,
     };
-    use crate::utils::utils::{
+    use crate::utils::_checked_add;
+    use crate::utils::{
         decode_ireceive_packet, get_account_id_from_vec, get_i_relay_message_msg_hash,
         get_i_relay_msg_hash, keccak256,
     };
-
-    use crate::constants::{
-        ADMIN_ROLE, CONTRACT_NAME, MAX_TRANSFER_SIZE, NATIVE_TOKEN, PAUSER_ROLE, RESOURCE_SETTER,
-        VERSION,
-    };
-    use crate::utils::_get_utf8_bytes_to_string;
     use core::result::Result::Err;
     use core::result::Result::Ok;
-    use ink::env::{debug_println, set_code_hash};
-    use ink::prelude::format as ink_format;
-    use ink::prelude::string::String as InkString;
+    use ink::codegen::TraitCallBuilder;
+    use ink::prelude::format;
+    use ink::prelude::string::String;
     use ink::prelude::vec;
     use ink::prelude::vec::Vec as InkVec;
     use ink::storage::Mapping;
+    use psp22::PSP22;
 
     #[ink(event)]
     pub struct FundsDeposited {
@@ -73,7 +75,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
-        pub forwarder_router_address: InkString,
+        pub forwarder_router_address: String,
     }
 
     #[ink(event)]
@@ -89,7 +91,7 @@ pub mod asset_forwarder {
         pub src_chain_id: Bytes32,
         pub dest_token: AccountId,
         pub dest_amount: u128,
-        pub forwarder_router_address: InkString,
+        pub forwarder_router_address: String,
     }
 
     /// Event emitted when the valset is updated
@@ -108,50 +110,50 @@ pub mod asset_forwarder {
     #[ink(storage)]
     pub struct AssetForwarder {
         // chain_id of this chain
-        chain_id: InkString,
+        pub(crate) chain_id: String,
+        // router_chain_id: utf8 bytes
+        pub(crate) router_chain_id: Bytes,
         // keccak256(bytes(router_middleware_address))
-        router_middleware_base: Bytes32,
+        pub(crate) router_middleware_base: Bytes32,
         // address of gateway contract on this chain
-        gateway: AccountId,
+        pub(crate) gateway: AccountId,
         // native_token
-        native_token: AccountId,
+        pub(crate) native_token: AccountId,
         // deposit nonce counter
-        deposit_nonce: u128,
+        pub(crate) deposit_nonce: u128,
         // hash -> is_executed?
-        execute_record: Mapping<Bytes32, bool>,
+        pub(crate) execute_record: Mapping<Bytes32, bool>,
         // mapping to store roles for access control
-        roles: Mapping<InkVec<u8>, RoleData>,
+        pub(crate) roles: Mapping<InkVec<u8>, RoleData>,
         // bool suggesting if the contract is paused
-        paused: bool,
+        pub(crate) paused: bool,
         // contract info, use for migrating
-        ver: (InkString, InkString), // (name,version)
+        pub(crate) ver: (String, String), // (name,version)
     }
 
     impl AssetForwarder {
         /// Constructor that initializes the `Gateway Upgradeable Contract`.
         #[ink(constructor, selector = 0x9bae9d5e)]
         pub fn new(
-            chain_id: InkString,
-            router_middleware_base: InkString,
+            chain_id: String,
+            router_chain_id: Bytes,
+            router_middleware_base: String,
             gateway: AccountId,
         ) -> Self {
-            let owner = Self::env().caller();
             let mut this: AssetForwarder = Self {
                 chain_id,
-                router_middleware_base: keccak256(&router_middleware_base.as_bytes().to_vec())
-                    .try_into()
-                    .unwrap(),
+                router_chain_id,
+                router_middleware_base: keccak256(&router_middleware_base.as_bytes().to_vec()),
                 gateway,
                 native_token: NATIVE_TOKEN.into(),
                 deposit_nonce: 0u128,
                 execute_record: Mapping::default(),
                 roles: Mapping::default(),
                 paused: false,
-                ver: (InkString::from(CONTRACT_NAME), InkString::from(VERSION)),
+                ver: (String::from(CONTRACT_NAME), String::from(VERSION)),
             };
 
-            let mut members: InkVec<AccountId> = InkVec::new();
-            members.push(owner);
+            let members: InkVec<AccountId> = vec![Self::env().caller()];
             let admin_role_data: RoleData = RoleData {
                 members: members.clone(),
                 admin_role: ADMIN_ROLE.to_vec(),
@@ -177,6 +179,51 @@ pub mod asset_forwarder {
         ///  Internal
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+        fn _balance_of(&self, token: AccountId, address: AccountId) -> u128 {
+            let mut token: ink::contract_ref!(PSP22) = token.into();
+            let token_builder = token.call_mut();
+            token_builder.balance_of(address).call_v1().invoke()
+        }
+
+        fn _transfer(
+            &self,
+            token: AccountId,
+            to: AccountId,
+            amount: u128,
+            data: &[u8],
+        ) -> Result<()> {
+            let mut token: ink::contract_ref!(PSP22) = token.into();
+            let token_builder = token.call_mut();
+            let res = token_builder
+                .transfer(to, amount, data.to_vec())
+                .call_v1()
+                .invoke();
+            if res.is_err() {
+                return Err(Error::Custom(format!("{:?}", res.err())));
+            }
+            Ok(())
+        }
+
+        fn _transfer_from(
+            &self,
+            token: AccountId,
+            from: AccountId,
+            to: AccountId,
+            amount: u128,
+            data: &[u8],
+        ) -> Result<()> {
+            let mut token: ink::contract_ref!(PSP22) = token.into();
+            let token_builder = token.call_mut();
+            let res = token_builder
+                .transfer_from(from, to, amount, data.to_vec())
+                .call_v1()
+                .invoke();
+            if res.is_err() {
+                return Err(Error::Custom(format!("{:?}", res.err())));
+            }
+            Ok(())
+        }
+
         fn _transfer_native(&mut self, to: AccountId, amount: u128) -> Result<()> {
             let res = self.env().transfer(to, amount);
             if res.is_err() {
@@ -194,8 +241,7 @@ pub mod asset_forwarder {
         ) -> Result<()> {
             if token == self.native_token {
                 if from == self.env().caller() {
-                    let value = Self::env().transferred_value();
-                    if amount != value {
+                    if amount != Self::env().transferred_value() {
                         return Err(Error::InvalidAmount());
                     }
                 }
@@ -203,28 +249,28 @@ pub mod asset_forwarder {
                     return self._transfer_native(to, amount);
                 }
                 Ok(())
+            } else if from == self.env().account_id() {
+                self._transfer(token, to, amount, &[])
             } else {
-                if from == self.env().account_id() {
-                    transfer(token, to, amount, &[])
-                } else {
-                    transfer_from(token, from, to, amount, &[])
-                }
+                self._transfer_from(token, from, to, amount, &[])
             }
         }
+    }
 
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        ///  Interactions
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Interactions
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    impl AssetForwarder {
         #[ink(message, payable, selector = 0x6022c00b)]
-        pub fn ideposit_info_update(
+        pub fn i_deposit_info_update(
             &mut self,
             src_token: AccountId,
             fee_amount: u128,
             deposit_id: u128,
             initiate_withdrawal: bool,
         ) -> Result<u128> {
-            self.deposit_nonce = self.deposit_nonce + 1;
+            self.deposit_nonce = _checked_add(self.deposit_nonce, 1u128)?;
             if initiate_withdrawal {
                 self.env().emit_event(DepositInfoUpdate {
                     src_token,
@@ -236,15 +282,13 @@ pub mod asset_forwarder {
                 });
                 return Ok(self.deposit_nonce);
             }
-            self.is_in_limit(fee_amount)?;
-
+            modifiers::_is_in_limit(fee_amount)?;
             self._pull_or_transfer(
                 src_token,
                 self.env().caller(),
                 self.env().account_id(),
                 fee_amount,
             )?;
-
             self.env().emit_event(DepositInfoUpdate {
                 src_token,
                 fee_amount,
@@ -263,15 +307,15 @@ pub mod asset_forwarder {
             dst_token: Bytes,
             recipient: Bytes,
         ) -> Result<u128> {
-            self.when_not_paused()?;
-            self.is_in_limit(deposit_data.amount)?;
+            modifiers::_when_not_paused(self)?;
+            modifiers::_is_in_limit(deposit_data.amount)?;
             self._pull_or_transfer(
                 deposit_data.src_token,
                 self.env().caller(),
                 self.env().account_id(),
                 deposit_data.amount,
             )?;
-            self.deposit_nonce = self.deposit_nonce + 1;
+            self.deposit_nonce = _checked_add(self.deposit_nonce, 1u128)?;
             self.env().emit_event(FundsDeposited {
                 partner_id: deposit_data.partner_id,
                 amount: deposit_data.amount,
@@ -294,15 +338,15 @@ pub mod asset_forwarder {
             recipient: Bytes,
             message: Bytes,
         ) -> Result<u128> {
-            self.when_not_paused()?;
-            self.is_in_limit(deposit_data.amount)?;
+            modifiers::_when_not_paused(self)?;
+            modifiers::_is_in_limit(deposit_data.amount)?;
             self._pull_or_transfer(
                 deposit_data.src_token,
                 self.env().caller(),
                 self.env().account_id(),
                 deposit_data.amount,
             )?;
-            self.deposit_nonce = self.deposit_nonce + 1;
+            self.deposit_nonce = _checked_add(self.deposit_nonce, 1u128)?;
             self.env().emit_event(FundsDepositedWithMessage {
                 partner_id: deposit_data.partner_id,
                 amount: deposit_data.amount,
@@ -318,24 +362,24 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0x0d84373f)]
         pub fn i_relay(
             &mut self,
             relay_data: RelayData,
-            forwarder_router_address: InkString,
+            forwarder_router_address: String,
         ) -> Result<u128> {
-            self.when_not_paused()?;
-            self.is_in_limit(relay_data.amount.clone())?;
+            modifiers::_when_not_paused(self)?;
+            modifiers::_is_in_limit(relay_data.amount)?;
 
             let msg_hash: Bytes32 = get_i_relay_msg_hash(&relay_data, &self.env().account_id())?;
-            self.is_not_executed(msg_hash.clone())?;
-            self.execute_record.insert(msg_hash.clone(), &true);
+            modifiers::_is_not_executed(self, msg_hash)?;
+            self.execute_record.insert(msg_hash, &true);
 
             let caller = self.env().caller();
             let recipient = get_account_id_from_vec(relay_data.recipient)?;
             self._pull_or_transfer(relay_data.dest_token, caller, recipient, relay_data.amount)?;
 
-            self.deposit_nonce = self.deposit_nonce + 1;
+            self.deposit_nonce = _checked_add(self.deposit_nonce, 1u128)?;
             self.env().emit_event(FundsPaid {
                 message_hash: msg_hash,
                 forwarder: caller,
@@ -349,18 +393,18 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
-        #[ink(message, payable)]
+        #[ink(message, payable, selector = 0x65d1672b)]
         pub fn i_relay_message(
             &mut self,
             relay_data: RelayDataMessage,
-            forwarder_router_address: InkString,
+            forwarder_router_address: String,
         ) -> Result<u128> {
-            self.when_not_paused()?;
-            self.is_in_limit(relay_data.amount.clone())?;
+            modifiers::_when_not_paused(self)?;
+            modifiers::_is_in_limit(relay_data.amount)?;
 
             let msg_hash = get_i_relay_message_msg_hash(&relay_data, &self.env().account_id())?;
-            self.is_not_executed(msg_hash.clone())?;
-            self.execute_record.insert(msg_hash.clone(), &true);
+            modifiers::_is_not_executed(self, msg_hash)?;
+            self.execute_record.insert(msg_hash, &true);
 
             let caller = self.env().caller();
             let recipient = get_account_id_from_vec(relay_data.recipient)?;
@@ -373,7 +417,7 @@ pub mod asset_forwarder {
                 relay_data.message,
             );
 
-            self.deposit_nonce = self.deposit_nonce + 1;
+            self.deposit_nonce = _checked_add(self.deposit_nonce, 1u128)?;
             self.env().emit_event(FundsPaidWithMessage {
                 message_hash: msg_hash,
                 forwarder: caller,
@@ -389,42 +433,46 @@ pub mod asset_forwarder {
             Ok(self.deposit_nonce)
         }
 
+        //NOTE: Using Panic As Gateway Expect Return Type As Bytes [Will Panic, Not Returning Error]
         #[ink(message, selector = 0x258404e2)]
         pub fn i_receive(
             &mut self,
             request_sender: Bytes,
             packet: Bytes,
             src_chain_id: Bytes,
-        ) -> Result<InkVec<u8>> {
-            self.when_not_paused()?;
-            self.is_expected_sender(&request_sender)?;
+        ) -> Bytes {
+            modifiers::_only_gateway(self).unwrap();
+            modifiers::_when_not_paused(self).unwrap();
+            modifiers::_is_expected_sender(self, &request_sender).unwrap();
+            modifiers::_only_from_router_chain(self, src_chain_id).unwrap();
 
             let (recipient, tokens_array, amounts_array) = decode_ireceive_packet(&packet);
             if tokens_array.len() != amounts_array.len() {
-                return Err(Error::InvalidRefundData());
+                panic!("InvalidRefundData");
             }
             for idx in 0..tokens_array.len() {
                 if amounts_array[idx] > 0 {
-                    if tokens_array[idx] != self.native_token {
-                        transfer(tokens_array[idx], recipient, amounts_array[idx], &[])?;
-                    } else {
-                        self._transfer_native(recipient, amounts_array[idx])?;
-                    }
+                    self._pull_or_transfer(
+                        tokens_array[idx],
+                        self.env().account_id(),
+                        recipient,
+                        amounts_array[idx],
+                    )
+                    .unwrap();
                 }
             }
-            Ok(vec![])
+            vec![]
         }
-
         //TODO: Should Be Removed In Production
-        #[ink(message)]
+        #[ink(message, selector = 0xa9e88bae)]
         pub fn rescue(
             &mut self,
             token: AccountId,
             recipient: AccountId,
             amount: u128,
         ) -> Result<()> {
-            self.when_not_paused()?;
-            self.only_admin()?;
+            modifiers::_when_not_paused(self)?;
+            modifiers::_only_admin(self)?;
 
             let mut namount = amount;
             if token == self.native_token {
@@ -434,36 +482,30 @@ pub mod asset_forwarder {
                 self._transfer_native(recipient, namount)
             } else {
                 if namount == 0 {
-                    namount = balance_of(token, self.env().account_id());
+                    namount = self._balance_of(token, self.env().account_id());
                 }
-                transfer(token, recipient, namount, &[])
+                self._transfer(token, recipient, namount, &[])
             }
         }
+    }
 
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        ///  Setters
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Setters
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    impl AssetForwarder {
         #[ink(message)]
         pub fn pause(&mut self) -> Result<bool> {
-            let caller: AccountId = self.env().caller();
-            let has_pauser_role: bool = self.has_role(PAUSER_ROLE.to_vec(), caller);
-            if !has_pauser_role {
-                panic!("sender must be pauser");
-            }
-
-            self.when_not_paused()?;
+            modifiers::_only_pauser(self)?;
+            modifiers::_when_not_paused(self)?;
             self.paused = true;
             Ok(true)
         }
 
         #[ink(message)]
         pub fn unpause(&mut self) -> Result<bool> {
-            let caller: AccountId = self.env().caller();
-            let has_pauser_role: bool = self.has_role(PAUSER_ROLE.to_vec(), caller);
-            if !has_pauser_role {
-                panic!("sender must be pauser");
-            }
-            self.when_paused()?;
+            modifiers::_only_pauser(self)?;
+            modifiers::_when_paused(self)?;
             self.paused = false;
             Ok(true)
         }
@@ -474,11 +516,9 @@ pub mod asset_forwarder {
             let caller: AccountId = self.env().caller();
             let admin_role = self.get_role_admin(role.clone())?;
             let has_admin_role = self.has_role(admin_role, caller);
-
             if !has_admin_role {
                 return Err(Error::SenderMustBeAnAdmin());
             }
-
             let account_has_role = self.has_role(role.clone(), account);
             if account_has_role {
                 return Err(Error::AccountAlreadyHasTheRole());
@@ -495,66 +535,56 @@ pub mod asset_forwarder {
             let caller: AccountId = self.env().caller();
             let admin_role = self.get_role_admin(role.clone())?;
             let has_admin_role = self.has_role(admin_role, caller);
-
             if !has_admin_role {
                 return Err(Error::SenderMustBeAnAdmin());
             }
-
             let account_has_role = self.has_role(role.clone(), account);
             if !account_has_role {
                 return Err(Error::AccountDoesNotHasTheRole());
             }
-
             let mut role_data = self.roles.get(role.clone()).unwrap();
             role_data.members.retain(|addr| addr != &account);
-
             self.roles.insert(role, &role_data);
-
             Ok(())
         }
 
         #[ink(message)]
-        pub fn set_router_middleware_base(
-            &mut self,
-            router_middleware_base: InkString,
-        ) -> Result<()> {
-            self.only_resource_setter()?;
-            self.router_middleware_base = keccak256(&router_middleware_base.as_bytes().to_vec())
-                .try_into()
-                .unwrap();
+        pub fn set_router_middleware_base(&mut self, router_middleware_base: String) -> Result<()> {
+            modifiers::_only_resource_setter(self)?;
+            self.router_middleware_base = keccak256(&router_middleware_base.as_bytes().to_vec());
             Ok(())
         }
 
         #[ink(message)]
-        pub fn set_chain_id(&mut self, chain_id: InkString) -> Result<()> {
-            self.only_resource_setter()?;
+        pub fn set_chain_id(&mut self, chain_id: String) -> Result<()> {
+            modifiers::_only_resource_setter(self)?;
             self.chain_id = chain_id;
             Ok(())
         }
 
         #[ink(message)]
         pub fn set_gateway(&mut self, gateway: AccountId) -> Result<()> {
-            self.only_resource_setter()?;
+            modifiers::_only_resource_setter(self)?;
             self.gateway = gateway;
             Ok(())
         }
 
         #[ink(message)]
-        pub fn set_code(&mut self, code_hash: [u8; 32]) -> Result<()> {
-            self.only_admin()?;
+        pub fn set_code_hash(&mut self, code_hash: Hash) -> Result<()> {
+            modifiers::_only_admin(self)?;
             let ver = self.get_contract_ver();
             // ensure we are migrating from an allowed contract
-            if ver.0 != InkString::from(CONTRACT_NAME) {
+            if ver.0 != String::from(CONTRACT_NAME) {
                 return Err(Error::InvalidContractType());
             }
             // note: better to do proper semver compare, but string compare *usually* works
-            if ver.1 >= InkString::from(VERSION) {
+            if ver.1 >= String::from(VERSION) {
                 return Err(Error::InvalidVersion());
             }
 
-            let res = set_code_hash(&code_hash);
+            let res = self.env().set_code_hash(&code_hash);
             if res.is_err() {
-                return Err(Error::GenericError(ink_format!(
+                return Err(Error::Custom(format!(
                     "Failed to `set_code_hash` to {:?} due to {:?}",
                     code_hash,
                     res.err()
@@ -562,17 +592,13 @@ pub mod asset_forwarder {
             }
             Ok(())
         }
+    }
 
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        ///  Getters
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        #[ink(message)]
-        pub fn get_contract_address(&self) -> Bytes32 {
-            let address: AccountId = self.env().account_id();
-            let byte_add: &Bytes32 = address.as_ref();
-            byte_add.clone()
-        }
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Getters
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+    impl AssetForwarder {
         #[ink(message)]
         pub fn get_pause_value(&self) -> bool {
             self.paused
@@ -580,8 +606,13 @@ pub mod asset_forwarder {
 
         /// Simply returns the current value of our `src_chain_id`.
         #[ink(message)]
-        pub fn get_chain_id(&self) -> InkString {
+        pub fn get_chain_id(&self) -> String {
             self.chain_id.clone()
+        }
+
+        #[ink(message)]
+        pub fn get_router_chain_id(&self) -> Bytes {
+            self.router_chain_id.clone()
         }
 
         #[ink(message)]
@@ -591,7 +622,7 @@ pub mod asset_forwarder {
 
         #[ink(message)]
         pub fn get_execute_record(&self, message_hash: Bytes32) -> bool {
-            self.execute_record.get(&message_hash).unwrap_or(false)
+            self.execute_record.get(message_hash).unwrap_or(false)
         }
 
         /// Returns `true` if `account` has been granted `role`.
@@ -617,81 +648,17 @@ pub mod asset_forwarder {
 
         #[ink(message)]
         pub fn get_router_middleware_base(&self) -> Bytes32 {
-            self.router_middleware_base.clone()
+            self.router_middleware_base
         }
 
         #[ink(message)]
         pub fn get_gateway(&self) -> AccountId {
-            self.gateway.clone()
+            self.gateway
         }
 
         #[ink(message)]
-        pub fn get_contract_ver(&self) -> (InkString, InkString) {
+        pub fn get_contract_ver(&self) -> (String, String) {
             self.ver.clone()
-        }
-
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        ///  Modifiers
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-        /// Modifier to make a function callable only when the contract is not paused.
-        fn when_not_paused(&self) -> Result<()> {
-            if self.get_pause_value() {
-                debug_println!("the gateway contract is paused");
-                return Err(Error::IsPaused());
-            }
-            Ok(())
-        }
-
-        /// Modifier to make a function callable only when the contract is not paused.
-        fn when_paused(&self) -> Result<()> {
-            if !self.get_pause_value() {
-                return Err(Error::IsUnpaused());
-            }
-            Ok(())
-        }
-
-        fn is_expected_sender(&self, request_sender: &Bytes) -> Result<()> {
-            let request_sender_str = _get_utf8_bytes_to_string(request_sender);
-            let expected_request_sender: Bytes32 =
-                keccak256(&request_sender_str.as_bytes().to_vec())
-                    .try_into()
-                    .unwrap();
-            if expected_request_sender != self.get_router_middleware_base() {
-                return Err(Error::InvalidSenderOrSrcChainId());
-            }
-            Ok(())
-        }
-
-        fn is_in_limit(&self, amount: u128) -> Result<()> {
-            if amount > MAX_TRANSFER_SIZE {
-                return Err(Error::AmountToLarge());
-            }
-            Ok(())
-        }
-
-        fn is_not_executed(&self, message_hash: Bytes32) -> Result<()> {
-            let exec_record: bool = self.get_execute_record(message_hash);
-            if exec_record {
-                return Err(Error::AlreadyExecuted());
-            }
-            Ok(())
-        }
-
-        fn only_admin(&self) -> Result<()> {
-            let caller = Self::env().caller();
-            if !self.has_role(ADMIN_ROLE.to_vec(), caller) {
-                return Err(Error::OnlyAdmin());
-            }
-            Ok(())
-        }
-
-        fn only_resource_setter(&self) -> Result<()> {
-            let caller = Self::env().caller();
-            if !self.has_role(RESOURCE_SETTER.to_vec(), caller) {
-                return Err(Error::OnlyResourceSetter());
-            }
-            Ok(())
         }
     }
 }

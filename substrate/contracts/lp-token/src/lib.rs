@@ -1,203 +1,255 @@
 #![cfg_attr(not(feature = "std"), no_std, no_main)]
 
-#[openbrush::implementation(
-    PSP22,
-    AccessControl,
-    PSP22Metadata,
-    PSP22Mintable,
-    PSP22Burnable,
-    Pausable
-)]
-#[openbrush::contract]
+mod tests;
+
+#[ink::contract]
 pub mod lp_token {
-    use ink::codegen::{EmitEvent, Env};
-    use ink::prelude::string::String as InkString;
-    use openbrush::contracts::traits::psp22::*;
-    use openbrush::modifiers;
-    use openbrush::{
-        contracts::{
-            access_control::{self, AccessControlError, RoleType, DEFAULT_ADMIN_ROLE},
-            psp22,
-        },
-        traits::Storage,
-    };
+    use ink::prelude::string::String;
+    use ink::prelude::vec::Vec;
+    use ink::storage::{traits::StorageLayout, Mapping};
+    use lp_token_trait::{PSP22Burnable, PSP22Mintable};
+    use psp22::{PSP22Data, PSP22Error, PSP22Metadata, PSP22};
 
-    ////////////////////////////////////////////// LpTokenError //////////////////////////////////////////////////////////////
-    #[derive(Debug, PartialEq, Eq, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo))]
-    pub enum LpTokenError {
-        PSP22Error(PSP22Error),
-        AccessControlError(AccessControlError),
-        PausableError(PausableError),
+    pub type Bytes = Vec<u8>;
+    #[cfg_attr(feature = "std", derive(StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
+    pub struct RoleData {
+        pub members: Vec<AccountId>,
+        pub admin_role: Vec<u8>,
     }
 
-    impl From<AccessControlError> for LpTokenError {
-        fn from(access: AccessControlError) -> Self {
-            LpTokenError::AccessControlError(access)
-        }
-    }
-
-    impl From<PausableError> for LpTokenError {
-        fn from(access: PausableError) -> Self {
-            LpTokenError::PausableError(access)
-        }
-    }
-
-    impl From<PSP22Error> for LpTokenError {
-        fn from(error: PSP22Error) -> Self {
-            LpTokenError::PSP22Error(error)
-        }
-    }
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    /// Event emitted when a token transfer occurs.
-    #[ink(event)]
-    pub struct Transfer {
-        #[ink(topic)]
-        from: Option<AccountId>,
-        #[ink(topic)]
-        to: Option<AccountId>,
-        value: Balance,
-    }
-
-    /// Event emitted when an approval occurs that `spender` is allowed to withdraw
-    /// up to the amount of `value` tokens from `owner`.
-    #[ink(event)]
-    pub struct Approval {
-        #[ink(topic)]
-        owner: AccountId,
-        #[ink(topic)]
-        spender: AccountId,
-        value: Balance,
-    }
-
-    #[overrider(psp22::Internal)]
-    fn _emit_transfer_event(
-        &self,
-        from: Option<AccountId>,
-        to: Option<AccountId>,
-        amount: Balance,
-    ) {
-        self.env().emit_event(Transfer {
-            from,
-            to,
-            value: amount,
-        });
-    }
-
-    #[overrider(psp22::Internal)]
-    fn _emit_approval_event(&self, owner: AccountId, spender: AccountId, amount: Balance) {
-        self.env().emit_event(Approval {
-            owner,
-            spender,
-            value: amount,
-        });
-    }
-
-    /// Emitted when the pause is triggered by `account`.
-    #[ink(event)]
-    pub struct Paused {
-        pub account: AccountId,
-    }
-
-    /// Emitted when the pause is lifted by `account`.
-    #[ink(event)]
-    pub struct Unpaused {
-        pub account: AccountId,
-    }
-
-    #[overrider(pausable::Internal)]
-    fn _emit_paused_event(&self, account: AccountId) {
-        self.env().emit_event(Paused { account })
-    }
-
-    #[overrider(pausable::Internal)]
-    fn _emit_unpaused_event(&self, account: AccountId) {
-        self.env().emit_event(Unpaused { account })
-    }
+    pub const ADMIN_ROLE: &[u8] = b"ADMIN_ROLE";
+    pub const MINTER_ROLE: &[u8] = b"MINTER_ROLE";
 
     #[ink(storage)]
-    #[derive(Default, Storage)]
     pub struct LpToken {
-        #[storage_field]
-        psp22: psp22::Data,
-        #[storage_field]
-        access: access_control::Data,
-        #[storage_field]
-        pausable: pausable::Data,
-        #[storage_field]
-        metadata: metadata::Data,
+        data: PSP22Data,
+        decimals: u8,
+        name: Option<String>,
+        symbol: Option<String>,
+        roles: Mapping<Bytes, RoleData>,
     }
-
-    /// These constants are defining role identifiers using the `ink::selector_id!` macro in Rust. The
-    /// `ink::selector_id!` macro generates a unique identifier for the given string literal at compile
-    /// time. In this case, the strings "ADMIN", "PAUSER", and "MINTER" are being converted into unique
-    /// RoleType identifiers. These identifiers are used to differentiate between different roles within the
-    /// smart contract, such as an administrator, pauser, or minter. This allows for role-based access
-    /// control and management within the contract.
-    const ADMIN: RoleType = ink::selector_id!("ADMIN"); // 1433647528
-    const PAUSER: RoleType = ink::selector_id!("PAUSER"); // 1290383334
-    const MINTER: RoleType = ink::selector_id!("MINTER"); // 4254773782
-
-    #[default_impl(PSP22Burnable)]
-    #[modifiers(only_role(MINTER))]
-    fn burn() {}
-
-    #[default_impl(PSP22Mintable)]
-    #[modifiers(only_role(MINTER))]
-    fn mint() {}
 
     impl LpToken {
         #[ink(constructor)]
-        pub fn new(name: InkString, symbol: InkString, decimal: u8) -> Self {
-            let mut _instance = Self::default();
-            _instance.metadata.name.set(&Some(name));
-            _instance.metadata.symbol.set(&Some(symbol));
-            _instance.metadata.decimals.set(&decimal);
+        pub fn new(name: Option<String>, symbol: Option<String>, decimals: u8) -> Self {
+            let mut this = Self {
+                data: psp22::PSP22Data::new(0, Self::env().caller()).0,
+                name,
+                symbol,
+                roles: Mapping::default(),
+                decimals,
+            };
+            let members: Vec<AccountId> = [this.env().caller()].to_vec();
+            let admin_role_data: RoleData = RoleData {
+                members: members.clone(),
+                admin_role: ADMIN_ROLE.to_vec(),
+            };
+            let minter_setter_data: RoleData = RoleData {
+                members,
+                admin_role: ADMIN_ROLE.to_vec(),
+            };
+            this.roles.insert(ADMIN_ROLE.to_vec(), &admin_role_data);
+            this.roles
+                .insert(&MINTER_ROLE.to_vec(), &minter_setter_data);
+            this
+        }
 
-            access_control::Internal::_init_with_admin(&mut _instance, Some(Self::env().caller()));
-            access_control::Internal::_set_role_admin(&mut _instance, ADMIN, DEFAULT_ADMIN_ROLE);
-            access_control::Internal::_set_role_admin(&mut _instance, PAUSER, ADMIN);
-            access_control::Internal::_set_role_admin(&mut _instance, MINTER, ADMIN);
+        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        /// Access Control
+        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-            AccessControlImpl::grant_role(&mut _instance, ADMIN, Some(Self::env().caller()))
-                .expect("Should grant ADMIN role");
-            AccessControlImpl::grant_role(&mut _instance, PAUSER, Some(Self::env().caller()))
-                .expect("Should grant PAUSER role");
-            AccessControlImpl::grant_role(&mut _instance, MINTER, Some(Self::env().caller()))
-                .expect("Should grant MINTER role");
+        #[ink(message)]
+        pub fn grant_role(&mut self, role: Bytes, account: AccountId) -> Result<(), PSP22Error> {
+            self._is_role_admin(role.clone())?;
+            if self.has_role(role.clone(), account) {
+                return Err(PSP22Error::Custom(String::from("AccountAlreadyHasTheRole")));
+            }
+            let mut role_data = self.roles.get(role.clone()).unwrap();
+            role_data.members.push(account);
+            self.roles.insert(role, &role_data);
+            Ok(())
+        }
 
-            _instance
+        /// Revoke role of the account.
+        #[ink(message)]
+        pub fn revoke_role(&mut self, role: Bytes, account: AccountId) -> Result<(), PSP22Error> {
+            self._is_role_admin(role.clone())?;
+            if !self.has_role(role.clone(), account) {
+                return Err(PSP22Error::Custom(String::from("AccountDoesNotHasTheRole")));
+            }
+            let mut role_data = self.roles.get(role.clone()).unwrap();
+            role_data.members.retain(|addr| addr != &account);
+            self.roles.insert(role, &role_data);
+            Ok(())
+        }
+
+        /// Returns `true` if `account` has been granted `role`.
+        #[ink(message)]
+        pub fn has_role(&self, role: Bytes, account: AccountId) -> bool {
+            let is_role_data = self.roles.get(role);
+            if is_role_data.is_none() {
+                return false;
+            }
+            let role_data: RoleData = is_role_data.unwrap();
+            role_data.members.contains(&account)
         }
 
         #[ink(message)]
-        #[openbrush::modifiers(only_role(PAUSER))]
-        pub fn pause(&mut self) -> Result<(), LpTokenError> {
-            let res = pausable::Internal::_pause(self);
-            if res.is_err() {
-                return Err(LpTokenError::from(res.err().unwrap()));
+        pub fn get_role_admin(&self, role: Bytes) -> Result<Bytes, PSP22Error> {
+            let is_role_data = self.roles.get(role);
+            if is_role_data.is_none() {
+                return Err(PSP22Error::Custom(String::from("RoleIsNotPresent")));
+            }
+            Ok(is_role_data.unwrap().admin_role.clone())
+        }
+
+        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+        /// Internals
+        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+        fn _emit_event(&self, wrapped_events: Vec<psp22::PSP22Event>) -> Result<(), PSP22Error> {
+            for wrapped_event in wrapped_events {
+                match wrapped_event {
+                    psp22::PSP22Event::Transfer(event) => self.env().emit_event(event),
+                    psp22::PSP22Event::Approval(event) => self.env().emit_event(event),
+                }
             }
             Ok(())
         }
 
-        #[ink(message)]
-        #[openbrush::modifiers(only_role(PAUSER))]
-        pub fn unpause(&mut self) -> Result<(), LpTokenError> {
-            let res = pausable::Internal::_unpause(self);
-            if res.is_err() {
-                return Err(LpTokenError::from(res.err().unwrap()));
+        fn _only_minter(&self) -> Result<(), PSP22Error> {
+            if !self.has_role(MINTER_ROLE.to_vec(), self.env().caller()) {
+                return Err(PSP22Error::Custom(String::from("OnlyMinter")));
             }
             Ok(())
         }
 
-        #[ink(message)]
-        #[openbrush::modifiers(only_role(PAUSER))]
-        pub fn switch_pause(&mut self) -> Result<(), LpTokenError> {
-            let res = pausable::Internal::_switch_pause(self);
-            if res.is_err() {
-                return Err(LpTokenError::from(res.err().unwrap()));
+        fn _is_role_admin(&self, role: Bytes) -> Result<(), PSP22Error> {
+            let admin_role = self.get_role_admin(role)?;
+            let has_admin_role = self.has_role(admin_role, self.env().caller());
+            if !has_admin_role {
+                return Err(PSP22Error::Custom(String::from("SenderMustBeAnAdmin")));
             }
             Ok(())
+        }
+    }
+
+    impl PSP22Metadata for LpToken {
+        /// Returns the token name.
+        #[ink(message, selector = 0x3d261bd4)]
+        fn token_name(&self) -> Option<String> {
+            self.name.clone()
+        }
+        /// Returns the token symbol.
+        #[ink(message, selector = 0x34205be5)]
+        fn token_symbol(&self) -> Option<String> {
+            self.symbol.clone()
+        }
+
+        /// Returns the token decimals.
+        #[ink(message, selector = 0x7271b782)]
+        fn token_decimals(&self) -> u8 {
+            self.decimals
+        }
+    }
+
+    impl PSP22 for LpToken {
+        #[ink(message, selector = 0x162df8c2)]
+        fn total_supply(&self) -> u128 {
+            self.data.total_supply()
+        }
+
+        #[ink(message, selector = 0x6568382f)]
+        fn balance_of(&self, owner: AccountId) -> u128 {
+            self.data.balance_of(owner)
+        }
+
+        #[ink(message, selector = 0x4d47d921)]
+        fn allowance(&self, owner: AccountId, spender: AccountId) -> u128 {
+            self.data.allowance(owner, spender)
+        }
+
+        #[ink(message, selector = 0xdb20f9f5)]
+        fn transfer(
+            &mut self,
+            to: AccountId,
+            value: u128,
+            _data: Vec<u8>,
+        ) -> Result<(), PSP22Error> {
+            let wrapped_events = self.data.transfer(self.env().caller(), to, value)?;
+            self._emit_event(wrapped_events)
+        }
+
+        #[ink(message, selector = 0x54b3c76e)]
+        fn transfer_from(
+            &mut self,
+            from: AccountId,
+            to: AccountId,
+            value: u128,
+            _data: Vec<u8>,
+        ) -> Result<(), PSP22Error> {
+            let wrapped_events = self
+                .data
+                .transfer_from(self.env().caller(), from, to, value)?;
+            self._emit_event(wrapped_events)
+        }
+
+        #[ink(message, selector = 0xb20f1bbd)]
+        fn approve(&mut self, spender: AccountId, value: u128) -> Result<(), PSP22Error> {
+            let wrapped_events = self.data.approve(self.env().caller(), spender, value)?;
+            self._emit_event(wrapped_events)
+        }
+
+        #[ink(message, selector = 0x96d6b57a)]
+        fn increase_allowance(
+            &mut self,
+            spender: AccountId,
+            delta_value: u128,
+        ) -> Result<(), PSP22Error> {
+            let wrapped_events =
+                self.data
+                    .increase_allowance(self.env().caller(), spender, delta_value)?;
+            self._emit_event(wrapped_events)
+        }
+
+        #[ink(message, selector = 0xfecb57d5)]
+        fn decrease_allowance(
+            &mut self,
+            spender: AccountId,
+            delta_value: u128,
+        ) -> Result<(), PSP22Error> {
+            let wrapped_events =
+                self.data
+                    .decrease_allowance(self.env().caller(), spender, delta_value)?;
+            self._emit_event(wrapped_events)
+        }
+    }
+
+    impl PSP22Mintable for LpToken {
+        #[ink(message, selector = 0xfc3c75d4)]
+        fn mint(&mut self, to: AccountId, value: u128) -> Result<(), PSP22Error> {
+            self._only_minter()?;
+            let wrapped_events = self.data.mint(to, value)?;
+            self._emit_event(wrapped_events)
+        }
+    }
+
+    impl PSP22Burnable for LpToken {
+        #[ink(message, selector = 0x7a9da510)]
+        fn burn(&mut self, value: u128) -> Result<(), PSP22Error> {
+            let wrapped_events = self.data.burn(self.env().caller(), value)?;
+            self._emit_event(wrapped_events)
+        }
+
+        #[ink(message, selector = 0x1d3e58b5)]
+        fn burn_from(&mut self, from: AccountId, value: u128) -> Result<(), PSP22Error> {
+            let wrapped_events = self
+                .data
+                .decrease_allowance(from, self.env().caller(), value)?;
+            self._emit_event(wrapped_events)?;
+            let wrapped_events = self.data.burn(from, value)?;
+            self._emit_event(wrapped_events)
         }
     }
 }
