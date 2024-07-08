@@ -12,7 +12,8 @@ use cw2::set_contract_version;
 use ibc_tracking::msg::IBCLifecycleComplete;
 
 use crate::state::{
-    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, PAUSE_STAKE_AMOUNT_MAX, PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT
+    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, PAUSE_STAKE_AMOUNT_MAX, 
+    PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT, CHANNEL_ID
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -54,6 +55,7 @@ pub fn instantiate(
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
     DEPOSIT_NONCE.save(deps.storage, &1)?;
+    CHANNEL_ID.save(deps.storage, &msg.channel_id)?;
 
     VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
 
@@ -93,7 +95,7 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
         return Err(StdError::generic_err("Can only upgrade from same type"));
     }
     if version.version >= CONTRACT_VERSION.to_string() {
-        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+    return Err(StdError::generic_err("Cannot upgrade from a newer version"));
     }
 
     let info_str: String = format!(

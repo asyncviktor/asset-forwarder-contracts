@@ -1,36 +1,120 @@
 use cosmwasm_std::{
-    DepsMut, Env, Event, Response, Coin, BankMsg,
+    DepsMut, Env, Event, Response, Coin, BankMsg, SubMsg, Storage, Uint128,
 };
 
-use ibc_tracking::IbcTrackingError;
-use crate::state::{load_and_remove_awaiting_ibc_transfer, load_awaiting_ibc_transfer, remove_awaiting_ibc_transfer};
-
-pub const IBC_APP_VERSION: &str = "router-ibc-v1";
+use ibc_tracking::{
+    IbcTrackingError,
+    msg::MsgTransfer
+};
+use asset_forwarder_package::asset_nitro::EventPacket;
+use crate::state::{load_awaiting_ibc_transfer, remove_awaiting_ibc_transfer, 
+    store_ibc_transfer_reply_state, IbcTransferState, VOYAGER_MODULE_ACCOUNT, PAID_INFO,
+    CHANNEL_ID, PACKET_STATUS, PacketInfo, PacketStatus};
+use crate::reply::MsgReplyId;
+use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT, include_callback_inside_memo};
 
 pub fn receive_ack(
     deps: DepsMut,
-    _env: Env,
+    env: Env,
     source_channel: String,
     sequence: u64,
     success: bool,
 ) -> Result<Response, IbcTrackingError> {
     let ibc_transfer_state = load_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
-    if success {
-        // need to load awaiting transfer in order to remove it
-        remove_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
-        return Ok(Response::new());
+
+    let event_nonce = match &ibc_transfer_state.packet {
+        EventPacket::FundPaidEventPacket {
+            event_nonce,
+            ..
+        } => event_nonce,
+        EventPacket::FundDepositEventPacket {
+            deposit_id,
+            ..
+        } | EventPacket::DepositInfoUpdateEventPacket {
+            deposit_id,
+            ..
+        } => deposit_id
+    };
+
+    if !success {
+        return apply_fallback_logic(deps.storage, *event_nonce, &source_channel, sequence, ibc_transfer_state.local_fallback_address, ibc_transfer_state.denom, ibc_transfer_state.amount, true, ibc_transfer_state.is_event_packet)
     }
 
-    // if the packet was for transferring funds to other chains, we should refund this
-    if ibc_transfer_state.packet.is_none() {
-        send_funds_to_fallback_address(deps, source_channel.clone(), sequence)?;
+    if !ibc_transfer_state.is_event_packet {
+        if let EventPacket::FundPaidEventPacket {
+            src_chain_id,
+            message_hash,
+            forwarder,
+            forwarder_router_address,
+            event_nonce,
+            ..
+        } = ibc_transfer_state.packet.clone() {
+            let message_hash_hex_str = hex::encode(message_hash);
+            let paid_info = PAID_INFO.load(deps.storage, &message_hash_hex_str)?;
+
+            let channel = CHANNEL_ID.load(deps.storage)?;
+            let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+            let memo = include_callback_inside_memo(&ibc_transfer_state.packet, &env, false).unwrap();
+
+            let ibc_transfer = MsgTransfer {
+                source_port: TRANSFER_PORT.to_owned(),
+                source_channel: channel.clone(),
+                token: Some(Coin { denom: paid_info.denom.clone(), amount: paid_info.incentive.clone()}.into()),
+                sender: env.contract.address.to_string(),
+                receiver,
+                timeout_height: None,
+                timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+                memo,
+            };
+        
+            store_ibc_transfer_reply_state(
+                deps.storage,
+                &IbcTransferState {
+                    packet: ibc_transfer_state.packet,
+                    channel,
+                    denom: paid_info.denom,
+                    amount: paid_info.incentive,
+                    local_fallback_address: env.contract.address.to_string(),
+                    is_event_packet: true,
+                },
+            )?;
+
+            PACKET_STATUS.save(deps.storage, event_nonce, &PacketInfo{
+                status: PacketStatus::Pending,
+                channel: None,
+                sequence: None,
+            })?;
+
+            PAID_INFO.remove(deps.storage, &message_hash_hex_str);
+
+            let msg = SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr());
+            remove_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
+
+            return Ok(Response::new()
+                .add_submessage(msg)
+                .add_event(
+                    Event::new("FundsPaid")
+                        .add_attribute("message_hash", &message_hash_hex_str)
+                        .add_attribute("forwarder_router_address", forwarder_router_address)
+                        .add_attribute("forwarder", forwarder)
+                        .add_attribute("nonce", event_nonce.to_string())
+                        .add_attribute("deposit_id", paid_info.deposit_id.to_string())
+                        .add_attribute("src_chain_id", src_chain_id)
+                        .add_attribute("dest_token", paid_info.dest_token)      
+                        .add_attribute("dest_amount", paid_info.dest_amount)
+                        .add_attribute("recipient_address", paid_info.recipient)
+                ));
+        } else {
+            return Err(IbcTrackingError::FailedIBCTransfer { msg: "invalid packet".to_string() });
+        }
     }
 
-    return Ok(Response::new()
-        .add_event(Event::new("Failed IBC requests")
-        .add_attribute("channel", source_channel)
-        .add_attribute("sequence", sequence.to_string())
-    ));
+    PACKET_STATUS.remove(deps.storage, *event_nonce);
+    remove_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
+
+    Ok(Response::new()
+        .add_event(
+            Event::new("IBC transfer success")))
 }
 
 pub fn receive_timeout(
@@ -41,30 +125,63 @@ pub fn receive_timeout(
 ) -> Result<Response, IbcTrackingError> {
     let ibc_transfer_state = load_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
 
-    // if the packet was for transferring funds to other chains, we should refund this
-    if ibc_transfer_state.packet.is_none() {
-        send_funds_to_fallback_address(deps, source_channel.clone(), sequence)?;
-    }
+    let event_nonce = match &ibc_transfer_state.packet {
+        EventPacket::FundPaidEventPacket {
+            event_nonce,
+            ..
+        } => event_nonce,
+        EventPacket::FundDepositEventPacket {
+            deposit_id,
+            ..
+        } | EventPacket::DepositInfoUpdateEventPacket {
+            deposit_id,
+            ..
+        } => deposit_id
+    };
 
-    return Ok(Response::new()
-        .add_event(Event::new("Failed IBC requests")
-        .add_attribute("channel", source_channel)
-        .add_attribute("sequence", sequence.to_string())
-    ));
+    apply_fallback_logic(deps.storage, *event_nonce, &source_channel, sequence, ibc_transfer_state.local_fallback_address, ibc_transfer_state.denom, ibc_transfer_state.amount, true, ibc_transfer_state.is_event_packet)
 }
 
-fn send_funds_to_fallback_address(
-    deps: DepsMut,
-    source_channel: String,
+fn apply_fallback_logic(
+    storage: &mut dyn Storage,
+    event_nonce: u64,
+    source_channel: &String,
     sequence: u64,
+    local_fallback_address: String,
+    denom: String,
+    amount: Uint128,
+    is_expired: bool,
+    is_event_packet: bool,
 ) -> Result<Response, IbcTrackingError> {
-    let ibc_transfer_info = load_and_remove_awaiting_ibc_transfer(deps.storage, &source_channel, sequence)?;
-
-    Ok(Response::new().add_message(BankMsg::Send {
-        to_address: ibc_transfer_info.local_fallback_address,
+    let msg = BankMsg::Send {
+        to_address: local_fallback_address,
         amount: vec![Coin {
-            denom: ibc_transfer_info.denom,
-            amount: ibc_transfer_info.amount,
+            denom,
+            amount,
         }],
-    }))
+    };
+
+    if !is_event_packet {
+        remove_awaiting_ibc_transfer(storage, &source_channel, sequence)?;
+    } else {
+        let mut status = PacketStatus::AckFailed;
+        if is_expired{
+            status = PacketStatus::Expired;
+        }
+    
+        PACKET_STATUS.save(storage, event_nonce, &PacketInfo{
+            status,
+            channel: Some(source_channel.clone()),
+            sequence: Some(sequence),
+        })?;
+    }
+
+    Ok(Response::new()
+        .add_submessage(SubMsg::new(msg))
+        .add_event(
+            Event::new("IBCTransferFailed")
+                .add_attribute("channel", source_channel)
+                .add_attribute("sequence", sequence.to_string())
+                .add_attribute("nonce", event_nonce.to_string())
+        ))
 }

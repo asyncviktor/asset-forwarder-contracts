@@ -24,17 +24,10 @@ pub const FORWARDER: Item<String> = Item::new("forwarder");
 pub const FORWARDER_ROUTER_ADDRESS: Item<String> = Item::new("forwarder_router_address");
 pub const MESSAGE_HASH: Item<Bytes> = Item::new("message_hash");
 
-pub const DEPOSIT_ID: Item<Uint128> = Item::new("deposit_id");
-pub const DEST_TOKEN: Item<String> = Item::new("dest_token");
-pub const DEST_AMOUNT: Item<Uint128> = Item::new("dest_amount");
 pub const SRC_CHAIN_ID: Item<String> = Item::new("src_chain_id");
 pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_account");
 
 pub const IBC_RELAYER_INCENTIVE: Map<&str, Uint128> = Map::new("relayer_incentive");
-pub const INCENTIVE: Item<Uint128> = Item::new("incentive");
-pub const RECIPIENT: Item<String> = Item::new("recipient");
-pub const DENOM: Item<String> = Item::new("denom");
-
 pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
 pub const PAUSE_STAKE_AMOUNT_MIN: Item<Uint128> = Item::new("pause_stake_amount_min");
 pub const PAUSE_STAKE_AMOUNT_MAX: Item<Uint128> = Item::new("pause_stake_amount_max");
@@ -45,14 +38,38 @@ const AWAITING_IBC_TRANSFERS: Map<(&str, u64), IbcTransferState> =
 
 pub const TOKEN_TRANSFER_CHANNELS: Map<&str, String> = Map::new("channel_ids");
 
+pub const PAID_INFO: Map<&str, PaidInfo> = Map::new("paid_info");
+pub const PACKET_STATUS: Map<u64, PacketInfo> = Map::new("pending_packet");
 
 #[cw_serde]
+pub enum PacketStatus {
+    Pending = 1,
+    Expired = 2,
+    AckFailed = 3,
+}
+#[cw_serde]
+pub struct PacketInfo {
+    pub sequence: Option<u64>,
+    pub channel: Option<String>,
+    pub status: PacketStatus,
+}
+#[cw_serde]
+pub struct PaidInfo {
+    pub dest_token: String,
+    pub dest_amount: String,
+    pub denom: String,
+    pub deposit_id: Uint128,
+    pub recipient: String,
+    pub incentive: Uint128,
+}
+#[cw_serde]
 pub struct IbcTransferState {
-    pub packet: Option<EventPacket>,
+    pub packet: EventPacket,
     pub channel: String,
     pub denom: String,
     pub amount: Uint128,
     pub local_fallback_address: String,
+    pub is_event_packet: bool,
 }
 
 pub fn store_ibc_transfer_reply_state(

@@ -17,9 +17,10 @@ use crate::reply::MsgReplyId;
 use crate::state::IS_COMMUNITY_PAUSED_ENABLED;
 use crate::state::{
     EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
-    CHANNEL_ID, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, DEST_AMOUNT, DEST_TOKEN, DEPOSIT_ID, SRC_CHAIN_ID, 
-    VOYAGER_MODULE_ACCOUNT, INCENTIVE, RECIPIENT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, DENOM, TOKEN_TRANSFER_CHANNELS,
-    IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer,
+    CHANNEL_ID, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, SRC_CHAIN_ID,
+    VOYAGER_MODULE_ACCOUNT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS,
+    IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer, PAID_INFO, PaidInfo,
+    PACKET_STATUS, PacketInfo, PacketStatus,
 };
 
 use crate::helper::{is_ibc, is_native};
@@ -47,7 +48,6 @@ use ibc_tracking::{
 };
 use serde_cw_value::Value;
 use cw_utils::one_coin;
-use bech32::{convert_bits, ToBase32, Variant};
 
 pub const PACKET_LIFETIME: u64 = 60 * 20;
 pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
@@ -70,7 +70,7 @@ pub fn handle_exec_msg(
             dest_amount,
             src_token,
             dest_token,
-            refund_recipient,
+            depositor,
             max_relayer_fee,
 		} => deposit_funds(
 			deps,
@@ -83,7 +83,7 @@ pub fn handle_exec_msg(
             dest_amount,
             src_token,
             dest_token,
-            refund_recipient,
+            depositor,
             max_relayer_fee,
 		),
         ExecuteMsg::IDepositMessage {
@@ -95,7 +95,7 @@ pub fn handle_exec_msg(
             src_token,
             dest_token,
             message,
-            refund_recipient,
+            depositor,
             max_relayer_fee,
 		} => deposit_funds_with_message(
 			deps,
@@ -109,7 +109,7 @@ pub fn handle_exec_msg(
             src_token,
             dest_token,
             message,
-            refund_recipient,
+            depositor,
             max_relayer_fee,
 		),
         ExecuteMsg::IRelay { 
@@ -168,7 +168,8 @@ pub fn handle_exec_msg(
         ExecuteMsg::IDepositInfoUpdate { 
             src_token, 
             fee_amount, 
-            deposit_id, 
+            deposit_id,
+            depositor,
             initiate_withdrawal ,
             max_relayer_fee,
         } => deposit_info_update(
@@ -178,6 +179,7 @@ pub fn handle_exec_msg(
             src_token,
             fee_amount,
             deposit_id,
+            depositor,
             initiate_withdrawal,
             max_relayer_fee,
         ),
@@ -191,9 +193,8 @@ pub fn handle_exec_msg(
         ),
         ExecuteMsg::WithdrawStakeAmount { } => withdraw_stake_amount(deps, env, info),
         ExecuteMsg::SendPendingEvent { 
-            channel,
-            sequence,
-        } => send_pending_event(deps, env, info, channel, sequence),
+            nonce,
+        } => send_pending_event(deps, env, info, nonce),
         ExecuteMsg::Pause { } => pause_chain(deps, env, info),
         ExecuteMsg::Unpause { } => unpause_chain(deps, env, info),
         ExecuteMsg::ToggleCommunityPause {} => toggle_community_pause(deps, env, info),
@@ -235,7 +236,7 @@ pub fn deposit_funds(
     dest_amount: Uint128,
     src_token: String,
     dest_token: String,
-    refund_recipient: String,
+    depositor: Option<String>,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
@@ -244,7 +245,13 @@ pub fn deposit_funds(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    deps.api.addr_validate(&refund_recipient)?;
+    let depositor_addr = match depositor {
+        Some(addr) => {
+            deps.api.addr_validate(&addr)?;
+            addr
+        },
+        _ => info.sender.to_string()
+    };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
@@ -300,8 +307,8 @@ pub fn deposit_funds(
     let dest_token_addr: Binary = convert_address_from_string_to_bytes(dest_token.clone(), dest_chain_type.get_chain_code())?.into();
     let recipient_addr: Binary = convert_address_from_string_to_bytes(recipient.clone(), dest_chain_type.get_chain_code())?.into();
 
-    // create packet to send via IBC channel
-    let packet_msg = EventPacket::FundDepositEventPacket {
+    // create fund deposit event packet
+    let packet = EventPacket::FundDepositEventPacket {
         src_chain_id,
         src_timestamp: env.block.time.seconds(),
         contract: env.contract.address.to_string(),
@@ -312,7 +319,7 @@ pub fn deposit_funds(
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
-        depositor: refund_recipient,
+        depositor: depositor_addr.clone(),
         partner_id: partner_id.try_into().unwrap(),
         message: Binary(vec![]),
         deposit_with_message: false,
@@ -320,17 +327,10 @@ pub fn deposit_funds(
     };
 
     // insert the ibc_callback field in the packet
-    let curr_memo = serde_json_wasm::to_string(&packet_msg)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-    let temp: Value  = serde_json_wasm::from_str(curr_memo.as_str()).unwrap();
-
-    let memo_val = insert_callback_key(temp, env);
-    let memo = serde_json_wasm::to_string(&memo_val)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
+    let memo = include_callback_inside_memo(&packet, &env, true)?;
 
     // load channel_id and send a packet via that channel
     let channel_id = CHANNEL_ID.load(deps.storage)?;
-
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -349,18 +349,25 @@ pub fn deposit_funds(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: Some(packet_msg),
+            packet,
             channel: channel_id,
             denom: fund.denom,
             amount: incentive,
-            local_fallback_address: info.sender.to_string(),
+            local_fallback_address: depositor_addr.clone(),
+            is_event_packet: true,
         },
     )?;
+
+    PACKET_STATUS.save(deps.storage, deposit_id, &PacketInfo{
+        status: PacketStatus::Pending,
+        channel: None,
+        sequence: None,
+    })?;
 
     let event = Event::new("FundsDeposited")
         .add_attribute("partner_id", partner_id.to_string())
         .add_attribute("recipient", recipient.to_string())
-        .add_attribute("depositor", info.sender.to_string())
+        .add_attribute("depositor", depositor_addr)
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_token", src_token.clone())
         .add_attribute("amount", amount)
@@ -386,7 +393,7 @@ pub fn deposit_funds_with_message(
     src_token: String,
     dest_token: String,
     message: Binary,
-    refund_recipient: String,
+    depositor: Option<String>,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
@@ -395,7 +402,13 @@ pub fn deposit_funds_with_message(
         return Err(ContractError::Custom { err: "amount too large".to_string() });
     }
 
-    deps.api.addr_validate(&refund_recipient)?;
+    let depositor_addr = match depositor {
+        Some(addr) => {
+            deps.api.addr_validate(&addr)?;
+            addr
+        },
+        _ => info.sender.to_string()
+    };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
 
@@ -443,7 +456,7 @@ pub fn deposit_funds_with_message(
 
     let dest_chain_type;
 
-    if dest_token.starts_with("0x") {
+    if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
         dest_chain_type = ChainType::ChainTypeEvm
     } else {
         dest_chain_type = ChainType::ChainTypeNone
@@ -453,7 +466,7 @@ pub fn deposit_funds_with_message(
     let recipient_addr: Binary = convert_address_from_string_to_bytes(recipient.clone(), dest_chain_type.get_chain_code())?.into();
 
     // create packet to send via IBC channel
-    let packet_msg = EventPacket::FundDepositEventPacket {
+    let packet = EventPacket::FundDepositEventPacket {
         src_chain_id,
         src_timestamp: env.block.time.seconds(),
         contract: env.contract.address.to_string(),
@@ -464,7 +477,7 @@ pub fn deposit_funds_with_message(
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
-        depositor: refund_recipient,
+        depositor: depositor_addr.clone(),
         partner_id: partner_id.try_into().unwrap(),
         message: message.clone(),
         deposit_with_message: true,
@@ -472,19 +485,10 @@ pub fn deposit_funds_with_message(
     };
 
     // insert the ibc_callback field in the packet
-    let curr_memo = serde_json_wasm::to_string(&packet_msg)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-    let temp: Value  = serde_json_wasm::from_str(curr_memo.as_str()).unwrap();
+    let memo = include_callback_inside_memo(&packet, &env, true)?;
 
-    let memo_val = insert_callback_key(temp, env);
-    let memo = serde_json_wasm::to_string(&memo_val)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-
-    // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
-
+    // load channel_id and send a packet via that channel
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -503,18 +507,25 @@ pub fn deposit_funds_with_message(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: Some(packet_msg),
+            packet,
             channel: channel_id,
             denom: fund.denom,
             amount: incentive,
-            local_fallback_address: info.sender.to_string(),
+            local_fallback_address: depositor_addr.clone(),
+            is_event_packet: true,
         },
     )?;
+
+    PACKET_STATUS.save(deps.storage, deposit_id, &PacketInfo{
+        status: PacketStatus::Pending,
+        channel: None,
+        sequence: None,
+    })?;
 
     let event = Event::new("FundsDepositedWithMessage")
         .add_attribute("partner_id", partner_id.to_string())
         .add_attribute("recipient", recipient.to_string())
-        .add_attribute("depositor", info.sender.to_string())
+        .add_attribute("depositor", depositor_addr)
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_token", src_token)
         .add_attribute("amount", amount)
@@ -590,12 +601,33 @@ pub fn relay(
         }
     }
 
-    let mut incentive = fund.amount;
+    /* =======================  preparation of fund paid event packet ================= */
+    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
+    DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
+
+    let chain_id = CHAIN_ID.load(deps.storage)?;
+
+    let packet = EventPacket::FundPaidEventPacket { 
+        src_chain_id: chain_id.to_string(), 
+        src_timestamp: env.block.time.seconds(), 
+        contract: env.contract.address.to_string(),
+        event_nonce: deposit_nonce,
+        block_height: env.block.height,
+        message_hash: Binary(message_hash),
+        forwarder: info.sender.to_string(), 
+        forwarder_router_address: forwarder_router_address.clone(), 
+        exec_data: Binary(vec![]), 
+        exec_status: true,
+    };
 
     let (prefix, _, _) = bech32::decode(recipient.as_str()).unwrap();
+    let mut incentive = fund.amount;
 
     // when prefix is `osmo`, we execute transfers inside osmosis chain
     if prefix == "osmo".to_string() {
+        // insert the ibc_callback field in the packet
+        let memo = include_callback_inside_memo(&packet, &env, true)?;
+
         if is_native(&dest_token) || is_ibc(&dest_token) {
             if fund.denom != dest_token {
                 return Err(ContractError::Custom { err: format!("mismatch between denominations")});
@@ -630,13 +662,68 @@ pub fn relay(
     
             msgs.push(SubMsg::new(msg));
         }
+
+        let channel_id = CHANNEL_ID.load(deps.storage)?;
+        let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+        // send fundPaidEvent packet to router chain
+        let ibc_transfer = MsgTransfer {
+            source_port: TRANSFER_PORT.to_owned(),
+            source_channel: channel_id.clone(),
+            token: Some(Coin { denom: fund.clone().denom, amount: incentive}.into()),
+            sender: env.contract.address.to_string(),
+            receiver,
+            timeout_height: None,
+            timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+            memo,
+        };
+    
+        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
+        
+        store_ibc_transfer_reply_state(
+            deps.storage,
+            &IbcTransferState {
+                packet,
+                channel: channel_id,
+                denom: fund.denom,
+                amount: incentive,
+                local_fallback_address: info.sender.to_string(),
+                is_event_packet: true,
+            },
+        )?;
+
+        PACKET_STATUS.save(deps.storage, deposit_nonce, &PacketInfo{
+            status: PacketStatus::Pending,
+            channel: None,
+            sequence: None,
+        })?;
+
+        let event = Event::new("FundsPaid")
+            .add_attribute("message_hash", message_hash_hex_str)
+            .add_attribute("forwarder_router_address", forwarder_router_address)
+            .add_attribute("forwarder", info.sender.to_string())
+            .add_attribute("nonce", deposit_nonce.to_string())
+            .add_attribute("deposit_id", deposit_id.to_string())
+            .add_attribute("src_chain_id", src_chain_id)
+            .add_attribute("dest_token", dest_token)      
+            .add_attribute("dest_amount", amount)
+            .add_attribute("recipient_address", recipient);
+
+        Ok(Response::new().add_submessages(msgs)
+            .add_event(event))
     } else {
         let token_transfer_channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
+        if fund.denom != dest_token {
+            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+        }
 
-        // insert the ibc_callback field in the packet
-        let memo_val = insert_callback_key(Value::Map(BTreeMap::new()), env);
-        let memo = serde_json_wasm::to_string(&memo_val)
-            .map_err(|_e| ContractError::InvalidMemo {})?;
+        if fund.amount < amount + relayer_incentive {
+            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+        }
+
+        incentive -= amount;
+        
+        let memo = include_callback_inside_memo(&packet, &env, false)?;
 
         let ibc_transfer = MsgTransfer {
             source_port: TRANSFER_PORT.to_owned(),
@@ -648,98 +735,34 @@ pub fn relay(
             timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
             memo,
         };
-
-        let (_, data, _) = bech32::decode(recipient.as_str()).unwrap();
-        let data_conv = convert_bits(&data, 5, 8, false).unwrap();
-        let local_fallback_address = bech32::encode("osmo", data_conv.to_base32(), Variant::Bech32).unwrap();
-
-        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTokenTransfer.repr()));
+        
+        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
 
         store_ibc_transfer_reply_state(
             deps.storage,
             &IbcTransferState {
-                local_fallback_address,
+                local_fallback_address: info.sender.to_string(),
                 channel: token_transfer_channel,
-                denom: fund.clone().denom,
+                denom: fund.denom.clone(),
                 amount,
-                packet: None,
+                packet,
+                is_event_packet: false,
             },
         )?;
-    }
-    
-    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
-    DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
-    let chain_id = CHAIN_ID.load(deps.storage)?;
-
-    let packet_msg = EventPacket::FundPaidEventPacket { 
-        src_chain_id: chain_id.to_string(), 
-        src_timestamp: env.block.time.seconds(), 
-        contract: env.contract.address.to_string(),
-        event_nonce: deposit_nonce,
-        block_height: env.block.height,
-        message_hash: Binary(message_hash),
-        forwarder: info.sender.to_string(), 
-        forwarder_router_address: forwarder_router_address.clone(), 
-        exec_data: Binary(vec![]), 
-        exec_status: true,
-    };
-
-    // insert the ibc_callback field in the packet
-    let curr_memo = serde_json_wasm::to_string(&packet_msg)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-    let temp: Value  = serde_json_wasm::from_str(curr_memo.as_str()).unwrap();
-
-    let memo_val = insert_callback_key(temp, env);
-    let memo = serde_json_wasm::to_string(&memo_val)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-
-
-    // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
-
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
-
-    let ibc_transfer = MsgTransfer {
-        source_port: TRANSFER_PORT.to_owned(),
-        source_channel: channel_id.clone(),
-        token: Some(Coin { denom: fund.clone().denom, amount: incentive}.into()),
-        sender: env.contract.address.to_string(),
-        receiver,
-        timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
-        memo,
-    };
-
-    msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
-
-    store_ibc_transfer_reply_state(
-        deps.storage,
-        &IbcTransferState {
-            packet: Some(packet_msg),
-            channel: channel_id,
+        let paid_info = PaidInfo{
+            dest_token,
+            dest_amount: amount.to_string(),
             denom: fund.denom,
-            amount: incentive,
-            local_fallback_address: info.sender.to_string(),
-        },
-    )?;
+            deposit_id,
+            recipient,
+            incentive,
+        };
+        PAID_INFO.save(deps.storage, &message_hash_hex_str, &paid_info)?;
 
-    let event = Event::new("FundsPaid")
-        .add_attribute("message_hash", message_hash_hex_str)
-        .add_attribute("forwarder_router_address", forwarder_router_address)
-        .add_attribute("forwarder", info.sender.to_string())
-        .add_attribute("nonce", deposit_nonce.to_string())
-        .add_attribute("deposit_id", deposit_id.to_string())
-        .add_attribute("src_chain_id", src_chain_id)
-        .add_attribute("dest_token", dest_token)      
-        .add_attribute("dest_amount", amount)
-        .add_attribute("recipient_address", recipient);
-
-    Ok(Response::new().add_submessages(msgs)
-        .add_event(event))
-
+        Ok(Response::new().add_submessages(msgs))
+    }
+   
 }
 
 pub fn relay_with_message(
@@ -810,17 +833,7 @@ pub fn relay_with_message(
     FORWARDER.save(deps.storage, &info.sender.to_string())?; 
     FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
     MESSAGE_HASH.save(deps.storage, &message_hash)?;
-
-    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
-    DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
-    
-    DEPOSIT_ID.save(deps.storage, &deposit_id)?;
-    DEST_TOKEN.save(deps.storage, &dest_token.clone())?;
-    DEST_AMOUNT.save(deps.storage, &amount.clone())?;
     SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
-    INCENTIVE.save(deps.storage, &incentive)?;
-    RECIPIENT.save(deps.storage, &recipient)?;
-    DENOM.save(deps.storage, &fund.denom)?;
 
     if is_native(&dest_token) || is_ibc(&dest_token) {
         if fund.denom != dest_token {
@@ -832,12 +845,11 @@ pub fn relay_with_message(
         }
 
         incentive -= amount;
-        INCENTIVE.save(deps.storage, &incentive)?;
 
         let handle_msg = HandlerExecMsg::HandleMessage { 
             message,
         };
-        let handler_wasm_msg = wasm_execute(recipient, &handle_msg, vec![Coin {denom: fund.denom, amount}])?;
+        let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![Coin {denom: fund.denom.clone(), amount}])?;
         let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
 
         msgs.push(submsg);
@@ -858,6 +870,15 @@ pub fn relay_with_message(
 
         msgs.push(SubMsg::new(msg));
     }
+
+    PAID_INFO.save(deps.storage, &message_hash_hex_str, &PaidInfo {
+        dest_token,
+        dest_amount: amount.to_string(),
+        denom: fund.denom,
+        deposit_id,
+        recipient,
+        incentive,
+    })?;
 
     Ok(Response::new().add_submessages(msgs))
 }
@@ -938,10 +959,19 @@ fn deposit_info_update(
     src_token: String,
     fee_amount: Uint128,
     deposit_id: u64,
+    depositor: Option<String>,
     initiate_withdrawal: bool,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
+
+    let depositor_addr = match depositor {
+        Some(addr) => {
+            deps.api.addr_validate(&addr)?;
+            addr
+        },
+        _ => info.sender.to_string()
+    };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
 
@@ -997,7 +1027,7 @@ fn deposit_info_update(
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
-    let packet_msg = EventPacket::DepositInfoUpdateEventPacket{
+    let packet = EventPacket::DepositInfoUpdateEventPacket{
         src_chain_id,
         contract: env.contract.address.to_string(),
         src_token: src_token.clone(), 
@@ -1005,22 +1035,15 @@ fn deposit_info_update(
         deposit_id, 
         event_nonce: deposit_nonce.into(), 
         initiate_withdrawal, 
-        depositor: info.sender.to_string(),
+        depositor: depositor_addr.clone(),
         block_height: env.block.height,
         src_timestamp: env.block.time.seconds(),
     };
 
     // insert the ibc_callback field in the packet
-    let curr_memo = serde_json_wasm::to_string(&packet_msg)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-    let temp: Value  = serde_json_wasm::from_str(curr_memo.as_str()).unwrap();
+    let memo = include_callback_inside_memo(&packet, &env, true)?;
 
-    let memo_val = insert_callback_key(temp, env);
-    let memo = serde_json_wasm::to_string(&memo_val)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-
-
-    // load channel_id, which was stored at ibc_channel_connect()
+    // load channel_id and send a packet via that channel
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
@@ -1043,13 +1066,20 @@ fn deposit_info_update(
     store_ibc_transfer_reply_state(
         deps.storage,
         &IbcTransferState {
-            packet: Some(packet_msg),
+            packet,
             channel: channel_id,
             denom: fund.denom,
             amount: incentive,
-            local_fallback_address: info.sender.to_string(),
+            local_fallback_address: depositor_addr.clone(),
+            is_event_packet: true,
         },
     )?;
+
+    PACKET_STATUS.save(deps.storage, deposit_nonce, &PacketInfo{
+        status: PacketStatus::Pending,
+        channel: None,
+        sequence: None,
+    })?;
 
     let event = Event::new("DepositInfoUpdate")
         .add_attribute("src_token", src_token)
@@ -1057,19 +1087,17 @@ fn deposit_info_update(
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("event_nonce", deposit_nonce.to_string())
         .add_attribute("initiate_withdrawal", initiate_withdrawal.to_string())
-        .add_attribute("depositor", info.sender.to_string());
+        .add_attribute("depositor", depositor_addr);
 
     Ok(Response::new().add_submessages(msgs)
         .add_event(event))
-
 }
 
 pub fn send_pending_event(
     deps: DepsMut,
     env: Env,
     info: MessageInfo,
-    channel: String,
-    sequence: u64,
+    event_nonce: u64,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
@@ -1080,23 +1108,17 @@ pub fn send_pending_event(
         return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
     }
 
-    let pending_event = load_and_remove_awaiting_ibc_transfer(deps.storage, channel.as_str(), sequence)?;
+    let packet_info = PACKET_STATUS.load(deps.storage, event_nonce)?;
+
+    let pending_event = load_and_remove_awaiting_ibc_transfer(deps.storage, packet_info.channel.unwrap().as_str(), packet_info.sequence.unwrap())?;
 
     // insert the ibc_callback field in the packet
-    let curr_memo = serde_json_wasm::to_string(&pending_event.packet)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-    let temp: Value  = serde_json_wasm::from_str(curr_memo.as_str()).unwrap();
-
-    let memo_val = insert_callback_key(temp, &env);
-    let memo = serde_json_wasm::to_string(&memo_val)
-        .map_err(|_e| ContractError::InvalidMemo {})?;
-
+    let memo = include_callback_inside_memo(&pending_event.packet, &env, true)?;
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
         Err(ContractError::Custom { err: "channel_id not found".to_string() })
     })?;
-    
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -1118,8 +1140,14 @@ pub fn send_pending_event(
             local_fallback_address: info.sender.to_string(),
             denom: fund.denom,
             amount: fund.amount,
+            is_event_packet: true,
         },
     )?;
+    PACKET_STATUS.save(deps.storage, event_nonce, &PacketInfo{
+        status: PacketStatus::Pending,
+        channel: None,
+        sequence: None,
+    })?;
 
     Ok(Response::new().add_submessage(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr())))
 
@@ -1293,4 +1321,20 @@ pub fn update_channel(
     TOKEN_TRANSFER_CHANNELS.save(deps.storage, &denom, &channel)?;
 
     Ok(Response::default())
+}
+
+pub fn include_callback_inside_memo(packet: &EventPacket, env: &Env, is_event_packet: bool) -> Result<String, ContractError> {
+    let temp = if !is_event_packet {
+        Value::Map(BTreeMap::new())
+    } else {
+        let curr_memo = serde_json_wasm::to_string(packet)
+            .map_err(|_e| ContractError::InvalidMemo {})?;
+        serde_json_wasm::from_str(curr_memo.as_str()).unwrap()
+    };
+
+    let memo_val = insert_callback_key(temp, env);
+    let memo = serde_json_wasm::to_string(&memo_val)
+        .map_err(|_e| ContractError::InvalidMemo {})?;
+
+    return Ok(memo)
 }

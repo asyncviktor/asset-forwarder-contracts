@@ -3,6 +3,7 @@ use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 use crate::state::{
     CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, 
     ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
+    PACKET_STATUS, PacketInfo,
 };
 use crate::execution::DEFAULT_INCENTIVE;
 use hex;
@@ -26,6 +27,7 @@ pub fn handle_query_msg(
         QueryMsg::PauseStakeAmountConfig {} => to_json_binary(&get_pause_stake_amount_config(deps)?),
         QueryMsg::TotalStakeAmount {} => to_json_binary(&get_total_stake_amount(deps)?),
         QueryMsg::TransferChannel { prefix } => to_json_binary(&get_channel(deps, prefix)?),
+        QueryMsg::PacketStatus { nonce } => to_json_binary(&get_packet_status(deps, nonce)?),
     }
 }
 
@@ -82,4 +84,10 @@ pub fn get_channel(deps: Deps, prefix: String) -> StdResult<String> {
     let channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
 
     Ok(channel)
+}
+
+pub fn get_packet_status(deps: Deps, nonce: u64) -> StdResult<PacketInfo> {
+    let packet_info = PACKET_STATUS.load(deps.storage, nonce)?;
+
+    Ok(packet_info)
 }

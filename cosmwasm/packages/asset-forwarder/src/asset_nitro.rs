@@ -32,7 +32,7 @@ pub enum ExecuteMsg {
         dest_amount: Uint128,
         src_token: String,
         dest_token: String,
-        refund_recipient: String,
+        depositor: Option<String>,
         max_relayer_fee: Option<Uint128>,
     },
     IDepositMessage {
@@ -44,7 +44,7 @@ pub enum ExecuteMsg {
         src_token: String,
         dest_token: String,
         message: Binary,
-        refund_recipient: String,
+        depositor: Option<String>,
         max_relayer_fee: Option<Uint128>,
     },
     IRelay {
@@ -75,6 +75,7 @@ pub enum ExecuteMsg {
         src_token: String,
         fee_amount: Uint128,
         deposit_id: u64,
+        depositor: Option<String>,
         initiate_withdrawal: bool,
         max_relayer_fee: Option<Uint128>,
     },
@@ -83,8 +84,7 @@ pub enum ExecuteMsg {
     },
     WithdrawStakeAmount {},
     SendPendingEvent {
-        channel: String,
-        sequence: u64,
+        nonce: u64,
     },
     AccessControl(AccessControlExecuteMsg),
     Pause { },
@@ -173,6 +173,9 @@ pub enum QueryMsg {
     TransferChannel {
         prefix: String,
     },
+    PacketStatus {
+        nonce: u64,
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
