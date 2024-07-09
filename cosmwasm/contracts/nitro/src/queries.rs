@@ -1,11 +1,11 @@
 use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
-    CHANNEL_ID, EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, 
+    EXECUTE_RECORD, IS_PAUSED, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, IBC_RELAYER_INCENTIVE, 
     ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
     PACKET_STATUS, PacketInfo,
 };
-use crate::execution::DEFAULT_INCENTIVE;
+use crate::contract::DEFAULT_INCENTIVE;
 use hex;
 use access_control::contract::ac_query;
 use asset_forwarder_package::asset_nitro::QueryMsg;
@@ -15,7 +15,6 @@ pub fn handle_query_msg(
     msg: QueryMsg,
 ) -> StdResult<Binary> {
     match msg {
-        QueryMsg::Channel {} => to_json_binary(&get_channel_info(deps)?),
         QueryMsg::IsExecuted {
             message_hash
         } => to_json_binary(&is_executed(deps, message_hash)?),
@@ -29,11 +28,6 @@ pub fn handle_query_msg(
         QueryMsg::TransferChannel { prefix } => to_json_binary(&get_channel(deps, prefix)?),
         QueryMsg::PacketStatus { nonce } => to_json_binary(&get_packet_status(deps, nonce)?),
     }
-}
-
-fn get_channel_info(deps: Deps) -> StdResult<String> {
-    let channel_id = CHANNEL_ID.load(deps.storage)?;
-    Ok(channel_id)
 }
 
 fn is_executed(

@@ -1,5 +1,5 @@
 use cosmwasm_std::{Binary, StdResult, Uint64};
-use crate::execution::NATIVE_DENOM;
+use crate::contract::NATIVE_DENOM;
 use router_wasm_bindings::ethabi::{encode, Token};
 
 pub fn string_to_u64(nstr: String) -> StdResult<u64> {

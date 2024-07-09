@@ -9,9 +9,11 @@ use ibc_tracking::{
 use asset_forwarder_package::asset_nitro::EventPacket;
 use crate::state::{load_awaiting_ibc_transfer, remove_awaiting_ibc_transfer, 
     store_ibc_transfer_reply_state, IbcTransferState, VOYAGER_MODULE_ACCOUNT, PAID_INFO,
-    CHANNEL_ID, PACKET_STATUS, PacketInfo, PacketStatus};
+    PACKET_STATUS, PacketInfo, PacketStatus};
 use crate::reply::MsgReplyId;
-use crate::execution::{PACKET_LIFETIME, TRANSFER_PORT, include_callback_inside_memo};
+use crate::contract::{PACKET_LIFETIME, TRANSFER_PORT, ROUTER_PREFIX};
+use crate::queries::get_channel;
+use crate::execution::include_callback_inside_memo;
 
 pub fn receive_ack(
     deps: DepsMut,
@@ -37,7 +39,7 @@ pub fn receive_ack(
     };
 
     if !success {
-        return apply_fallback_logic(deps.storage, *event_nonce, &source_channel, sequence, ibc_transfer_state.local_fallback_address, ibc_transfer_state.denom, ibc_transfer_state.amount, true, ibc_transfer_state.is_event_packet)
+        return apply_fallback_logic(deps.storage, *event_nonce, &source_channel, sequence, ibc_transfer_state.local_fallback_address, ibc_transfer_state.denom, ibc_transfer_state.amount, false, ibc_transfer_state.is_event_packet)
     }
 
     if !ibc_transfer_state.is_event_packet {
@@ -52,9 +54,9 @@ pub fn receive_ack(
             let message_hash_hex_str = hex::encode(message_hash);
             let paid_info = PAID_INFO.load(deps.storage, &message_hash_hex_str)?;
 
-            let channel = CHANNEL_ID.load(deps.storage)?;
+            let channel = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
             let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
-            let memo = include_callback_inside_memo(&ibc_transfer_state.packet, &env, false).unwrap();
+            let memo = include_callback_inside_memo(&ibc_transfer_state.packet, &env, true).unwrap();
 
             let ibc_transfer = MsgTransfer {
                 source_port: TRANSFER_PORT.to_owned(),
@@ -74,7 +76,7 @@ pub fn receive_ack(
                     channel,
                     denom: paid_info.denom,
                     amount: paid_info.incentive,
-                    local_fallback_address: env.contract.address.to_string(),
+                    local_fallback_address: forwarder.clone(),
                     is_event_packet: true,
                 },
             )?;

@@ -13,7 +13,7 @@ use ibc_tracking::msg::IBCLifecycleComplete;
 
 use crate::state::{
     CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, PAUSE_STAKE_AMOUNT_MAX, 
-    PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT, CHANNEL_ID
+    PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT, TOKEN_TRANSFER_CHANNELS,
 }; 
 
 use crate::execution::handle_exec_msg;
@@ -21,9 +21,17 @@ use crate::queries::handle_query_msg;
 use crate::reply::handle_reply;
 use crate::ibc::{receive_timeout, receive_ack};
 
+pub const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
+pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
-const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
-const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const PACKET_LIFETIME: u64 = 60;
+pub const TRANSFER_PORT: &str = "transfer";
+
+pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
+pub const NATIVE_DENOM: &str = "uosmo";
+pub const ROUTER_PREFIX: &str = "router";
+pub const DEFAULT_INCENTIVE: u128 = 10;
 
 #[entry_point]
 pub fn instantiate(
@@ -55,8 +63,6 @@ pub fn instantiate(
     ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
 
     DEPOSIT_NONCE.save(deps.storage, &1)?;
-    CHANNEL_ID.save(deps.storage, &msg.channel_id)?;
-
     VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
 
     if msg.pause_stake_amount_min >= msg.pause_stake_amount_max {
@@ -95,7 +101,7 @@ pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response>
         return Err(StdError::generic_err("Can only upgrade from same type"));
     }
     if version.version >= CONTRACT_VERSION.to_string() {
-    return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
     }
 
     let info_str: String = format!(

@@ -79,9 +79,6 @@ pub enum ExecuteMsg {
         initiate_withdrawal: bool,
         max_relayer_fee: Option<Uint128>,
     },
-    UpdateChannelId {
-        channel_id: String,
-    },
     WithdrawStakeAmount {},
     SendPendingEvent {
         nonce: u64,
@@ -157,7 +154,6 @@ pub enum EventPacket {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryMsg {
-    Channel {},
     IsExecuted {
         message_hash: Binary,
     },

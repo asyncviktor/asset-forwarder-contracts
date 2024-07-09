@@ -1,5 +1,4 @@
 use std::vec;
-use std::str;
 use std::collections::BTreeMap;
 
 use access_control::modifiers::has_resource_setter_role_modifier;
@@ -17,12 +16,13 @@ use crate::reply::MsgReplyId;
 use crate::state::IS_COMMUNITY_PAUSED_ENABLED;
 use crate::state::{
     EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
-    CHANNEL_ID, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, SRC_CHAIN_ID,
+    FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, SRC_CHAIN_ID,
     VOYAGER_MODULE_ACCOUNT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS,
     IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer, PAID_INFO, PaidInfo,
     PACKET_STATUS, PacketInfo, PacketStatus,
 };
-
+use crate::queries::get_channel;
+use crate::contract::{PACKET_LIFETIME, MAX_TRANSFER_SIZE, NATIVE_DENOM, ROUTER_PREFIX, TRANSFER_PORT, DEFAULT_INCENTIVE};
 use crate::helper::{is_ibc, is_native};
 
 use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_types::U256};
@@ -48,12 +48,6 @@ use ibc_tracking::{
 };
 use serde_cw_value::Value;
 use cw_utils::one_coin;
-
-pub const PACKET_LIFETIME: u64 = 60 * 20;
-pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
-pub const NATIVE_DENOM: &str = "uosmo";
-pub const TRANSFER_PORT: &str = "transfer";
-pub const DEFAULT_INCENTIVE: u128 = 10;
 
 pub fn handle_exec_msg(
     deps: DepsMut,
@@ -182,14 +176,6 @@ pub fn handle_exec_msg(
             depositor,
             initiate_withdrawal,
             max_relayer_fee,
-        ),
-        ExecuteMsg::UpdateChannelId { 
-            channel_id ,
-        } => update_channel_id(
-            deps,
-            env,
-            info,
-            channel_id,
         ),
         ExecuteMsg::WithdrawStakeAmount { } => withdraw_stake_amount(deps, env, info),
         ExecuteMsg::SendPendingEvent { 
@@ -330,7 +316,7 @@ pub fn deposit_funds(
     let memo = include_callback_inside_memo(&packet, &env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = CHANNEL_ID.load(deps.storage)?;
+    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -488,7 +474,7 @@ pub fn deposit_funds_with_message(
     let memo = include_callback_inside_memo(&packet, &env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = CHANNEL_ID.load(deps.storage)?;
+    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -663,7 +649,7 @@ pub fn relay(
             msgs.push(SubMsg::new(msg));
         }
 
-        let channel_id = CHANNEL_ID.load(deps.storage)?;
+        let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
         let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
         // send fundPaidEvent packet to router chain
@@ -1044,10 +1030,7 @@ fn deposit_info_update(
     let memo = include_callback_inside_memo(&packet, &env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
-
+    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -1116,9 +1099,7 @@ pub fn send_pending_event(
     let memo = include_callback_inside_memo(&pending_event.packet, &env, true)?;
 
     // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = CHANNEL_ID.load(deps.storage).or_else(|_| {
-        Err(ContractError::Custom { err: "channel_id not found".to_string() })
-    })?;
+    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
     let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
 
     let ibc_transfer = MsgTransfer {
@@ -1170,23 +1151,6 @@ pub fn withdraw_stake_amount(
     };
 
     Ok(Response::new().add_message(bank_msg))
-}
-
-// update the allowed counterparty endpoint
-fn update_channel_id(
-    deps: DepsMut,
-    _env: Env,
-    info: MessageInfo,
-    channel_id: String,
-) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
-
-    CHANNEL_ID.save(deps.storage, &channel_id)?;
-
-    Ok(Response::new()
-        .add_attribute("action", "update_channel_id")
-        .add_attribute("channel_id", channel_id)
-    )
 }
 
 pub fn pause_chain(
@@ -1313,12 +1277,12 @@ pub fn update_channel(
     deps: DepsMut,
     _env: &Env,
     info: &MessageInfo,
-    denom: String,
+    prefix: String,
     channel: String,
 ) -> Result<Response, ContractError> {
     has_default_admin_role_modifier(deps.as_ref(), &info)?;
 
-    TOKEN_TRANSFER_CHANNELS.save(deps.storage, &denom, &channel)?;
+    TOKEN_TRANSFER_CHANNELS.save(deps.storage, &prefix, &channel)?;
 
     Ok(Response::default())
 }

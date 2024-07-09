@@ -16,8 +16,6 @@ pub const IS_PAUSED: Item<bool> = Item::new("pause_config");
 pub const IS_COMMUNITY_PAUSED_ENABLED: Item<bool> = Item::new("is_community_paused_enabled");
 
 pub const EXECUTE_RECORD: Map<&str, bool> = Map::new("message_executed");
-pub const CHANNEL_ID: Item<String> = Item::new("channel_id");
-
 pub const DEPOSIT_NONCE: Item<u64> = Item::new("deposit_nonce");
 
 pub const FORWARDER: Item<String> = Item::new("forwarder");
