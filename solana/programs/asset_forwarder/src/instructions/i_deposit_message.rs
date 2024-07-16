@@ -1,6 +1,7 @@
 use crate::{
-    AssetForwarderAccount, DepositData, FundsDepositedWithMessage, PacketAccount, _is_in_limit,
-    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, NATIVE_TOKEN, PACKET_SEED_PREFIX,
+    AssetForwarderAccount, AssetForwarderError, DepositData, FundsDepositedWithMessage,
+    PacketAccount, _is_in_limit, _transfer_native_from, _transfer_token_from, ASSET_FORWARDER,
+    NATIVE_TOKEN, PACKET_SEED_PREFIX,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -46,6 +47,10 @@ pub(crate) fn handle(
 ) -> Result<u128> {
     _is_in_limit(deposit_data.amount)?;
     let af_account = &mut ctx.accounts.asset_forwarder_account;
+    let packet_account = &ctx.accounts.packet_account.load()?;
+    if packet_account.get_creator() != ctx.accounts.depositor.key() {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
     let mint = &ctx.accounts.mint;
     let src_token: Pubkey;
     if mint.is_none() {
