@@ -44,6 +44,8 @@ pub enum AssetForwarderError {
     WrongAccountInfo,
     #[msg("already copied")]
     AlreadyCopied,
+    #[msg("wrong error being passed")]
+    WrongRole,
 }
 
 #[error_code]

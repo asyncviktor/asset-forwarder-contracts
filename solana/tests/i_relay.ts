@@ -8,7 +8,11 @@ import {
 } from "@solana/spl-token";
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
-import { getIRelayMsgHash, toLeBytes } from "../utils/utils";
+import {
+  CLAIM_MSG_HASH_SEED_PREFIX,
+  getIRelayMsgHash,
+  toLeBytes,
+} from "../utils/utils";
 
 export const iRelayTests = async (testClient: TestClient) => {
   it("i_relay", async () => {
@@ -54,7 +58,7 @@ export const iRelayTests = async (testClient: TestClient) => {
       testClient.assetForwarderAccount
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [msg_hash],
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
       testClient.asset_forwarder_program.programId
     );
     try {

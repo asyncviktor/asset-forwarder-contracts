@@ -1,6 +1,6 @@
 use crate::{
     AssetForwarderAccount, DepositData, FundsDepositedWithMessage, PacketAccount, _is_in_limit,
-    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, NATIVE_TOKEN,
+    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, NATIVE_TOKEN, PACKET_SEED_PREFIX,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -28,7 +28,7 @@ pub struct IDepositMessage<'info> {
         // token::token_program = token_program
     )]
     pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    #[account(mut, seeds = [&packet_seed], bump)]
+    #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(mut)]
     pub mint: Option<InterfaceAccount<'info, Mint>>,

@@ -146,8 +146,9 @@ export async function sleep(ms: number = 1000) {
 }
 
 export const AdminSeed = anchor.utils.bytes.utf8.encode("ADMIN");
-export const ResourceSetterSeed = anchor.utils.bytes.utf8.encode("PAUSER");
-export const PauserSeed = anchor.utils.bytes.utf8.encode("RESOURCE_SETTER");
+export const ResourceSetterSeed =
+  anchor.utils.bytes.utf8.encode("RESOURCE_SETTER");
+export const PauserSeed = anchor.utils.bytes.utf8.encode("PAUSER");
 export const AssetForwarderAccountSeed =
   anchor.utils.bytes.utf8.encode("asset_forwarder");
 export const AuthoritySeed = anchor.utils.bytes.utf8.encode("authority");
@@ -258,7 +259,7 @@ export function getRoleAccountPdas(
     program.programId
   );
   const pauserAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [ResourceSetterSeed, account.toBuffer()],
+    [PauserSeed, account.toBuffer()],
     program.programId
   );
   return {
@@ -579,3 +580,9 @@ export function getIReceivePayload(tokens: TokenType[]): Uint8Array {
   }
   return data;
 }
+
+// CONST: ACCOUNT PREFIX
+export const PACKET_SEED_PREFIX = anchor.utils.bytes.utf8.encode("PA_");
+export const I_RELAY_EXECUTION_SEED_PREFIX =
+  anchor.utils.bytes.utf8.encode("RE_");
+export const CLAIM_MSG_HASH_SEED_PREFIX = anchor.utils.bytes.utf8.encode("MH_");

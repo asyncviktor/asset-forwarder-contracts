@@ -1,7 +1,8 @@
 use crate::{
     AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaidWithMessage,
     IRelayMessageExecution, PacketAccount, RelayDataMessage, _is_in_limit, _keccak256,
-    _transfer_native_from, ASSET_FORWARDER, AUTHORITY, CHUNK_LIMIT,
+    _transfer_native_from, ASSET_FORWARDER, AUTHORITY, CHUNK_LIMIT, CLAIM_MSG_HASH_SEED_PREFIX,
+    I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -15,9 +16,9 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 pub struct IRelayMessage<'info> {
     #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
-    #[account(init, seeds=[&i_relay_message_execution_seed], bump, payer = depositor, space = IRelayMessageExecution::SIZE)]
+    #[account(init, seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &i_relay_message_execution_seed], bump, payer = depositor, space = IRelayMessageExecution::SIZE)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
-    #[account(seeds = [&packet_seed], bump)]
+    #[account(seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
@@ -60,9 +61,9 @@ pub(crate) fn i_relay_message<'info>(
 pub struct IRelayMessageAttachPacket<'info> {
     #[account(seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
-    #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
+    #[account(mut, seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &i_relay_message_execution_seed], bump)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
-    #[account(seeds = [&packet_seed], bump)]
+    #[account(seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
 }
 
@@ -100,15 +101,15 @@ pub(crate) fn attach_i_relay_message(
 pub struct CompleteIRelayMessage<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
-    #[account(mut, seeds=[&i_relay_message_execution_seed], bump)]
+    #[account(mut, seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &i_relay_message_execution_seed], bump)]
     pub i_relay_message_execution: Box<Account<'info, IRelayMessageExecution>>,
-    #[account(mut, seeds = [&packet_seed], bump)]
+    #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(seeds=[AUTHORITY], bump)]
     pub authority: Account<'info, EmptyAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(init, seeds=[&claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
+    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
     pub msg_hash_account: Account<'info, EmptyAccount>,
     #[account(
         mut,

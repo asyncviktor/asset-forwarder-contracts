@@ -185,19 +185,19 @@ pub mod asset_forwarder {
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     pub fn grant_role(
-        ctx: Context<GrantRole>,
-        role: String,
-        grantee_pub_key: Pubkey,
+        _ctx: Context<GrantRole>,
+        _role: String,
+        _grantee_pub_key: Pubkey,
     ) -> Result<()> {
-        access_control::grant_role(ctx, role, grantee_pub_key)
+        Ok(())
     }
 
     pub fn revoke_role(
-        ctx: Context<RevokeRole>,
-        role: String,
-        revokee_pub_key: Pubkey,
+        _ctx: Context<RevokeRole>,
+        _role: String,
+        _revokee_pub_key: Pubkey,
     ) -> Result<()> {
-        access_control::revoke_role(ctx, role, revokee_pub_key)
+        Ok(())
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

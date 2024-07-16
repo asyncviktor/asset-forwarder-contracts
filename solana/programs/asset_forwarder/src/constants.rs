@@ -13,3 +13,8 @@ pub const ASSET_FORWARDER: &[u8] = b"asset_forwarder";
 pub const ADMIN: &[u8] = b"ADMIN"; //ONLY_ADMIN_CAN_GRANT_ROLE
 pub const PAUSER: &[u8] = b"PAUSER";
 pub const RESOURCE_SETTER: &[u8] = b"RESOURCE_SETTER";
+
+// PREFIXES: KEEPING PREFIX SMALLER LENGTH
+pub const PACKET_SEED_PREFIX: &[u8] = b"PA_";
+pub const I_RELAY_EXECUTION_SEED_PREFIX: &[u8] = b"RE_";
+pub const CLAIM_MSG_HASH_SEED_PREFIX: &[u8] = b"MH_";

@@ -9,7 +9,7 @@ import { TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 export async function i_deposit(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit"];
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -45,7 +45,7 @@ export async function i_deposit(client: Client) {
 export async function i_deposit_message(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit_message"];
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -83,7 +83,7 @@ export async function i_deposit_message(client: Client) {
 export async function i_relay(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_relay"];
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -111,7 +111,7 @@ export async function i_relay(client: Client) {
 export async function i_relay_message(client: Client) {
   let { program_id, message_handler_program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_relay_message"];
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -161,7 +161,7 @@ export async function i_relay_message(client: Client) {
 export async function i_deposit_info(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit_info"];
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -185,7 +185,7 @@ export async function i_deposit_info(client: Client) {
 
 export async function grantRole(client: Client) {
   let { grantee_role_pub_key, role, program_id } = parseCommandLineArgs();
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -217,7 +217,7 @@ export async function grantRole(client: Client) {
 
 export async function revokeRole(client: Client) {
   let { revokee_role_pub_key, role, program_id } = parseCommandLineArgs();
-  client = client.connect({
+  client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),

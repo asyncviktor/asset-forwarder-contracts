@@ -60,6 +60,7 @@ import { assert } from "chai";
 import { ethers } from "ethers";
 import { HexString } from "ethers/lib.commonjs/utils/data";
 import { MessageHandler } from "../../target/types/message_handler";
+import { PACKET_SEED_PREFIX } from "../../utils/utils";
 
 interface Token {
   mint: PublicKey;
@@ -477,14 +478,14 @@ export class TestClient {
   }
 
   /// pda
-  getNewPdaAccount(): {
+  getNewPdaAccount(prefix?: Uint8Array[]): {
     account: PublicKey;
     bump: number;
     seed: Buffer;
   } {
     const seed = this.getRandomSeed();
     const [account, bump] = anchor.web3.PublicKey.findProgramAddressSync(
-      [seed],
+      [...prefix, seed],
       this.asset_forwarder_program.programId
     );
     return {
@@ -513,7 +514,7 @@ export class TestClient {
     const randomBytes = ethers.randomBytes(this.getRandomInt(6, 16));
     const packetSeed = Buffer.from(randomBytes);
     const [packetAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [packetSeed],
+      [PACKET_SEED_PREFIX, packetSeed],
       this.asset_forwarder_program.programId
     );
     await this.asset_forwarder_program.methods

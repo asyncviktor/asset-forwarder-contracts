@@ -8,7 +8,11 @@ import {
 } from "@solana/spl-token";
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
-import { getIRelayMessageMsgHash } from "../utils/utils";
+import {
+  CLAIM_MSG_HASH_SEED_PREFIX,
+  I_RELAY_EXECUTION_SEED_PREFIX,
+  getIRelayMessageMsgHash,
+} from "../utils/utils";
 
 const CHAIN_ID = "CHAIN_ID";
 const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
@@ -58,7 +62,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const {
       account: iRelayMessageExecutionAccount,
       seed: iRelayMessageExecutionSeed,
-    } = testClient.getNewPdaAccount();
+    } = testClient.getNewPdaAccount([I_RELAY_EXECUTION_SEED_PREFIX]);
     const remainingAccounts = [
       {
         pubkey: testClient.deployer.publicKey,
@@ -116,7 +120,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       message
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [msg_hash],
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
       testClient.asset_forwarder_program.programId
     );
     const signature = await testClient.asset_forwarder_program.methods

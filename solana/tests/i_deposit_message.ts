@@ -26,12 +26,6 @@ export const iDepositMessageTests = async (testClient: TestClient) => {
       ),
       decimals: tokenInfo.decimal,
     };
-    await testClient.approveChecked(
-      tokenInfo.mint,
-      "USDT",
-      depositData.amount,
-      testClient.assetForwarderAccount
-    );
     const dst_token = Buffer.from("dst_token");
     const recipient = Buffer.from("recipient");
     const packet = Buffer.from([]);

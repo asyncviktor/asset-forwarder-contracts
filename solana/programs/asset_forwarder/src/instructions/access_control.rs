@@ -1,5 +1,6 @@
-use crate::constants::ADMIN;
+use crate::constants::{ADMIN, PAUSER, RESOURCE_SETTER};
 use crate::state::EmptyAccount;
+use crate::AssetForwarderError;
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -23,7 +24,8 @@ pub struct GrantRole<'info> {
             role.as_bytes(),
             grantee_pub_key.to_bytes().as_ref()
         ],
-        bump
+        bump,
+        constraint = role.as_bytes() == ADMIN || role.as_bytes() == RESOURCE_SETTER || role.as_bytes() == PAUSER @ AssetForwarderError::WrongRole
     )]
     pub grantee_role_account: Account<'info, EmptyAccount>,
     #[account(mut)]
@@ -55,24 +57,9 @@ pub struct RevokeRole<'info> {
             revokee_pub_key.to_bytes().as_ref()
         ],
         bump,
-        close = recipient
+        close = recipient,
+        constraint = role.as_bytes() == ADMIN || role.as_bytes() == RESOURCE_SETTER || role.as_bytes() == PAUSER @ AssetForwarderError::WrongRole
     )]
     pub revokee_role_account: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,
-}
-
-pub(crate) fn grant_role(
-    _ctx: Context<GrantRole>,
-    _role: String,
-    _grantee_pub_key: Pubkey,
-) -> Result<()> {
-    Ok(())
-}
-
-pub(crate) fn revoke_role(
-    _ctx: Context<RevokeRole>,
-    _role: String,
-    _revokee_pub_key: Pubkey,
-) -> Result<()> {
-    Ok(())
 }

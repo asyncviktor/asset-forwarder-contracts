@@ -1,6 +1,6 @@
 use crate::{
     AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaid, RelayData, _is_in_limit,
-    _transfer_native_from, ASSET_FORWARDER, NATIVE_TOKEN,
+    _transfer_native_from, ASSET_FORWARDER, CLAIM_MSG_HASH_SEED_PREFIX, NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -16,7 +16,7 @@ pub struct IRelay<'info> {
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(init, seeds=[&claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
+    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
     pub msg_hash_account: Account<'info, EmptyAccount>,
     #[account(
         mut,

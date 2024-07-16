@@ -1,13 +1,13 @@
 
 use std::cell::RefMut;
 
-use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount};
+use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount, I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct InitializePacketAccount<'info> {
-    #[account(init, payer = signer, seeds=[&seed], bump, space = PacketAccount::SIZE)]
+    #[account(init, payer = signer, seeds=[PACKET_SEED_PREFIX ,&seed], bump, space = PacketAccount::SIZE)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -26,7 +26,7 @@ pub(crate) fn initialize_packet_account(
 pub struct UpdatePacketAccount<'info> {
     #[account(
         mut,
-        seeds=[&seed], 
+        seeds=[PACKET_SEED_PREFIX, &seed], 
         bump, 
     )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
@@ -82,7 +82,7 @@ pub(crate) fn update_packet_creator(
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct DeletePacketAccount<'info> {
-    #[account(mut, seeds=[&seed], bump)]
+    #[account(mut, seeds=[PACKET_SEED_PREFIX, &seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account()]
     pub signer: Signer<'info>,
@@ -103,7 +103,7 @@ pub(crate) fn delete_packet_account(
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct DeleteIRelayMessageExecution<'info> {
-    #[account(mut, seeds=[&seed], bump, constraint = i_relay_message_execution.creator == signer.key(), close = signer)]
+    #[account(mut, seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &seed], bump, constraint = i_relay_message_execution.creator == signer.key(), close = signer)]
     pub i_relay_message_execution: Account<'info, IRelayMessageExecution>,
     #[account()]
     pub signer: Signer<'info>,
