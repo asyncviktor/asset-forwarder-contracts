@@ -127,8 +127,6 @@ pub mod asset_forwarder {
         pub(crate) roles: Mapping<InkVec<u8>, RoleData>,
         // bool suggesting if the contract is paused
         pub(crate) paused: bool,
-        // contract info, use for migrating
-        pub(crate) ver: (String, String), // (name,version)
     }
 
     impl AssetForwarder {
@@ -150,7 +148,6 @@ pub mod asset_forwarder {
                 execute_record: Mapping::default(),
                 roles: Mapping::default(),
                 paused: false,
-                ver: (String::from(CONTRACT_NAME), String::from(VERSION)),
             };
 
             let members: InkVec<AccountId> = vec![Self::env().caller()];
@@ -572,16 +569,6 @@ pub mod asset_forwarder {
         #[ink(message)]
         pub fn set_code_hash(&mut self, code_hash: Hash) -> Result<()> {
             modifiers::_only_admin(self)?;
-            let ver = self.get_contract_ver();
-            // ensure we are migrating from an allowed contract
-            if ver.0 != String::from(CONTRACT_NAME) {
-                return Err(Error::InvalidContractType());
-            }
-            // note: better to do proper semver compare, but string compare *usually* works
-            if ver.1 >= String::from(VERSION) {
-                return Err(Error::InvalidVersion());
-            }
-
             let res = self.env().set_code_hash(&code_hash);
             if res.is_err() {
                 return Err(Error::Custom(format!(
@@ -658,7 +645,7 @@ pub mod asset_forwarder {
 
         #[ink(message)]
         pub fn get_contract_ver(&self) -> (String, String) {
-            self.ver.clone()
+            (String::from(CONTRACT_NAME), String::from(VERSION))
         }
     }
 }
