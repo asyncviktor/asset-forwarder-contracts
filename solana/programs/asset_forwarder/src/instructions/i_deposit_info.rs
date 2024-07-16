@@ -1,6 +1,6 @@
 use crate::{
-    AssetForwarderAccount, DepositInfoUpdate, _is_in_limit, _is_native, _transfer_native_from,
-    _transfer_token_from, ASSET_FORWARDER,
+    AssetForwarderAccount, DepositInfoUpdate, _is_in_limit, _transfer_native_from,
+    _transfer_token_from, ASSET_FORWARDER, NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -31,7 +31,6 @@ pub struct IDepositInfo<'info> {
 
 pub(crate) fn handle(
     ctx: Context<IDepositInfo>,
-    src_token: Pubkey,
     fee_amount: u64,
     deposit_id: u128,
     initiate_withdrawal: bool,
@@ -51,7 +50,10 @@ pub(crate) fn handle(
         return Ok(af_account.deposit_nonce);
     }
     _is_in_limit(fee_amount)?;
-    if _is_native(src_token) {
+    let mint = &ctx.accounts.mint;
+    let src_token: Pubkey;
+    if mint.is_none() {
+        src_token = Pubkey::from(NATIVE_TOKEN);
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
@@ -67,7 +69,8 @@ pub(crate) fn handle(
             .asset_forwarder_associate_token
             .clone()
             .unwrap();
-        let mint = ctx.accounts.mint.clone().unwrap();
+        let mint = mint.as_ref().unwrap();
+        src_token = mint.key();
         _transfer_token_from(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),

@@ -18,7 +18,6 @@ export const iDepositMessageTests = async (testClient: TestClient) => {
       partnerId: new anchor.BN(1),
       amount: new anchor.BN(10),
       destAmount: new anchor.BN(10),
-      srcToken: tokenInfo.mint,
       refundRecipient: testClient.deployer.publicKey,
       destChainIdBytes: Array.from(
         ethers.getBytes(
@@ -82,7 +81,6 @@ export const iDepositMessageTests = async (testClient: TestClient) => {
       partnerId: new anchor.BN(1),
       amount: new anchor.BN(10),
       destAmount: new anchor.BN(10),
-      srcToken: new PublicKey(0),
       refundRecipient: testClient.deployer.publicKey,
       destChainIdBytes: Array.from(
         ethers.getBytes(

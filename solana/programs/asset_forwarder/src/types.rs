@@ -10,7 +10,6 @@ pub struct DepositData {
     pub partner_id: u64,
     pub amount: u64,
     pub dest_amount: u128,
-    pub src_token: Pubkey,
     pub refund_recipient: Pubkey,
     pub dest_chain_id_bytes: [u8; 32],
     pub decimals: Option<u8>,

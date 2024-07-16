@@ -12,7 +12,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
   it("i_deposit_info_with_withdraw", async () => {
     let deposit_id = new anchor.BN(1);
     const signature = await testClient.asset_forwarder_program.methods
-      .iDepositInfo(new PublicKey(0), new anchor.BN(0), deposit_id, true, null)
+      .iDepositInfo(new anchor.BN(0), deposit_id, true, null)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
@@ -44,7 +44,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
     let fee_amount = new anchor.BN(1000);
     let src_token = new PublicKey(0);
     const signature = await testClient.asset_forwarder_program.methods
-      .iDepositInfo(src_token, fee_amount, deposit_id, false, null)
+      .iDepositInfo(fee_amount, deposit_id, false, null)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,
@@ -89,13 +89,7 @@ export const iDepositInfoTests = async (testClient: TestClient) => {
       testClient.assetForwarderAccount
     );
     const signature = await testClient.asset_forwarder_program.methods
-      .iDepositInfo(
-        tokenInfo.mint,
-        fee_amount,
-        deposit_id,
-        false,
-        tokenInfo.decimal
-      )
+      .iDepositInfo(fee_amount, deposit_id, false, tokenInfo.decimal)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         depositor: testClient.deployer.publicKey,

@@ -1,8 +1,5 @@
 use crate::constants::{ADMIN, ASSET_FORWARDER};
-use crate::{
-    AssetForwarderAccount, EmptyAccount, _is_native, _transfer_native_from,
-    _transfer_token_from_pda,
-};
+use crate::{AssetForwarderAccount, EmptyAccount, _transfer_native_from, _transfer_token_from_pda};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
@@ -35,13 +32,9 @@ pub struct Rescue<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub(crate) fn handle(
-    ctx: Context<Rescue>,
-    src_token: Pubkey,
-    amount: u64,
-    decimals: Option<u8>,
-) -> Result<()> {
-    if _is_native(src_token) {
+pub(crate) fn handle(ctx: Context<Rescue>, amount: u64, decimals: Option<u8>) -> Result<()> {
+    let mint = &ctx.accounts.mint;
+    if mint.is_none() {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.asset_forwarder_account.to_account_info(),
@@ -57,14 +50,13 @@ pub(crate) fn handle(
             .clone()
             .unwrap();
         let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
-        let mint = ctx.accounts.mint.clone().unwrap();
         _transfer_token_from_pda(
             token_program.to_account_info(),
             asset_forwarder_associate_token.to_account_info(),
             recipient_associate_token.to_account_info(),
             ctx.accounts.asset_forwarder_account.to_account_info(),
             ctx.accounts.asset_forwarder_account.self_bump,
-            mint.to_account_info(),
+            mint.as_ref().unwrap().to_account_info(),
             amount,
             decimals.unwrap(),
         )?;

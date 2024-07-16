@@ -14,10 +14,6 @@ use anchor_spl::token_2022::transfer_checked;
 use anchor_spl::token_interface::TransferChecked;
 use sha3::{Digest, Keccak256};
 
-pub(crate) fn _is_native(token: Pubkey) -> bool {
-    return token == NATIVE_TOKEN.into();
-}
-
 pub(crate) fn _keccak256(input: &Vec<u8>) -> Bytes32 {
     let mut hasher = Keccak256::new();
     hasher.update(input);

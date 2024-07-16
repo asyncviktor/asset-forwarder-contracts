@@ -55,7 +55,6 @@ pub mod asset_forwarder {
 
     pub fn i_deposit_info(
         ctx: Context<IDepositInfo>,
-        src_token: Pubkey,
         fee_amount: u64,
         deposit_id: u128,
         initiate_withdrawal: bool,
@@ -64,7 +63,6 @@ pub mod asset_forwarder {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_deposit_info::handle(
             ctx,
-            src_token,
             fee_amount,
             deposit_id,
             initiate_withdrawal,
@@ -143,13 +141,8 @@ pub mod asset_forwarder {
         i_receive::handle(ctx, request_sender, src_chain_id)
     }
 
-    pub fn rescue(
-        ctx: Context<Rescue>,
-        src_token: Pubkey,
-        amount: u64,
-        decimals: Option<u8>,
-    ) -> Result<()> {
-        rescue::handle(ctx, src_token, amount, decimals)
+    pub fn rescue(ctx: Context<Rescue>, amount: u64, decimals: Option<u8>) -> Result<()> {
+        rescue::handle(ctx, amount, decimals)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

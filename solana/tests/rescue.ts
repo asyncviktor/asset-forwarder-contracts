@@ -93,7 +93,7 @@ export const rescueTests = async (testClient: TestClient) => {
       tokenInfo.assetForwarderAssociatePda
     );
     await testClient.asset_forwarder_program.methods
-      .rescue(tokenInfo.mint, amount, tokenInfo.decimal)
+      .rescue(amount, tokenInfo.decimal)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         signer: testClient.deployer.publicKey,
@@ -144,7 +144,7 @@ export const rescueTests = async (testClient: TestClient) => {
     );
     let amount = new anchor.BN(1);
     await testClient.asset_forwarder_program.methods
-      .rescue(new PublicKey(0), amount, null)
+      .rescue(amount, null)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         signer: testClient.deployer.publicKey,

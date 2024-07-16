@@ -754,14 +754,8 @@ export class Client extends ArgsClient {
     depositInfoUpdateEvent: any;
   }> {
     const isNative = new PublicKey(0) == srcToken;
-    const signature = await this.asset_forwarder_program.methods
-      .iDepositInfo(
-        srcToken,
-        feeAmount,
-        depositId,
-        withDraw,
-        withDraw ? null : decimals
-      )
+    const signature = await this.assetForwarderInstance.methods
+      .iDepositInfo(feeAmount, depositId, withDraw, withDraw ? null : decimals)
       .accounts({
         assetForwarderAccount:
           this.assetForwarderPdas.assetForwarderAccount.account,

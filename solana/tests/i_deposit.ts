@@ -65,7 +65,6 @@ export const iDepositTests = async (testClient: TestClient) => {
       partnerId: new anchor.BN(1),
       amount: new anchor.BN(10),
       destAmount: new anchor.BN(10),
-      srcToken: tokenInfo.mint,
       refundRecipient: testClient.deployer.publicKey,
       destChainIdBytes: Array.from(
         ethers.getBytes(
@@ -104,6 +103,11 @@ export const iDepositTests = async (testClient: TestClient) => {
       "FundsDeposited"
     );
     console.log(fundDepositedEvent);
+    assert(fundDepositedEvent.srcToken.toString() == tokenInfo.mint.toString());
+    assert(
+      fundDepositedEvent.destAmount.toString() ==
+        depositData.destAmount.toString()
+    );
     const afterBalance = await testClient.tokenBalance(
       tokenInfo.deployerAssociatePda
     );
@@ -121,7 +125,6 @@ export const iDepositTests = async (testClient: TestClient) => {
       partnerId: new anchor.BN(1),
       amount: new anchor.BN(1000),
       destAmount: new anchor.BN(10),
-      srcToken: new PublicKey(0),
       refundRecipient: testClient.deployer.publicKey,
       destChainIdBytes: Array.from(
         ethers.getBytes(
@@ -154,6 +157,9 @@ export const iDepositTests = async (testClient: TestClient) => {
       "FundsDeposited"
     );
     console.log(fundDepositedEvent);
+    assert(
+      fundDepositedEvent.srcToken.toString() == new PublicKey(0).toString()
+    );
     const afterBalance = await testClient.provider.connection.getBalance(
       testClient.assetForwarderAccount,
       { "commitment": "confirmed" }

@@ -1,6 +1,6 @@
 use crate::{
     AssetForwarderAccount, DepositData, FundsDepositedWithMessage, PacketAccount, _is_in_limit,
-    _is_native, _transfer_native_from, _transfer_token_from, ASSET_FORWARDER,
+    _transfer_native_from, _transfer_token_from, ASSET_FORWARDER, NATIVE_TOKEN,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -44,9 +44,12 @@ pub(crate) fn handle(
     dst_token: Vec<u8>,
     recipient: Vec<u8>,
 ) -> Result<u128> {
-    let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(deposit_data.amount)?;
-    if _is_native(deposit_data.src_token) {
+    let af_account = &mut ctx.accounts.asset_forwarder_account;
+    let mint = &ctx.accounts.mint;
+    let src_token: Pubkey;
+    if mint.is_none() {
+        src_token = Pubkey::from(NATIVE_TOKEN);
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
@@ -62,13 +65,14 @@ pub(crate) fn handle(
             .clone()
             .unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
-        let mint = ctx.accounts.mint.clone().unwrap();
+        let mint_info = mint.as_ref().unwrap().to_account_info();
+        src_token = mint_info.key();
         _transfer_token_from(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),
             asset_forwarder_associate_token.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
-            mint.to_account_info(),
+            mint_info,
             deposit_data.amount,
             deposit_data.decimals.unwrap(),
         )?;
@@ -80,7 +84,7 @@ pub(crate) fn handle(
         dest_chain_id_bytes: deposit_data.dest_chain_id_bytes,
         dest_amount: deposit_data.dest_amount,
         deposit_id: af_account.deposit_nonce,
-        src_token: deposit_data.src_token,
+        src_token,
         recipient,
         depositor: deposit_data.refund_recipient,
         dest_token: dst_token,
