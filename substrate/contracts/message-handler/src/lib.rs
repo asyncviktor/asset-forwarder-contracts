@@ -79,7 +79,7 @@ pub mod message_handler {
         }
 
         #[ink(message)]
-        pub fn set_code(&mut self, code_hash: Hash) {
+        pub fn set_code_hash(&mut self, code_hash: Hash) {
             if self.env().caller() != self.owner {
                 panic!("the caller is not the owner");
             }
