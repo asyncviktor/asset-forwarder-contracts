@@ -13,9 +13,9 @@ use anchor_lang::{
     solana_program::{rent::Rent, sysvar::Sysvar},
     Key, Result, ToAccountInfo,
 };
-// RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
-// 3VGd2bi7Z5tT8aCbEmFoaTV9FQt71fiUXvwVsN4PbBXr
-declare_id!("76jog9u7JDioEThuwbRubro5hkWerr7ccxwJpSzjSbFL");
+
+pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
+declare_id!("ERtkkdQyRvxW6D7y2Sowi4utjso5nt5yZGjawVH7zRDT");
 
 pub use _impl::*;
 pub use _internal::*;

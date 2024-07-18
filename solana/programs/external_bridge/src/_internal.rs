@@ -1,7 +1,5 @@
 use crate::state::ExternalBridgeAccount;
-use crate::{
-    AssetForwarderError, PausableError, AUTHORITY, NATIVE_TOKEN,
-};
+use crate::{ExternalBridgeError, PausableError, AUTHORITY, NATIVE_TOKEN};
 use anchor_lang::accounts::account::Account;
 use anchor_lang::{
     context::CpiContext,
@@ -55,7 +53,7 @@ pub fn _transfer_native_from<'info>(
     }
 
     if from.lamports() < amount {
-        return Err(AssetForwarderError::InsufficientFee.into());
+        return Err(ExternalBridgeError::InsufficientFee.into());
     }
     if is_from_pda {
         // from pda

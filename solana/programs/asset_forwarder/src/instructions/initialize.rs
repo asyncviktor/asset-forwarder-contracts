@@ -1,5 +1,9 @@
+use std::str::FromStr;
+
 use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
-use crate::{AssetForwarderAccount, EmptyAccount, _keccak256};
+use crate::{
+    AssetForwarderAccount, AssetForwarderError, EmptyAccount, _keccak256, AUTHORIZED_DEPLOYER,
+};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -23,6 +27,9 @@ pub(crate) fn handler(
     router_middleware_base: String,
     gateway_authority: Pubkey,
 ) -> Result<()> {
+    if Pubkey::from_str(AUTHORIZED_DEPLOYER).unwrap_or_default() != ctx.accounts.signer.key() {
+        return Err(AssetForwarderError::UnAuthorizedDeployer.into());
+    }
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     af_account.chain_id = chain_id.clone();
     af_account.deposit_nonce = 0;

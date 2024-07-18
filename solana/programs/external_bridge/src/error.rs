@@ -1,7 +1,9 @@
 use anchor_lang::prelude::*;
 
 #[error_code]
-pub enum AssetForwarderError {
+pub enum ExternalBridgeError {
+    #[msg("Un Authorized Deployer")]
+    UnAuthorizedDeployer,
     #[msg("MyAccount may only hold data below 100")]
     InvalidFee,
     // Returned when native transfer fails,

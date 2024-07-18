@@ -11,7 +11,8 @@ use anchor_lang::{
     solana_program::{rent::Rent, sysvar::Sysvar},
     Key, Result, ToAccountInfo,
 };
-// RouterAssetForwarderAFEqxhqXtJWUMfLWybctdsq
+
+pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
 declare_id!("ENgJbaAvq1SmYMzVEhfqUjgQRgHcn6HCnC8bvSof2b5C");
 
 pub use _internal::*;
@@ -28,7 +29,7 @@ pub mod external_bridge {
     pub fn initialize(
         ctx: Context<Initialize>,
         usdc_token: Pubkey,
-        cctp_prgram: Pubkey
+        cctp_prgram: Pubkey,
     ) -> Result<()> {
         initialize::handler(ctx, usdc_token, cctp_prgram)
     }
@@ -66,10 +67,13 @@ pub mod external_bridge {
         dst_domain: u32,
         forwarding_fee: u64,
     ) -> Result<()> {
-        setter::set_dst_details(ctx, dst_chain_id_bytes,dst_domain,forwarding_fee)
+        setter::set_dst_details(ctx, dst_chain_id_bytes, dst_domain, forwarding_fee)
     }
 
-    pub fn unset_dst_details(_ctx: Context<UnsetDstDetails>, _dst_chain_id_bytes: Pubkey) -> Result<()> {
+    pub fn unset_dst_details(
+        _ctx: Context<UnsetDstDetails>,
+        _dst_chain_id_bytes: Pubkey,
+    ) -> Result<()> {
         Ok(())
     }
 
