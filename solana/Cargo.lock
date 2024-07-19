@@ -953,7 +953,6 @@ dependencies = [
  "anchor-lang",
  "anchor-spl",
  "usdc_messenger",
- "usdc_transmitter",
 ]
 
 [[package]]
@@ -2521,13 +2520,6 @@ dependencies = [
 
 [[package]]
 name = "usdc_messenger"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
-]
-
-[[package]]
-name = "usdc_transmitter"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",

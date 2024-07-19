@@ -1,19 +1,15 @@
 use crate::state::ExternalBridgeAccount;
-use crate::{ExternalBridgeError, PausableError, AUTHORITY, NATIVE_TOKEN};
+use crate::{ExternalBridgeError, PausableError, EXTERNAL_BRIDGE};
 use anchor_lang::accounts::account::Account;
 use anchor_lang::{
     context::CpiContext,
     error::Error,
-    solana_program::{account_info::AccountInfo, pubkey::Pubkey},
+    solana_program::account_info::AccountInfo,
     system_program::{transfer, Transfer},
     ToAccountInfo,
 };
 use anchor_spl::token_2022::transfer_checked;
 use anchor_spl::token_interface::TransferChecked;
-
-pub fn _is_native(token: Pubkey) -> bool {
-    return token == NATIVE_TOKEN.into();
-}
 
 pub fn _transfer_token_from<'info>(
     token_program: AccountInfo<'info>,
@@ -25,7 +21,7 @@ pub fn _transfer_token_from<'info>(
     amount: u64,
     decimals: u8,
 ) -> Result<(), Error> {
-    let binding = [AUTHORITY, &[authority_bump]];
+    let binding = [EXTERNAL_BRIDGE, &[authority_bump]];
     let binding = [binding.as_slice()];
     let signer_seeds = binding.as_slice();
     let ctx = CpiContext::new_with_signer(
@@ -51,7 +47,6 @@ pub fn _transfer_native_from<'info>(
     if amount == 0 {
         return Ok(());
     }
-
     if from.lamports() < amount {
         return Err(ExternalBridgeError::InsufficientFee.into());
     }

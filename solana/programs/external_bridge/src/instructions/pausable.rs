@@ -1,40 +1,34 @@
-use crate::constants::{EXTERNAL_BRIDGE, PAUSER};
-use crate::{ExternalBridgeAccount, RoleAccount, _when_not_pause, _when_pause};
+use crate::constants::EXTERNAL_BRIDGE;
+use crate::{ExternalBridgeAccount, ExternalBridgeError, _when_not_pause, _when_pause};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 #[instruction()]
 pub struct Pauseable<'info> {
-    #[account(mut,seeds=[EXTERNAL_BRIDGE],bump)]
-    pub asset_forwarder_account: Account<'info, ExternalBridgeAccount>,
-
-    #[account(mut)]
-    pub signer: Signer<'info>,
-    // Role Based Account
+    #[account(mut, seeds=[EXTERNAL_BRIDGE], bump)]
+    pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
-        seeds = [
-            PAUSER,
-            signer.key.to_bytes().as_ref()
-        ],
-        bump
+        mut,
+        constraint = external_bridge_account.owner == signer.key() @ExternalBridgeError::OnlyOwner
     )]
-    pub pauser_pda_account: Account<'info, RoleAccount>,
+    pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
 }
 
 pub fn pause(ctx: Context<Pauseable>) -> Result<()> {
-    _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-    ctx.accounts.asset_forwarder_account.paused = true;
+    _when_not_pause(&ctx.accounts.external_bridge_account)?;
+    ctx.accounts.external_bridge_account.paused = true;
+
     Ok(())
 }
 
 pub fn unpause(ctx: Context<Pauseable>) -> Result<()> {
-    _when_pause(&ctx.accounts.asset_forwarder_account)?;
-    ctx.accounts.asset_forwarder_account.paused = false;
+    _when_pause(&ctx.accounts.external_bridge_account)?;
+    ctx.accounts.external_bridge_account.paused = false;
     Ok(())
 }
 
 pub fn switch_pause(ctx: Context<Pauseable>) -> Result<()> {
-    ctx.accounts.asset_forwarder_account.paused = !ctx.accounts.asset_forwarder_account.paused;
+    ctx.accounts.external_bridge_account.paused = !ctx.accounts.external_bridge_account.paused;
     Ok(())
 }

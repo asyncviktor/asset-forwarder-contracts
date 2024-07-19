@@ -8,7 +8,7 @@ import { PublicKey } from "@metaplex-foundation/js";
 import { ExternalBridge } from "../../target/types/external_bridge";
 require("dotenv").config();
 
-// ts-node ./scripts/external-bridge/set_dst_details.ts --network devnet --domain_id 1 --fee 1 --dst_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
+// ts-node ./scripts/external-bridge/set_dst_details.ts --network solana-devnet --domain_id 1 --fee 1 --dst_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
 (async () => {
   const privateKey = process.env.PRIVATE_KEY;
   if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
@@ -47,20 +47,17 @@ require("dotenv").config();
     [dst_chain_id_bytes.toBuffer()],
     external_bridge_program.programId
   );
-  const [resourceSetterAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-    [
-      anchor.utils.bytes.utf8.encode(RESOURCE_SETTER),
-      signer.publicKey.toBuffer(),
-    ],
+  const [externalBridgeAccount] = anchor.web3.PublicKey.findProgramAddressSync(
+    [anchor.utils.bytes.utf8.encode("external_bridge")],
     external_bridge_program.programId
   );
 
   const tx = await external_bridge_program.methods
     .setDstDetails(dst_chain_id_bytes, domain_id, new anchor.BN(fee))
     .accounts({
+      externalBridgeAccount,
       dstDetails,
       signer: signer.publicKey,
-      resourceSetterAccount,
     })
     .signers([signer])
     .rpc({

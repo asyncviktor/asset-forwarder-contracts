@@ -13,7 +13,7 @@ use anchor_lang::{
 };
 
 pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
-declare_id!("ENgJbaAvq1SmYMzVEhfqUjgQRgHcn6HCnC8bvSof2b5C");
+declare_id!("2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az");
 
 pub use _internal::*;
 pub use constants::*;
@@ -30,8 +30,9 @@ pub mod external_bridge {
         ctx: Context<Initialize>,
         usdc_token: Pubkey,
         cctp_prgram: Pubkey,
+        owner: Pubkey,
     ) -> Result<()> {
-        initialize::handler(ctx, usdc_token, cctp_prgram)
+        initialize::handler(ctx, usdc_token, cctp_prgram, owner)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -77,13 +78,8 @@ pub mod external_bridge {
         Ok(())
     }
 
-    pub fn rescue(
-        ctx: Context<Rescue>,
-        src_token: Pubkey,
-        amount: u64,
-        decimals: Option<u8>,
-    ) -> Result<()> {
-        rescue::handle(ctx, src_token, amount, decimals)
+    pub fn rescue(ctx: Context<Rescue>, amount: u64, decimals: Option<u8>) -> Result<()> {
+        rescue::handle(ctx, amount, decimals)
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -100,25 +96,5 @@ pub mod external_bridge {
 
     pub fn switch_pause(ctx: Context<Pauseable>) -> Result<()> {
         pausable::switch_pause(ctx)
-    }
-
-    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    /// Impl Access Control
-    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    pub fn grant_role(
-        ctx: Context<GrantRole>,
-        role: String,
-        grantee_pub_key: Pubkey,
-    ) -> Result<()> {
-        access_control::grant_role(ctx, role, grantee_pub_key)
-    }
-
-    pub fn revoke_role(
-        ctx: Context<RevokeRole>,
-        role: String,
-        revokee_pub_key: Pubkey,
-    ) -> Result<()> {
-        access_control::revoke_role(ctx, role, revokee_pub_key)
     }
 }

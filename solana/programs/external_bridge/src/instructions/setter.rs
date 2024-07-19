@@ -1,24 +1,16 @@
-use crate::constants::{RESOURCE_SETTER, EXTERNAL_BRIDGE};
-use crate::{ExternalBridgeAccount, DstDetails, RoleAccount};
+use crate::constants::EXTERNAL_BRIDGE;
+use crate::{DstDetails, ExternalBridgeAccount, ExternalBridgeError};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Setter<'info> {
-    #[account(mut,seeds=[EXTERNAL_BRIDGE],bump)]
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
     pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
-
-    #[account(mut)]
-    pub signer: Signer<'info>,
-
-    // this will vaildate if signer have resource setter role or not
     #[account(
-        seeds = [
-            RESOURCE_SETTER,
-            signer.key.to_bytes().as_ref()
-        ],
-        bump
+        mut,
+        constraint = external_bridge_account.owner == signer.key() @ExternalBridgeError::OnlyOwner
     )]
-    resource_setter_account: Account<'info, RoleAccount>,
+    pub signer: Signer<'info>,
 }
 
 pub fn set_usdc_token(ctx: Context<Setter>, usdc_token: Pubkey) -> Result<()> {
@@ -32,21 +24,15 @@ pub fn set_cctp_program(ctx: Context<Setter>, cctp_program: Pubkey) -> Result<()
 }
 
 #[derive(Accounts)]
-#[instruction(dst_chain_id_bytes:Pubkey)]
+#[instruction(dst_chain_id_bytes: Pubkey)]
 pub struct SetDstDetails<'info> {
-    #[account(mut)]
-    pub signer: Signer<'info>,
-
-    // this will vaildate if signer have resource setter role or not
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
-        seeds = [
-            RESOURCE_SETTER,
-            signer.key.to_bytes().as_ref()
-        ],
-        bump
+        mut,
+        constraint = external_bridge_account.owner == signer.key() @ExternalBridgeError::OnlyOwner
     )]
-    resource_setter_account: Account<'info, RoleAccount>,
-
+    pub signer: Signer<'info>,
     #[account(
         init_if_needed,
         payer = signer,
@@ -72,19 +58,13 @@ pub fn set_dst_details(
 #[derive(Accounts)]
 #[instruction(dst_chain_id_bytes: Pubkey)]
 pub struct UnsetDstDetails<'info> {
-    #[account(mut)]
-    pub signer: Signer<'info>,
-
-    // this will vaildate if signer have resource setter role or not
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
-        seeds = [
-            RESOURCE_SETTER,
-            signer.key.to_bytes().as_ref()
-        ],
-        bump 
+        mut,
+        constraint = external_bridge_account.owner == signer.key() @ExternalBridgeError::OnlyOwner
     )]
-    resource_setter_account: Account<'info, RoleAccount>,
-
+    pub signer: Signer<'info>,
     #[account(
         mut,
         seeds = [dst_chain_id_bytes.as_ref()],

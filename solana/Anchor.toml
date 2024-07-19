@@ -7,7 +7,7 @@ skip-lint = false
 [programs.localnet]
 asset_forwarder = "ERtkkdQyRvxW6D7y2Sowi4utjso5nt5yZGjawVH7zRDT"
 message_handler = "WvCudqNeNZkWveiMJbbQy8D6DP6yhknzPCN5JF99JHS"
-external_bridge = "ENgJbaAvq1SmYMzVEhfqUjgQRgHcn6HCnC8bvSof2b5C"
+external_bridge = "2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az"
 
 [registry]
 url = "https://api.apr.dev"

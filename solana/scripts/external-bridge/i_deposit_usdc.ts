@@ -5,25 +5,21 @@ import { Keypair, SystemProgram, PublicKey } from "@solana/web3.js";
 import {
   getOrCreateAssociatedTokenAccount,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approveChecked,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
 import { BN } from "bn.js";
-import {
-  getAssetForwarderPda,
-  getDepositForBurnPdas,
-  parseCommandLineArgs,
-} from "../../utils/utils";
+import { getDepositForBurnPdas, parseCommandLineArgs } from "../../utils/utils";
 import { getClustorConfig } from "../../utils/network.config";
 import { getDepositForBurnMessageInfo } from "../../utils/utils";
 import { MessageTransmitter } from "../../target/types/message_transmitter";
 import { getExternalBridgePda } from "./utils";
 import { ExternalBridge } from "../../target/types/external_bridge";
+import { getEvent, readEvents } from "../../tests/test-utils/utils";
 
 require("dotenv").config();
 
-// ts-node ./scripts/external-bridge/i_deposit_usdc.ts --network devnet
+// ts-node ./scripts/external-bridge/i_deposit_usdc.ts --network "solana-devnet"
 (async () => {
   const privateKey = process.env.PRIVATE_KEY;
   if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
@@ -72,10 +68,6 @@ require("dotenv").config();
   const tokenMessengerMinterProgramId = new PublicKey(
     "CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3"
   );
-  const [gatewayAuthority] = anchor.web3.PublicKey.findProgramAddressSync(
-    [anchor.utils.bytes.utf8.encode("authority")],
-    external_bridge_program.programId
-  );
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
     [Uint8Array.from(dstChainIdBytes)],
     external_bridge_program.programId
@@ -104,36 +96,7 @@ require("dotenv").config();
     TOKEN_PROGRAM_ID
   );
   const signerATAPubKey = signerATA.address;
-
-  const afATA = await getOrCreateAssociatedTokenAccount(
-    provider.connection,
-    signer,
-    mintPubKey,
-    gatewayAuthority,
-    true,
-    "confirmed",
-    {
-      commitment: "confirmed",
-      skipPreflight: true,
-    },
-    TOKEN_PROGRAM_ID
-  );
-  const authorityATAPubKey = afATA.address;
   const messageSentEventAccountKeypair = Keypair.generate();
-  const atx = await approveChecked(
-    provider.connection,
-    signer,
-    mintPubKey,
-    signerATAPubKey,
-    gatewayAuthority,
-    signer.publicKey,
-    BigInt(src_amount.toString()),
-    USDC_Decimals,
-    [signer],
-    { commitment: "confirmed" },
-    TOKEN_PROGRAM_ID
-  ).catch(console.log);
-  console.log("Approved AF: ", atx);
 
   const sig = await external_bridge_program.methods
     .iDepositUsdc(
@@ -146,10 +109,10 @@ require("dotenv").config();
       externalBridgeAccount: externalBridgeAccount,
       dstDetails,
       depositor: signer.publicKey,
-      from: signerATAPubKey,
-      to: gatewayAuthority,
-      toAta: authorityATAPubKey,
+      depositorAta: signerATAPubKey,
+
       mint: mintPubKey,
+      cctpMessageSentEventData: messageSentEventAccountKeypair.publicKey,
 
       cctpLocalToken: pdas.localToken.publicKey,
       cctpMessageTransmitter: pdas.messageTransmitterAccount.publicKey,
@@ -157,17 +120,14 @@ require("dotenv").config();
       cctpRemoteTokenMessenger: pdas.remoteTokenMessengerKey.publicKey,
       cctpTokenMinter: pdas.tokenMinterAccount.publicKey,
       cctpSenderAuthorityPda: pdas.authorityPda.publicKey,
-
       // // taken from here https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
       cctpEventAuthority: eventAuthority,
-      cctpMessageSentEventData: messageSentEventAccountKeypair.publicKey,
-
-      ccctpPrgram: tokenMessengerMinterProgramId, // both are same from https://explorer.solana.com/tx/wavJpreF7nGUFrXUukdP3k2et9HRj65M7K6CLyJ4WxJPb7c9ozuhgZfabf5c1D3i8oEH69AZBueCSnUq9aStVqF?cluster=devnet
       cctpMessageTransmitterProgram: messageTransmitterProgramId,
       cctpTokenMessengerMinterProgram: tokenMessengerMinterProgramId,
-      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-      tokenProgram: TOKEN_PROGRAM_ID,
+
       cctpProgram: tokenMessengerMinterProgramId,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
       systemProgram: SystemProgram.programId,
     })
     .signers([signer, messageSentEventAccountKeypair])
@@ -183,8 +143,16 @@ require("dotenv").config();
     external_bridge_program.programId,
     new BorshCoder(external_bridge_program.idl)
   );
-  const [usdcEvent] = eventParser.parseLogs(txReceipt.meta.logMessages);
-  console.log(usdcEvent);
+
+  const events = await readEvents(provider.connection, sig, [
+    external_bridge_program,
+  ]);
+  const usdcEvent = getEvent(
+    events,
+    external_bridge_program.programId,
+    "FundsDepositedUSDC"
+  );
+  console.log("FundsDepositedUSDC: ", usdcEvent);
 
   // Fetch message and attestation
   const response = await getDepositForBurnMessageInfo(sig);

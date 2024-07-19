@@ -13,6 +13,8 @@ pub enum ExternalBridgeError {
     InsufficientFee,
     #[msg("SOL Transfer Failed")]
     SolTransferFailed,
+    #[msg("Only Owner")]
+    OnlyOwner,
 }
 
 #[error_code]

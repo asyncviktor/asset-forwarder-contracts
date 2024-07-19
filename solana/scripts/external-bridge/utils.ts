@@ -1,6 +1,5 @@
 import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
+import { PublicKey, SystemProgram } from "@solana/web3.js";
 
 export const IRIS_API_URL =
   process.env.IRIS_API_URL ?? "https://iris-api-sandbox.circle.com";
