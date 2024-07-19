@@ -417,8 +417,7 @@ export function getIRelayMsgHash(
   deposit_id: anchor.BN,
   dst_token: PublicKey,
   recipient: PublicKey,
-  program_id: PublicKey,
-  program_account: PublicKey
+  program_id: PublicKey
 ): any {
   const data = new Uint8Array(8 + src_chain_id.length + 16 + 4 * 32); // Allocate the correct size for the data
   data.set(toLeBytes(amount, 8), 0); // 8
@@ -432,8 +431,6 @@ export function getIRelayMsgHash(
   data.set(recipient.toBytes(), offset);
   offset += 32;
   data.set(program_id.toBytes(), offset);
-  offset += 32;
-  data.set(program_account.toBytes(), offset);
   return ethers.getBytes(ethers.keccak256(data));
 }
 
@@ -447,7 +444,6 @@ export function getIRelayMessageMsgHash(
   recipient: PublicKey,
   remaining_accounts: PublicKey[],
   program_id: PublicKey,
-  program_account: PublicKey,
   packet: any
 ): any {
   const before = ethers.getBytes(
@@ -460,8 +456,7 @@ export function getIRelayMessageMsgHash(
       handler_account,
       recipient,
       remaining_accounts,
-      program_id,
-      program_account
+      program_id
     )
   );
   const after = ethers.getBytes(getMsgHashAfterAttestingPacket(before, packet));
@@ -477,8 +472,7 @@ function getIRelayMessageMsgHashBeforeAttestingPacket(
   handler_account: PublicKey,
   recipient: PublicKey,
   remaining_accounts: PublicKey[],
-  program_id: PublicKey,
-  program_account: PublicKey
+  program_id: PublicKey
 ): any {
   const data = new Uint8Array(
     8 +
@@ -515,25 +509,28 @@ function getIRelayMessageMsgHashBeforeAttestingPacket(
   data.set(remaining_account, offset);
   offset += len;
   data.set(program_id.toBytes(), offset);
-  offset += 32;
-  data.set(program_account.toBytes(), offset);
   return ethers.keccak256(data);
 }
 
 function getMsgHashAfterAttestingPacket(msg_hash: any, packet: any): any {
-  const CHUNK_LIMIT = 800;
+  const chunkLimit = 800;
   let result = msg_hash;
   let times =
-    Math.floor(packet.length / CHUNK_LIMIT) +
-    (packet.length % CHUNK_LIMIT == 0 ? 0 : 1);
-  let copied_till = 0;
+    Math.floor(packet.length / chunkLimit) +
+    (packet.length % chunkLimit == 0 ? 0 : 1);
   for (let idx = 0; idx < times; idx++) {
-    let to = CHUNK_LIMIT + copied_till;
-    if (to >= packet.length) to = packet.length;
-    const chunkSize = to - copied_till;
-    const data = new Uint8Array(32 + chunkSize); // Allocate the correct size for the data
-    data.set(result, 0);
-    data.set(packet.slice(copied_till, to), 32);
+    let from = idx * chunkLimit;
+    let to = (idx + 1) * chunkLimit;
+    if (to > packet.length) to = packet.length;
+    const data = new Uint8Array(32 + to - from); // Allocate the correct size for the data
+    data.set(Array.from(ethers.getBytes(result)), 0);
+    data.set(packet.slice(from, to), 32);
+    result = ethers.keccak256(data);
+  }
+  if (packet.length == 0) {
+    const data = new Uint8Array(32); // Allocate the correct size for the data
+    data.set(Array.from(ethers.getBytes(result)), 0);
+    data.set([], 32);
     result = ethers.keccak256(data);
   }
   return result;

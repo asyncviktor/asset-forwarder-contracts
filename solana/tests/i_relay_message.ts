@@ -11,6 +11,7 @@ import { TestClient } from "./test-utils/test_client";
 import {
   CLAIM_MSG_HASH_SEED_PREFIX,
   I_RELAY_EXECUTION_SEED_PREFIX,
+  PACKET_SEED_PREFIX,
   getIRelayMessageMsgHash,
 } from "../utils/utils";
 
@@ -57,12 +58,13 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const beforeRecipientBalance = await testClient.tokenBalance(
       recipientAssociateAccount.address
     );
-    const { packetAccount, packetSeed } =
-      await testClient.createAssetForwarderPacketAccount(Buffer.from(message));
     const {
       account: iRelayMessageExecutionAccount,
       seed: iRelayMessageExecutionSeed,
     } = testClient.getNewPdaAccount([I_RELAY_EXECUTION_SEED_PREFIX]);
+    const { account: packetAccount, seed: packetSeed } =
+      testClient.getNewPdaAccount([PACKET_SEED_PREFIX]);
+
     const remainingAccounts = [
       {
         pubkey: testClient.deployer.publicKey,
@@ -78,14 +80,12 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     await testClient.asset_forwarder_program.methods
       .iRelayMessage(
         iRelayMessageExecutionSeed,
-        packetSeed,
         relayDataMessage,
         "forwarder-router-address"
       )
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         iRelayMessageExecution: iRelayMessageExecutionAccount,
-        packetAccount,
         depositor: testClient.deployer.publicKey,
         systemProgram: SystemProgram.programId,
       })
@@ -96,7 +96,11 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       });
 
     await testClient.asset_forwarder_program.methods
-      .attachIRelayMessage(iRelayMessageExecutionSeed, packetSeed)
+      .attachIRelayMessage(
+        iRelayMessageExecutionSeed,
+        packetSeed,
+        Buffer.from(message)
+      )
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         iRelayMessageExecution: iRelayMessageExecutionAccount,
@@ -106,6 +110,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
+
     const msg_hash = getIRelayMessageMsgHash(
       relayDataMessage.amount.toNumber(),
       Uint8Array.from(relayDataMessage.srcChainId),
@@ -116,7 +121,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       relayDataMessage.recipient,
       remainingAccounts.map((ac) => ac.pubkey),
       testClient.asset_forwarder_program.programId,
-      testClient.assetForwarderAccount,
       message
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(

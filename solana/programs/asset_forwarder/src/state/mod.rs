@@ -51,7 +51,6 @@ pub struct IRelayMessageExecution {
     pub recipient: Pubkey,
     pub dst_token: Pubkey,
     pub remaining_accounts_pub_keys: Vec<Pubkey>, // max 10 pub key
-    pub copied_till: u64,
     pub amount: u64,
     pub deposit_id: u128,
     pub decimals: Option<u8>,
@@ -61,5 +60,5 @@ pub struct IRelayMessageExecution {
 }
 
 impl IRelayMessageExecution {
-    pub const SIZE: usize = 8 + (6 * 32) + (10 * 32) + 8 + 8 + 16 + 2 + 32 + 32; // 587
+    pub const SIZE: usize = 8 + (6 * 32) + (10 * 32) + 8 + 16 + 2 + 32 + 32; // 587
 }

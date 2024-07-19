@@ -51,12 +51,7 @@ pub(crate) fn handle(
         mint.clone().unwrap().key()
     };
     if claim_msg_hash
-        != relay_data.get_msg_hash(
-            ctx.program_id,
-            &af_account.key(),
-            ctx.accounts.recipient.key,
-            &dst_token,
-        )?
+        != relay_data.get_msg_hash(ctx.program_id, ctx.accounts.recipient.key, &dst_token)?
     {
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
@@ -88,10 +83,6 @@ pub(crate) fn handle(
         message_hash: claim_msg_hash,
         forwarder: ctx.accounts.depositor.key(),
         nonce: af_account.deposit_nonce,
-        deposit_id: relay_data.deposit_id,
-        src_chain_id: af_account.chain_id.clone(),
-        dest_token: dst_token,
-        dest_amount: relay_data.amount,
         forwarder_router_address
     });
     Ok(())

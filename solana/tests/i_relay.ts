@@ -54,8 +54,7 @@ export const iRelayTests = async (testClient: TestClient) => {
       relayData.depositId,
       tokenInfo.mint,
       recipientAssociateAccount.address,
-      testClient.asset_forwarder_program.programId,
-      testClient.assetForwarderAccount
+      testClient.asset_forwarder_program.programId
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
       [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],

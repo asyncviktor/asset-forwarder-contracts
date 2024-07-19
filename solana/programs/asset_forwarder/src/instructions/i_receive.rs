@@ -19,7 +19,6 @@ pub struct IReceive<'info> {
     pub system_program: Program<'info, System>,
 }
 
-//TODO: validate pda, recipient associate account, also vault_account
 pub(crate) fn handle<'info>(
     ctx: Context<'_, '_, '_, 'info, IReceive<'info>>,
     request_sender: String,

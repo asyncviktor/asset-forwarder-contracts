@@ -518,7 +518,7 @@ export class TestClient {
       this.asset_forwarder_program.programId
     );
     await this.asset_forwarder_program.methods
-      .initializePacketAccount(packetSeed)
+      .initializePacketAccount(packetSeed, null)
       .accounts({
         packetAccount: packetAccount,
         signer: this.deployer.publicKey,

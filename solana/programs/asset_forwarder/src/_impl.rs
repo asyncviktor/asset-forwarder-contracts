@@ -7,10 +7,19 @@ use anchor_lang::prelude::*;
 
 impl PacketAccount {
     pub const SIZE: usize = 10240;
+    pub const PACKET_OFFSET: usize = 33;
 
-    pub fn set_creator(&mut self, creator: Pubkey) {
+    pub(crate) fn set_creator(&mut self, creator: Pubkey) {
         let creator = creator.to_bytes();
         self.data[0..32].copy_from_slice(&creator);
+    }
+
+    pub(crate) fn block(&mut self) {
+        self.data[32] = 1;
+    }
+
+    pub(crate) fn is_block(&mut self) -> bool {
+        self.data[32] == 1
     }
 
     pub fn get_creator(&self) -> Pubkey {
@@ -18,17 +27,23 @@ impl PacketAccount {
     }
 
     pub fn packet_len(&self) -> usize {
-        u32::from_le_bytes(self.data[32..36].try_into().unwrap()) as usize
+        u32::from_le_bytes(
+            self.data[Self::PACKET_OFFSET..Self::PACKET_OFFSET + 4]
+                .try_into()
+                .unwrap(),
+        ) as usize
     }
 
     pub(crate) fn append_packet(&mut self, new_packet: Vec<u8>) {
-        let packet_offset = 32;
         let packet_len = new_packet.len();
+        let before_packet_length = self.packet_len();
         // Update packet length
-        self.data[packet_offset..packet_offset + 4]
-            .copy_from_slice(&(packet_len as u32).to_le_bytes());
+        self.data[Self::PACKET_OFFSET..Self::PACKET_OFFSET + 4]
+            .copy_from_slice(&((before_packet_length + packet_len) as u32).to_le_bytes());
         // Update packet data
-        self.data[packet_offset + 4..packet_offset + 4 + packet_len].copy_from_slice(&new_packet);
+        self.data[Self::PACKET_OFFSET + 4 + before_packet_length
+            ..Self::PACKET_OFFSET + 4 + before_packet_length + packet_len]
+            .copy_from_slice(&new_packet);
     }
 
     // to exclusive
@@ -38,21 +53,22 @@ impl PacketAccount {
         }
         let packet_len = self.packet_len();
         if (to as usize) > packet_len {
-            self.data[32..32 + 4].copy_from_slice(&(to as u32).to_le_bytes());
+            self.data[Self::PACKET_OFFSET..Self::PACKET_OFFSET + 4]
+                .copy_from_slice(&(to as u32).to_le_bytes());
         }
         // Update packet data
-        self.data[(from + 36) as usize..(to + 36) as usize].copy_from_slice(&slice);
+        self.data[(from + Self::PACKET_OFFSET as u64 + 4) as usize
+            ..(to + Self::PACKET_OFFSET as u64 + 4) as usize]
+            .copy_from_slice(&slice);
         Ok(())
     }
 
     pub fn get_packet(&mut self) -> Vec<u8> {
-        let packet_offset = 32;
         let packet_len = self.packet_len();
-        self.data[packet_offset + 4..packet_offset + 4 + packet_len].to_vec()
+        self.data[Self::PACKET_OFFSET + 4..Self::PACKET_OFFSET + 4 + packet_len].to_vec()
     }
 
     pub fn get_packet_slice(&self, from: usize, to: usize) -> Vec<u8> {
-        let packet_offset = 32 + 4;
-        self.data[packet_offset + from..packet_offset + to].to_vec()
+        self.data[Self::PACKET_OFFSET + 4 + from..Self::PACKET_OFFSET + 4 + to].to_vec()
     }
 }

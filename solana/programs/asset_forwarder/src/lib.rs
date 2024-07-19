@@ -94,7 +94,6 @@ pub mod asset_forwarder {
     pub fn i_relay_message<'info>(
         ctx: Context<IRelayMessage>,
         i_relay_message_execution_seed: Vec<u8>,
-        packet_seed: Vec<u8>,
         relay_data: RelayDataMessage,
         forwarder_router_address: String,
     ) -> Result<()> {
@@ -102,7 +101,6 @@ pub mod asset_forwarder {
         i_relay_message::i_relay_message(
             ctx,
             i_relay_message_execution_seed,
-            packet_seed,
             relay_data,
             forwarder_router_address,
         )
@@ -112,9 +110,15 @@ pub mod asset_forwarder {
         ctx: Context<IRelayMessageAttachPacket>,
         i_relay_message_execution_seed: Vec<u8>,
         packet_seed: Vec<u8>,
+        packet: Vec<u8>,
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay_message::attach_i_relay_message(ctx, i_relay_message_execution_seed, packet_seed)
+        i_relay_message::attach_i_relay_message(
+            ctx,
+            i_relay_message_execution_seed,
+            packet_seed,
+            packet,
+        )
     }
 
     pub fn complete_i_relay_message<'info>(
@@ -228,8 +232,9 @@ pub mod asset_forwarder {
     pub fn initialize_packet_account(
         ctx: Context<InitializePacketAccount>,
         seed: Vec<u8>,
+        packet: Option<Vec<u8>>,
     ) -> Result<()> {
-        args_account::initialize_packet_account(ctx, seed)
+        args_account::initialize_packet_account(ctx, seed, packet)
     }
 
     pub fn append_packet_account(

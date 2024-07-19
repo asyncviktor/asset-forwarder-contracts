@@ -4,50 +4,12 @@ import { AssetForwarder } from "../target/types/asset_forwarder";
 import { MessageHandler } from "../target/types/message_handler";
 import { ADMIN, PAUSER, RESOURCE_SETTER, getPayer } from "./utils";
 import { ethers } from "ethers";
+import { SystemProgram, PublicKey } from "@solana/web3.js";
 import {
-  Keypair,
-  Transaction,
-  LAMPORTS_PER_SOL,
-  sendAndConfirmTransaction,
-  SystemProgram,
-  Account,
-  PublicKey,
-} from "@solana/web3.js";
-import {
-  ExtensionType,
-  createInitializeMintInstruction,
-  createInitializePermanentDelegateInstruction,
-  mintTo,
-  createAccount,
-  getMintLen,
   TOKEN_2022_PROGRAM_ID,
-  createMint,
-  getAccount,
-  createAssociatedTokenAccount,
-  TYPE_SIZE,
-  LENGTH_SIZE,
-  createInitializeMetadataPointerInstruction,
-  createAssociatedTokenAccountInstruction,
-  getTokenMetadata,
-  getOrCreateAssociatedTokenAccount,
-  getMint,
-  getAssociatedTokenAddressSync,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approve,
-  approveChecked,
-  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
-import { BorshCoder, EventParser, web3 } from "@coral-xyz/anchor";
-import type { TokenMetadata } from "@solana/spl-token-metadata";
-import {
-  createInitializeInstruction,
-  pack,
-  createUpdateFieldInstruction,
-  createRemoveKeyInstruction,
-} from "@solana/spl-token-metadata";
-import { BN, min } from "bn.js";
 import assert from "assert";
-import { requestAndConfirmAirdrop } from "@solana-developers/helpers";
 import { TestClient } from "./test-utils/test_client";
 
 const CHAIN_ID = "CHAIN_ID";
@@ -103,7 +65,13 @@ export const iDepositTests = async (testClient: TestClient) => {
       "FundsDeposited"
     );
     console.log(fundDepositedEvent);
-    assert(fundDepositedEvent.srcToken.toString() == tokenInfo.mint.toString());
+    assert(
+      fundDepositedEvent.srcToken.toString() ==
+        [
+          ...TOKEN_2022_PROGRAM_ID.toBytes(),
+          ...tokenInfo.mint.toBytes(),
+        ].toString()
+    );
     assert(
       fundDepositedEvent.destAmount.toString() ==
         depositData.destAmount.toString()
@@ -158,7 +126,11 @@ export const iDepositTests = async (testClient: TestClient) => {
     );
     console.log(fundDepositedEvent);
     assert(
-      fundDepositedEvent.srcToken.toString() == new PublicKey(0).toString()
+      fundDepositedEvent.srcToken.toString() ==
+        [
+          ...new PublicKey(0).toBytes(),
+          ...new PublicKey(0).toBytes(),
+        ].toString()
     );
     const afterBalance = await testClient.provider.connection.getBalance(
       testClient.assetForwarderAccount,

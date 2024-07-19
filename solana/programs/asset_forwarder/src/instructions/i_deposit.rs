@@ -44,11 +44,9 @@ pub(crate) fn handle(
 ) -> Result<u128> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     let mint = ctx.accounts.mint.clone();
-    let src_token: Pubkey;
     _is_in_limit(deposit_data.amount)?;
-
+    let mut src_token: [u8; 64] = [0; 64];
     if mint.is_none() {
-        src_token = Pubkey::from(NATIVE_TOKEN);
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
@@ -65,7 +63,8 @@ pub(crate) fn handle(
             .unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.as_ref().unwrap();
         let mint_info = mint.unwrap().to_account_info();
-        src_token = mint_info.key();
+        src_token[0..32].copy_from_slice(token_program.key.as_ref());
+        src_token[32..64].copy_from_slice(mint_info.key.as_ref());
         _transfer_token_from(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),

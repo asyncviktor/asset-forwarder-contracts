@@ -9,7 +9,7 @@ pub struct FundsDeposited {
     pub dest_chain_id_bytes: [u8; 32],
     pub dest_amount: u128,
     pub deposit_id: u128,
-    pub src_token: Pubkey,
+    pub src_token: [u8; 64],
     pub recipient: Vec<u8>,
     pub depositor: Pubkey,
     pub dest_token: Vec<u8>,
@@ -23,21 +23,11 @@ pub struct FundsDepositedWithMessage {
     pub dest_chain_id_bytes: [u8; 32],
     pub dest_amount: u128,
     pub deposit_id: u128,
-    pub src_token: Pubkey,
+    pub src_token: [u8; 64],
     pub recipient: Vec<u8>,
     pub depositor: Pubkey,
     pub dest_token: Vec<u8>,
     pub packet: Pubkey,
-}
-
-/// Event emitted when the contract receives ack for corresponding isend
-#[event]
-pub struct FundsDepositedUSDC {
-    pub partner_id: u64,
-    pub amount: u64,
-    pub usdc_nonce: u64,
-    pub dst_chain_id_bytes: Pubkey,
-    pub recipient: Pubkey,
 }
 
 #[event]
@@ -45,10 +35,6 @@ pub struct FundsPaid {
     pub message_hash: [u8; 32],
     pub forwarder: Pubkey,
     pub nonce: u128,
-    pub deposit_id: u128,
-    pub src_chain_id: String,
-    pub dest_token: Pubkey,
-    pub dest_amount: u64,
     pub forwarder_router_address: String,
 }
 
@@ -57,12 +43,8 @@ pub struct FundsPaidWithMessage {
     pub message_hash: [u8; 32],
     pub forwarder: Pubkey,
     pub nonce: u128,
-    pub deposit_id: u128,
     pub exec_flag: bool,
     pub exec_data: Vec<u8>,
-    pub src_chain_id: String,
-    pub dest_token: Pubkey,
-    pub dest_amount: u64,
     pub forwarder_router_address: String,
 }
 

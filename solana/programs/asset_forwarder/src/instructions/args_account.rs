@@ -1,23 +1,36 @@
 
-use std::cell::RefMut;
-
 use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount, I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct InitializePacketAccount<'info> {
-    #[account(init, payer = signer, seeds=[PACKET_SEED_PREFIX ,&seed], bump, space = PacketAccount::SIZE)]
+    #[account(
+        init, 
+        payer=signer, 
+        seeds=[
+            PACKET_SEED_PREFIX,
+            &seed
+        ], 
+        bump, 
+        space=PacketAccount::SIZE
+    )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(mut)]
     pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
 }
 
-pub(crate) fn initialize_packet_account(
-    _ctx: Context<InitializePacketAccount>,
-    _seed: Vec<u8>
+pub fn initialize_packet_account(
+    ctx: Context<InitializePacketAccount>,
+    _seed: Vec<u8>,
+    packet: Option<Vec<u8>>
 ) -> Result<()> {
+    let packet_account = &mut ctx.accounts.packet_account.load_init()?;
+    packet_account.set_creator(ctx.accounts.signer.key());
+    if packet.is_some() {
+        packet_account.append_packet(packet.unwrap());
+    }
     Ok(())
 }
 
@@ -26,22 +39,15 @@ pub(crate) fn initialize_packet_account(
 pub struct UpdatePacketAccount<'info> {
     #[account(
         mut,
-        seeds=[PACKET_SEED_PREFIX, &seed], 
+        seeds=[
+            PACKET_SEED_PREFIX,
+            &seed
+        ], 
         bump, 
     )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account()]
     pub signer: Signer<'info>,
-}
-
-fn _validate_only_creator(packet_account: &mut RefMut<PacketAccount>, signer_pub_key: Pubkey) ->  Result<()> {
-    if packet_account.get_creator() == Pubkey::from([0; 32]) {
-        packet_account.set_creator(signer_pub_key);
-    }
-    if packet_account.get_creator() != signer_pub_key {
-        return Err(AssetForwarderError::OnlyCreator.into());
-    }
-    Ok(())
 }
 
 pub(crate) fn append_packet_account(
@@ -50,7 +56,12 @@ pub(crate) fn append_packet_account(
     packet: Vec<u8>,
 ) -> Result<()> {
     let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
-    _validate_only_creator(packet_account,ctx.accounts.signer.key())?;
+    if packet_account.get_creator() != ctx.accounts.signer.key() {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
+    if packet_account.is_block() {
+        return Err(AssetForwarderError::NotWritable.into());
+    } 
     packet_account.append_packet(packet);
     Ok(())
 }
@@ -63,7 +74,12 @@ pub(crate) fn update_packet_account(
     to: u64
 ) -> Result<()> {
     let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
-    _validate_only_creator(packet_account,ctx.accounts.signer.key() )?;
+    if packet_account.get_creator() != ctx.accounts.signer.key() {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
+    if packet_account.is_block() {
+        return Err(AssetForwarderError::NotWritable.into());
+    } 
     packet_account.update_packet(slice, from,to)?;
     Ok(())
 }
@@ -74,7 +90,9 @@ pub(crate) fn update_packet_creator(
     new_owner: Pubkey,
 ) -> Result<()> {
     let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
-    _validate_only_creator(packet_account,ctx.accounts.signer.key() )?;
+    if packet_account.get_creator() != ctx.accounts.signer.key() {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
     packet_account.set_creator(new_owner.key());
     Ok(())
 }
@@ -82,13 +100,20 @@ pub(crate) fn update_packet_creator(
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct DeletePacketAccount<'info> {
-    #[account(mut, seeds=[PACKET_SEED_PREFIX, &seed], bump)]
+    #[account(
+        mut, 
+        seeds=[
+            PACKET_SEED_PREFIX,
+            &seed
+        ], 
+        bump
+    )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account()]
     pub signer: Signer<'info>,
 }
 
-pub(crate) fn delete_packet_account(
+pub fn delete_packet_account(
     ctx: Context<DeletePacketAccount>,
     _seed: Vec<u8>,
 ) -> Result<()> {

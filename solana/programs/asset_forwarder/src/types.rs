@@ -27,7 +27,6 @@ impl RelayData {
     pub fn get_msg_hash(
         &self,
         program_id: &Pubkey,
-        program_account: &Pubkey,
         recipient: &Pubkey,
         dst_token: &Pubkey,
     ) -> Result<[u8; 32]> {
@@ -43,10 +42,8 @@ impl RelayData {
         offset += 32;
         output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
         offset += 32;
-        // program_id + program_account = [u8; 64]
+        // program_id
         output[offset..offset + 32].copy_from_slice(&program_id.as_ref());
-        offset += 32;
-        output[offset..offset + 32].copy_from_slice(&program_account.as_ref());
         Ok(_keccak256(&output))
     }
 }
@@ -67,7 +64,6 @@ impl RelayDataMessage {
     pub fn get_msg_hash(
         &self,
         program_id: &Pubkey,
-        program_account: &Pubkey,
         remaining_accounts: &[AccountInfo<'_>],
     ) -> Result<[u8; 32]> {
         let len = 8 + 32 + 16 + 32 + 32 + 32 + 32 + 32 + 32 + remaining_accounts.len() * 32;
@@ -95,8 +91,6 @@ impl RelayDataMessage {
         }
         // program_id + program_account = [u8; 64]
         output[offset..offset + 32].copy_from_slice(&program_id.as_ref());
-        offset += 32;
-        output[offset..offset + 32].copy_from_slice(&program_account.as_ref());
         Ok(_keccak256(&output))
     }
 }
