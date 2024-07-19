@@ -19,9 +19,10 @@ impl ExternalBridgeAccount {
 pub struct DstDetails {
     pub forwarding_fee: u64,
     pub domain: u32,
+    pub self_bump: u8,
 }
 
 impl DstDetails {
     // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 8 + 4;
+    pub const SIZE: usize = 8 + 8 + 4 + 1;
 }

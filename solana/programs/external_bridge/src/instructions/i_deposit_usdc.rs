@@ -10,9 +10,9 @@ use usdc_messenger::DepositForBurnParams;
 #[derive(Accounts)]
 #[instruction(partner_id: u64, dst_chain_id_bytes: Pubkey)]
 pub struct IDepositUSDC<'info> {
-    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
     pub external_bridge_account: Box<Account<'info, ExternalBridgeAccount>>,
-    #[account(seeds=[dst_chain_id_bytes.as_ref()],bump)]
+    #[account(seeds=[dst_chain_id_bytes.as_ref()], bump = dst_details.self_bump)]
     pub dst_details: Box<Account<'info, DstDetails>>,
     #[account(mut)]
     pub depositor: Signer<'info>,

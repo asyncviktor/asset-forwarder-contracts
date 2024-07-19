@@ -5,7 +5,7 @@ use anchor_lang::prelude::*;
 #[derive(Accounts)]
 #[instruction()]
 pub struct Pauseable<'info> {
-    #[account(mut, seeds=[EXTERNAL_BRIDGE], bump)]
+    #[account(mut, seeds=[EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
     pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
         mut,

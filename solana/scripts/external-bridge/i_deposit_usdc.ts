@@ -6,6 +6,7 @@ import {
   getOrCreateAssociatedTokenAccount,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
+  transfer,
 } from "@solana/spl-token";
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
 import { BN } from "bn.js";
@@ -88,13 +89,14 @@ require("dotenv").config();
     signer,
     mintPubKey,
     signer.publicKey,
-    true,
+    false,
     "confirmed",
     {
       commitment: "confirmed",
     },
     TOKEN_PROGRAM_ID
   );
+
   const signerATAPubKey = signerATA.address;
   const messageSentEventAccountKeypair = Keypair.generate();
 

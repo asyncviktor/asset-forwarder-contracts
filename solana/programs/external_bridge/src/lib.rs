@@ -62,6 +62,10 @@ pub mod external_bridge {
         setter::set_cctp_program(ctx, cctp_program)
     }
 
+    pub fn set_owner(ctx: Context<Setter>, owner: Pubkey) -> Result<()> {
+        setter::set_owner(ctx, owner)
+    }
+
     pub fn set_dst_details(
         ctx: Context<SetDstDetails>,
         dst_chain_id_bytes: Pubkey,

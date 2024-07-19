@@ -33,5 +33,6 @@ pub fn handler(
     external_acc.usdc_token = cctp_local_token;
     external_acc.paused = false;
     external_acc.cctp_program = cctp_program;
+    external_acc.self_bump = ctx.bumps.external_bridge;
     Ok(())
 }

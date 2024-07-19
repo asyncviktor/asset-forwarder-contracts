@@ -4,7 +4,7 @@ use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Setter<'info> {
-    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
     pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
         mut,
@@ -23,10 +23,15 @@ pub fn set_cctp_program(ctx: Context<Setter>, cctp_program: Pubkey) -> Result<()
     Ok(())
 }
 
+pub fn set_owner(ctx: Context<Setter>, owner: Pubkey) -> Result<()> {
+    ctx.accounts.external_bridge_account.owner = owner;
+    Ok(())
+}
+
 #[derive(Accounts)]
 #[instruction(dst_chain_id_bytes: Pubkey)]
 pub struct SetDstDetails<'info> {
-    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
     pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
         mut,
@@ -52,13 +57,14 @@ pub fn set_dst_details(
 ) -> Result<()> {
     ctx.accounts.dst_details.forwarding_fee = forwarding_fee;
     ctx.accounts.dst_details.domain = dst_domain;
+    ctx.accounts.dst_details.self_bump = ctx.bumps.dst_details;
     Ok(())
 }
 
 #[derive(Accounts)]
 #[instruction(dst_chain_id_bytes: Pubkey)]
 pub struct UnsetDstDetails<'info> {
-    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump)]
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
     pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
     #[account(
         mut,

@@ -1,6 +1,6 @@
 use crate::constants::EXTERNAL_BRIDGE;
 use crate::{
-     ExternalBridgeAccount, ExternalBridgeError, _transfer_native_from, _transfer_token_from
+    ExternalBridgeAccount, ExternalBridgeError, _transfer_native_from, _transfer_token_from,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -8,12 +8,8 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 #[derive(Accounts)]
 pub struct Rescue<'info> {
-    #[account(
-        mut,
-        seeds = [EXTERNAL_BRIDGE], 
-        bump
-    )]
-    pub external_bridge_account: Account<'info, ExternalBridgeAccount>,
+    #[account(mut, seeds = [EXTERNAL_BRIDGE], bump = external_bridge_account.self_bump)]
+    pub external_bridge_account: Box<Account<'info, ExternalBridgeAccount>>,
     #[account(
         mut,
         constraint = external_bridge_account.owner == signer.key() @ExternalBridgeError::OnlyOwner
@@ -32,11 +28,7 @@ pub struct Rescue<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle(
-    ctx: Context<Rescue>,
-    amount: u64,
-    decimals: Option<u8>,
-) -> Result<()> {
+pub fn handle(ctx: Context<Rescue>, amount: u64, decimals: Option<u8>) -> Result<()> {
     if ctx.accounts.mint.is_none() {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
