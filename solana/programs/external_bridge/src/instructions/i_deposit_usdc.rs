@@ -62,7 +62,7 @@ pub struct IDepositUSDC<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle(
+pub(crate) fn handle(
     ctx: Context<IDepositUSDC>,
     partner_id: u64,
     dst_chain_id_bytes: Pubkey,

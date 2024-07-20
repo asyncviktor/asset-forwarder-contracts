@@ -1,5 +1,6 @@
+use crate::_internal::_keccak256;
 use crate::constants::{ASSET_FORWARDER, RESOURCE_SETTER};
-use crate::{AssetForwarderAccount, EmptyAccount, _keccak256};
+use crate::{AssetForwarderAccount, EmptyAccount};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]

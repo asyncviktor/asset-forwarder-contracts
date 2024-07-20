@@ -19,12 +19,12 @@ pub use _internal::*;
 pub use constants::*;
 pub use error::*;
 pub use events::*;
-pub use instructions::*;
 pub use state::*;
 
 #[program]
 pub mod external_bridge {
     use super::*;
+    pub use instructions::*;
 
     pub fn initialize(
         ctx: Context<Initialize>,

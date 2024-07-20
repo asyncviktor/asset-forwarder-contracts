@@ -1,5 +1,6 @@
+use crate::_internal::{_when_not_pause, _when_pause};
 use crate::constants::{ASSET_FORWARDER, PAUSER};
-use crate::{AssetForwarderAccount, EmptyAccount, _when_not_pause, _when_pause};
+use crate::{AssetForwarderAccount, EmptyAccount};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]

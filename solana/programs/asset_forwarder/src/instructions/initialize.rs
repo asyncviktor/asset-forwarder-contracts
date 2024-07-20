@@ -1,9 +1,8 @@
 use std::str::FromStr;
 
+use crate::_internal::_keccak256;
 use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
-use crate::{
-    AssetForwarderAccount, AssetForwarderError, EmptyAccount, _keccak256, AUTHORIZED_DEPLOYER,
-};
+use crate::{AssetForwarderAccount, AssetForwarderError, EmptyAccount, AUTHORIZED_DEPLOYER};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]

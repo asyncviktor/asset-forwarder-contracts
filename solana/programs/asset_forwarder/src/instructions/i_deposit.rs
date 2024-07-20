@@ -1,8 +1,6 @@
+use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
 use crate::events::FundsDeposited;
-use crate::{
-    AssetForwarderAccount, DepositData, _is_in_limit, _transfer_native_from, _transfer_token_from,
-    ASSET_FORWARDER, NATIVE_TOKEN,
-};
+use crate::{AssetForwarderAccount, DepositData, ASSET_FORWARDER};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};

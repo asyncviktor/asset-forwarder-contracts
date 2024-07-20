@@ -1,5 +1,6 @@
-use crate::_keccak256;
 use anchor_lang::prelude::*;
+
+use crate::_internal::_keccak256;
 
 pub type Bytes32 = [u8; 32];
 pub type Bytes20 = [u8; 20];

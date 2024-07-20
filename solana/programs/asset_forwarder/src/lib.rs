@@ -17,18 +17,20 @@ use anchor_lang::{
 pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
 declare_id!("ERtkkdQyRvxW6D7y2Sowi4utjso5nt5yZGjawVH7zRDT");
 
-pub use _impl::*;
-pub use _internal::*;
 pub use constants::*;
 pub use error::*;
 pub use events::*;
-pub use instructions::*;
 pub use state::*;
 pub use types::*;
 
 #[program]
 pub mod asset_forwarder {
     use super::*;
+    use _internal::_when_not_pause;
+    // pub use _impl::*;
+    pub use instructions::*;
+
+    // pub use _internal::*;
 
     pub fn initialize(
         ctx: Context<Initialize>,

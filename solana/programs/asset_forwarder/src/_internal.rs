@@ -1,12 +1,13 @@
 use crate::state::AssetForwarderAccount;
-use crate::{
-    AssetForwarderError, Bytes32, PausableError, ASSET_FORWARDER, MAX_TRANSFER_SIZE, NATIVE_TOKEN,
-};
+use crate::{AssetForwarderError, Bytes32, PausableError, ASSET_FORWARDER, MAX_TRANSFER_SIZE};
 use anchor_lang::accounts::account::Account;
+use anchor_lang::solana_program::program_error::ProgramError;
+use anchor_lang::solana_program::rent::Rent;
+use anchor_lang::solana_program::sysvar::Sysvar;
 use anchor_lang::{
     context::CpiContext,
     error::Error,
-    solana_program::{account_info::AccountInfo, pubkey::Pubkey},
+    solana_program::account_info::AccountInfo,
     system_program::{transfer, Transfer},
     ToAccountInfo,
 };
@@ -75,15 +76,25 @@ pub(crate) fn _transfer_native_from<'info>(
     amount: u64,
     is_from_pda: bool,
 ) -> Result<(), Error> {
-    if from.lamports() < amount {
-        return Err(AssetForwarderError::InsufficientFee.into());
+    if amount == 0 {
+        return Ok(());
     }
     if is_from_pda {
-        // from pda
+        let current_balance = from.lamports();
+        // required minimum balance for rent-exemption
+        let rent = Rent::get()?;
+        let rent_exempt_minimum = rent.minimum_balance(from.data_len());
+        if current_balance < amount + rent_exempt_minimum {
+            return Err(ProgramError::InsufficientFunds.into());
+        }
+        // deduct amount
         **from.try_borrow_mut_lamports()? -= amount;
         **to.try_borrow_mut_lamports()? += amount;
         return Ok(());
     } else {
+        if from.lamports() < amount {
+            return Err(ProgramError::InsufficientFunds.into());
+        }
         let cpi_context = CpiContext::new(system_program, Transfer { from, to });
         return transfer(cpi_context, amount);
     }

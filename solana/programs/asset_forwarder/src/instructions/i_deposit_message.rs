@@ -1,9 +1,7 @@
-use std::io::copy;
-
+use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
 use crate::{
     AssetForwarderAccount, AssetForwarderError, DepositData, FundsDepositedWithMessage,
-    PacketAccount, _is_in_limit, _transfer_native_from, _transfer_token_from, ASSET_FORWARDER,
-    NATIVE_TOKEN, PACKET_SEED_PREFIX,
+    PacketAccount, ASSET_FORWARDER, PACKET_SEED_PREFIX,
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;

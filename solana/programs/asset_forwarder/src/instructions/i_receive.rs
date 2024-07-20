@@ -1,5 +1,6 @@
+use crate::_internal::{_keccak256, _transfer_token_from_pda};
+use crate::ASSET_FORWARDER;
 use crate::{AssetForwarderAccount, AssetForwarderError};
-use crate::{_transfer_token_from_pda, ASSET_FORWARDER};
 use anchor_lang::prelude::*;
 use gateway::PacketAccount;
 /// FOR TESTING I_RECEIVE
@@ -22,12 +23,15 @@ pub struct IReceive<'info> {
 pub(crate) fn handle<'info>(
     ctx: Context<'_, '_, '_, 'info, IReceive<'info>>,
     request_sender: String,
-    src_chain_id: String,
+    _src_chain_id: String,
 ) -> Result<Vec<u8>> {
     // index 0: vault account
     let af_account = &ctx.accounts.asset_forwarder_account;
     if ctx.accounts.gateway_authority.key() != af_account.gateway_authority {
         return Err(AssetForwarderError::UnAuthorizedGateway.into());
+    }
+    if _keccak256(&request_sender.as_bytes().to_vec()) != af_account.router_middleware_base {
+        return Err(AssetForwarderError::WrongRequestSender.into());
     }
     let packet_account = &ctx.accounts.packet_account.load()?;
     let remaining_accounts = ctx.remaining_accounts;

@@ -11,8 +11,6 @@ pub enum ExternalBridgeError {
     NativeTransferFailed,
     #[msg("Insufficient Fee")]
     InsufficientFee,
-    #[msg("SOL Transfer Failed")]
-    SolTransferFailed,
     #[msg("Only Owner")]
     OnlyOwner,
 }
