@@ -15,19 +15,9 @@ pub struct IDepositMessage<'info> {
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(
-        mut,
-        // associated_token::mint = mint,
-        // associated_token::authority = depositor,
-        // token::token_program = token_program
-    )]
+    #[account(mut, token::token_program = token_program)]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    #[account(
-        mut,
-        // associated_token::mint = mint,
-        // associated_token::authority = vault,
-        // token::token_program = token_program
-    )]
+    #[account(mut, token::token_program = token_program)]
     pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
@@ -72,6 +62,13 @@ pub(crate) fn handle(
         let mint_info = mint.as_ref().unwrap().to_account_info();
         src_token[0..32].copy_from_slice(token_program.key.as_ref());
         src_token[32..64].copy_from_slice(mint_info.key.as_ref());
+        if (depositor_associate_token.mint != mint_info.key()
+            || depositor_associate_token.owner != ctx.accounts.depositor.key())
+            || (asset_forwarder_associate_token.mint != mint_info.key()
+                || asset_forwarder_associate_token.owner != af_account.key())
+        {
+            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
+        }
         _transfer_token_from(
             token_program.to_account_info(),
             depositor_associate_token.to_account_info(),

@@ -1,5 +1,7 @@
 use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
-use crate::{AssetForwarderAccount, DepositInfoUpdate, ASSET_FORWARDER, NATIVE_TOKEN};
+use crate::{
+    AssetForwarderAccount, AssetForwarderError, DepositInfoUpdate, ASSET_FORWARDER, NATIVE_TOKEN,
+};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
@@ -11,14 +13,9 @@ pub struct IDepositInfo<'info> {
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(mut)]
+    #[account(mut, token::token_program = token_program)]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    #[account(
-        mut,
-        // associated_token::mint = mint,
-        // associated_token::authority = vault,
-        // token::token_program = token_program
-    )]
+    #[account(mut, token::token_program = token_program)]
     pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut)]
     pub mint: Option<InterfaceAccount<'info, Mint>>,
@@ -68,6 +65,13 @@ pub(crate) fn handle(
             .clone()
             .unwrap();
         let mint = mint.as_ref().unwrap();
+        if (depositor_associate_token.mint != mint.key()
+            || depositor_associate_token.owner != ctx.accounts.depositor.key())
+            || (asset_forwarder_associate_token.mint != mint.key()
+                || asset_forwarder_associate_token.owner != af_account.key())
+        {
+            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
+        }
         src_token = mint.key();
         _transfer_token_from(
             token_program.to_account_info(),

@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use crate::_internal::_keccak256;
-use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
+use crate::constants::{ASSET_FORWARDER, AUTHORITY};
 use crate::{
     AssetForwarderAccount, AssetForwarderError, EmptyAccount, AUTHORIZED_DEPLOYER,
     DEFAULT_ROLE_ADMIN,

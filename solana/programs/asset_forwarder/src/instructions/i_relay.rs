@@ -19,12 +19,7 @@ pub struct IRelay<'info> {
     pub depositor: Signer<'info>,
     #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
     pub msg_hash_account: Account<'info, EmptyAccount>,
-    #[account(
-        mut,
-        // associated_token::mint = mint,
-        // associated_token::authority = depositor,
-        // token::token_program = token_program
-    )]
+    #[account(mut, token::token_program = token_program)]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut)]
     ///CHECK: can be account of any type + can be system account
@@ -68,6 +63,11 @@ pub(crate) fn handle(
         let token_program: Interface<TokenInterface> = ctx.accounts.token_program.clone().unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
+        if depositor_associate_token.mint != mint.key()
+            || depositor_associate_token.owner != ctx.accounts.depositor.key()
+        {
+            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
+        }
         let ctx = CpiContext::new(
             token_program.to_account_info(),
             TransferChecked {

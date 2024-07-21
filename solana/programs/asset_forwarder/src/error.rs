@@ -2,6 +2,8 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum AssetForwarderError {
+    #[msg("mismatch owner or mint")]
+    MismatchOwnerOrMint,
     #[msg("Un Authorized")]
     UnAuthorized,
     #[msg("account not writeable")]

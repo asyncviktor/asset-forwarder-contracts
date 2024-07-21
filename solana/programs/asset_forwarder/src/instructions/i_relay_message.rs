@@ -125,8 +125,6 @@ pub struct CompleteIRelayMessage<'info> {
     pub msg_hash_account: Account<'info, EmptyAccount>,
     #[account(
         mut,
-        // associated_token::mint = mint,
-        // associated_token::authority = depositor,
         token::token_program = token_program
     )]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
@@ -178,6 +176,11 @@ pub(crate) fn complete_i_relay_message<'info>(
         let mint = ctx.accounts.mint.clone().unwrap();
         if i_relay_message_execution.dst_token != mint.key() {
             return Err(AssetForwarderError::WrongAccountInfo.into());
+        }
+        if depositor_associate_token.mint != mint.key()
+            || depositor_associate_token.owner != ctx.accounts.depositor.key()
+        {
+            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
         }
         let ctx: CpiContext<TransferChecked> = CpiContext::new(
             token_program.to_account_info(),
