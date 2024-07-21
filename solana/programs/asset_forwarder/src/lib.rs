@@ -206,26 +206,28 @@ pub mod asset_forwarder {
         Ok(())
     }
 
-    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    /// Getter
-    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    pub fn get_router_middleware_base(ctx: Context<Getter>) -> Result<Bytes32> {
-        Ok(ctx.accounts.asset_forwarder_account.router_middleware_base)
+    pub fn grant_admin_role(
+        _ctx: Context<GrantAdminRole>,
+        _role: String,
+        _grantee_pub_key: Pubkey,
+    ) -> Result<()> {
+        Ok(())
     }
 
-    pub fn get_chain_id(ctx: Context<Getter>) -> Result<String> {
-        Ok(ctx.accounts.asset_forwarder_account.chain_id.clone())
+    pub fn revoke_admin_role(
+        _ctx: Context<RevokeAdminRole>,
+        _role: String,
+        _revokee_pub_key: Pubkey,
+    ) -> Result<()> {
+        Ok(())
     }
 
-    pub fn get_gateway_authority(ctx: Context<Getter>) -> Result<Pubkey> {
-        Ok(ctx.accounts.asset_forwarder_account.gateway_authority)
+    pub fn transfer_default_admin_role(
+        _ctx: Context<TransferDefaultAdminRole>,
+        _revokee_pub_key: Pubkey,
+    ) -> Result<()> {
+        Ok(())
     }
-
-    pub fn get_deposit_nonce(ctx: Context<Getter>) -> Result<u128> {
-        Ok(ctx.accounts.asset_forwarder_account.deposit_nonce)
-    }
-    // get_execute_record, has_role [get_info_on_client_side]
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// CRUD: ARGS ACCOUNT

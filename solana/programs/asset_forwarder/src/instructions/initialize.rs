@@ -27,7 +27,7 @@ pub(crate) fn handler(
     gateway_authority: Pubkey,
 ) -> Result<()> {
     if Pubkey::from_str(AUTHORIZED_DEPLOYER).unwrap_or_default() != ctx.accounts.signer.key() {
-        return Err(AssetForwarderError::UnAuthorizedDeployer.into());
+        return Err(AssetForwarderError::UnAuthorized.into());
     }
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     af_account.chain_id = chain_id.clone();

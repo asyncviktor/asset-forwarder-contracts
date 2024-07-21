@@ -10,9 +10,10 @@ pub const MESSAGE_SEND_EVENT_DATA: &[u8] = b"message_sent_event_data";
 pub const ASSET_FORWARDER: &[u8] = b"asset_forwarder";
 
 /// ROLE
-pub const ADMIN: &[u8] = b"ADMIN"; //ONLY_ADMIN_CAN_GRANT_ROLE
-pub const PAUSER: &[u8] = b"PAUSER";
-pub const RESOURCE_SETTER: &[u8] = b"RESOURCE_SETTER";
+pub const DEFAULT_ROLE_ADMIN: &[u8] = b"DEFAULT_ROLE_ADMIN"; // Only One DEFAULT_ROLE_ADMIN Will Exist, And Can't Be Revoked, But Can Be Transferred
+pub const ADMIN: &[u8] = b"ADMIN";
+pub const PAUSER: &[u8] = b"PAUSER"; // ROLE ADMIN CAN ASSIGN ROLE TO OTHER (PAUSER ROLE ADMIN SEED[PAUSER, ADMIN, User.Key])
+pub const RESOURCE_SETTER: &[u8] = b"RESOURCE_SETTER"; // ROLE ADMIN CAN ASSIGN ROLE TO OTHER USER (RESOURCE_SETTER ROLE ADMIN SEED[RESOURCE_SETTER, ADMIN, User.Key])
 
 // PREFIXES: KEEPING PREFIX SMALLER LENGTH
 pub const PACKET_SEED_PREFIX: &[u8] = b"PA_";

@@ -3,6 +3,7 @@ use asset_forwarder::PacketAccount;
 
 declare_id!("WvCudqNeNZkWveiMJbbQy8D6DP6yhknzPCN5JF99JHS");
 
+// NOTE: Dummy Message Handler
 const MESSAGE_HANDLER_ACCOUNT: &[u8] = b"message_handler";
 #[program]
 pub mod message_handler {

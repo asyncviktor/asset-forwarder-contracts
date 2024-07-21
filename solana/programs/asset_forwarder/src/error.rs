@@ -2,10 +2,10 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum AssetForwarderError {
+    #[msg("Un Authorized")]
+    UnAuthorized,
     #[msg("account not writeable")]
     NotWritable,
-    #[msg("Un Authorized Deployer")]
-    UnAuthorizedDeployer,
     #[msg("MyAccount may only hold data below 100")]
     InvalidFee,
     /// Returned if the caller is not self.

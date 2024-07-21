@@ -67,8 +67,4 @@ export const initializeTests = async (
   it("initialize asset-forwarder", async () => {
     await testClient.initAssetForwarder(chainId, routerMiddlewareBase);
   });
-
-  it("grant pauser and resource setter role to deployer", async () => {
-    await testClient.grantRoleForAssetForwarder();
-  });
 };
