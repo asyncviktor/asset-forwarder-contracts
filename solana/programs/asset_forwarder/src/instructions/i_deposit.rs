@@ -5,7 +5,6 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
-//TODO: Need to fix issue for defining constrait for associate token
 #[event_cpi]
 #[derive(Accounts)]
 pub struct IDeposit<'info> {
