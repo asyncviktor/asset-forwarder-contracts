@@ -57,3 +57,23 @@ pub struct DepositInfoUpdate {
     pub initiate_withdrawal: bool,
     pub depositor: Pubkey,
 }
+
+#[event]
+pub struct UpdatedPause {
+    pub pause: bool,
+}
+
+#[event]
+pub struct GatewayUpdated {
+    pub gateway: Pubkey,
+}
+
+#[event]
+pub struct ChainIdUpdated {
+    pub chain_id: String,
+}
+
+#[event]
+pub struct RouterMiddlewareUpdated {
+    pub middleware: String,
+}

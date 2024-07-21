@@ -76,9 +76,10 @@ pub mod external_bridge {
     }
 
     pub fn unset_dst_details(
-        _ctx: Context<UnsetDstDetails>,
-        _dst_chain_id_bytes: Pubkey,
+        ctx: Context<UnsetDstDetails>,
+        dst_chain_id_bytes: Pubkey,
     ) -> Result<()> {
+        emit_cpi!(DstDetailsRemoved { dst_chain_id_bytes });
         Ok(())
     }
 

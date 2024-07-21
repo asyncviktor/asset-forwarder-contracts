@@ -1,5 +1,5 @@
 use crate::_internal::{_transfer_native_from, _transfer_token_from_pda};
-use crate::constants::{ADMIN, ASSET_FORWARDER};
+use crate::constants::ASSET_FORWARDER;
 use crate::{AssetForwarderAccount, EmptyAccount, DEFAULT_ROLE_ADMIN};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;

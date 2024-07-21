@@ -9,3 +9,24 @@ pub struct FundsDepositedUSDC {
     pub dst_chain_id_bytes: Pubkey,
     pub recipient: Pubkey,
 }
+
+#[event]
+pub struct UpdatedPause {
+    pub pause: bool,
+}
+
+#[event]
+pub struct DstDetailsUpdated {
+    pub dst_chain_id_bytes: Pubkey,
+    pub forwarding_fee: u64,
+}
+
+#[event]
+pub struct DstDetailsRemoved {
+    pub dst_chain_id_bytes: Pubkey,
+}
+
+#[event]
+pub struct OwnerUpdated {
+    pub new_owner: Pubkey,
+}
