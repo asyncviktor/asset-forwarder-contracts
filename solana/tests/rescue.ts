@@ -103,7 +103,7 @@ export const rescueTests = async (testClient: TestClient) => {
         tokenProgram: TOKEN_2022_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
         assetForwarderAssociateToken: tokenInfo.assetForwarderAssociatePda,
-        adminPdaAccount: testClient.assetForwarderAdminPdaAccount,
+        defaultAdminAcc: testClient.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,
       })
       .signers([testClient.deployer])
@@ -154,7 +154,7 @@ export const rescueTests = async (testClient: TestClient) => {
         tokenProgram: null,
         associatedTokenProgram: null,
         assetForwarderAssociateToken: null,
-        adminPdaAccount: testClient.assetForwarderAdminPdaAccount,
+        defaultAdminAcc: testClient.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,
       })
       .signers([testClient.deployer])

@@ -308,7 +308,7 @@ export class TestClient {
     [this.assetForwarderAdminPdaAccount] =
       anchor.web3.PublicKey.findProgramAddressSync(
         [
-          anchor.utils.bytes.utf8.encode(ADMIN),
+          anchor.utils.bytes.utf8.encode("DEFAULT_ROLE_ADMIN"),
           this.deployer.publicKey.toBuffer(),
         ],
         this.asset_forwarder_program.programId
@@ -320,7 +320,7 @@ export class TestClient {
         assetForwarderAccount: this.assetForwarderAccount,
         signer: this.deployer.publicKey,
         authority: this.assetForwarderAuthorityAccount,
-        adminPdaAccount: this.assetForwarderAdminPdaAccount,
+        defaultAdminRole: this.assetForwarderAdminPdaAccount,
         systemProgram: SystemProgram.programId,
       })
       .postInstructions([])
@@ -352,7 +352,7 @@ export class TestClient {
     await this.asset_forwarder_program.methods
       .grantRole(PAUSER, this.deployer.publicKey)
       .accounts({
-        adminPdaAccount: this.assetForwarderAdminPdaAccount,
+        roleAdminAcc: this.assetForwarderAdminPdaAccount,
         granteeRoleAccount: this.assetForwarderPauserPdaAccount,
         signer: this.deployer.publicKey,
         systemProgram: SystemProgram.programId,
@@ -365,7 +365,7 @@ export class TestClient {
     await this.asset_forwarder_program.methods
       .grantRole(RESOURCE_SETTER, this.deployer.publicKey)
       .accounts({
-        adminPdaAccount: this.assetForwarderAdminPdaAccount,
+        roleAdminAcc: this.assetForwarderAdminPdaAccount,
         granteeRoleAccount: this.assetForwarderResourceSetterPdaAccount,
         signer: this.deployer.publicKey,
         systemProgram: SystemProgram.programId,

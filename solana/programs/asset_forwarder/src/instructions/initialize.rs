@@ -2,7 +2,10 @@ use std::str::FromStr;
 
 use crate::_internal::_keccak256;
 use crate::constants::{ADMIN, ASSET_FORWARDER, AUTHORITY};
-use crate::{AssetForwarderAccount, AssetForwarderError, EmptyAccount, AUTHORIZED_DEPLOYER};
+use crate::{
+    AssetForwarderAccount, AssetForwarderError, EmptyAccount, AUTHORIZED_DEPLOYER,
+    DEFAULT_ROLE_ADMIN,
+};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -15,8 +18,17 @@ pub struct Initialize<'info> {
     #[account(init, seeds=[AUTHORITY], bump, payer = signer, space = EmptyAccount::SIZE)]
     pub authority: Account<'info, EmptyAccount>,
     // grant admin role to deployer
-    #[account(init, payer = signer, space= EmptyAccount::SIZE, seeds = [ADMIN, signer.key.to_bytes().as_ref()], bump)]
-    pub admin_pda_account: Account<'info, EmptyAccount>,
+    #[account(
+        init,
+        payer = signer,
+        seeds = [
+            DEFAULT_ROLE_ADMIN,
+            signer.key.as_ref()
+        ],
+        space= EmptyAccount::SIZE,
+        bump,
+    )]
+    pub default_admin_role: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,
 }
 

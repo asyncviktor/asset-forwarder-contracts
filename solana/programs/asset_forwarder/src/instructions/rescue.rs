@@ -1,6 +1,6 @@
 use crate::_internal::{_transfer_native_from, _transfer_token_from_pda};
 use crate::constants::{ADMIN, ASSET_FORWARDER};
-use crate::{AssetForwarderAccount, EmptyAccount};
+use crate::{AssetForwarderAccount, EmptyAccount, DEFAULT_ROLE_ADMIN};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
@@ -24,12 +24,12 @@ pub struct Rescue<'info> {
     // this will vaildate if signer have resource setter role or not
     #[account(
         seeds = [
-            ADMIN,
+            DEFAULT_ROLE_ADMIN,
             signer.key.to_bytes().as_ref()
         ],
         bump
     )]
-    pub admin_pda_account: Account<'info, EmptyAccount>,
+    pub default_admin_acc: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,
 }
 
