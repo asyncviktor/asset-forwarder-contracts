@@ -5,8 +5,8 @@ seeds = false
 skip-lint = false
 
 [programs.localnet]
-asset_forwarder = "ERtkkdQyRvxW6D7y2Sowi4utjso5nt5yZGjawVH7zRDT"
-message_handler = "WvCudqNeNZkWveiMJbbQy8D6DP6yhknzPCN5JF99JHS"
+asset_forwarder = "76WoSq4Fkm8hZMVFP7Pz9pksCJSsUBDcVykVTKRVQ95B"
+message_handler = "FwCtRyYgPD8XHGNpJRBXUKbWfSMz1X8NbHXram1Q6Sxt"
 external_bridge = "2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az"
 
 [registry]

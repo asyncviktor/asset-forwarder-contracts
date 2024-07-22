@@ -10,6 +10,8 @@ import {
 import fse from "fs-extra";
 import fs from "fs";
 import { ethers } from "ethers";
+import { AssetForwarder } from "../target/types/asset_forwarder";
+import { MessageHandler } from "../target/types/message_handler";
 
 export type Environment = "alpha" | "testnet";
 
@@ -110,6 +112,7 @@ export async function transferSOL(
 }
 
 /// Roles
+export const DEFAULT_ROLE_ADMIN: string = "DEFAULT_ROLE_ADMIN";
 export const ADMIN: string = "ADMIN";
 export const PAUSER: string = "PAUSER";
 export const RESOURCE_SETTER: string = "RESOURCE_SETTER";
@@ -145,16 +148,19 @@ export async function sleep(ms: number = 1000) {
   });
 }
 
-export const AdminSeed = anchor.utils.bytes.utf8.encode("ADMIN");
-export const ResourceSetterSeed =
+export const DEFAULT_ROLE_ADMIN_SEED =
+  anchor.utils.bytes.utf8.encode("DEFAULT_ROLE_ADMIN");
+export const ADMIN_SEED = anchor.utils.bytes.utf8.encode("ADMIN");
+export const RESOURCE_SETTER_SEED =
   anchor.utils.bytes.utf8.encode("RESOURCE_SETTER");
-export const PauserSeed = anchor.utils.bytes.utf8.encode("PAUSER");
-export const AssetForwarderAccountSeed =
+export const PAUSER_SEED = anchor.utils.bytes.utf8.encode("PAUSER");
+
+export const ASSET_FORWARDER_SEED =
   anchor.utils.bytes.utf8.encode("asset_forwarder");
-export const AuthoritySeed = anchor.utils.bytes.utf8.encode("authority");
-export const EventAuthoritySeed =
+export const AUTHORITY_SEED = anchor.utils.bytes.utf8.encode("authority");
+export const EVENT_AUTHORITY_SEED =
   anchor.utils.bytes.utf8.encode("__event_authority");
-export const MessageHandlerSeed =
+export const MESSAGE_HANDLER_SEED =
   anchor.utils.bytes.utf8.encode("message_handler");
 
 type PDA = {
@@ -163,9 +169,11 @@ type PDA = {
 };
 
 export type RoleAccountPdas = {
+  defaultAdmin: PDA;
+  resourceSetterAdmin: PDA;
+  pauserAdmin: PDA;
   resourceSetter: PDA;
   pauser: PDA;
-  admin: PDA;
 };
 
 export type AssetForwarderPdas = {
@@ -181,20 +189,20 @@ export type MessageHandlerPdas = {
 };
 
 export function getMessageHandlerPdas(
-  program: anchor.Program
+  program: anchor.Program<MessageHandler>
 ): MessageHandlerPdas {
   //@ts-ignore
   const pdas: MessageHandlerPdas = {};
   const messageHandlerAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [MessageHandlerSeed],
+    [MESSAGE_HANDLER_SEED],
     program.programId
   );
   const messageHandlerAuthority = anchor.web3.PublicKey.findProgramAddressSync(
-    [AuthoritySeed],
+    [AUTHORITY_SEED],
     program.programId
   );
   const eventAuthority = anchor.web3.PublicKey.findProgramAddressSync(
-    [EventAuthoritySeed],
+    [EVENT_AUTHORITY_SEED],
     program.programId
   );
   return {
@@ -214,20 +222,20 @@ export function getMessageHandlerPdas(
 }
 
 export function getAssetForwarderPdas(
-  program: anchor.Program
+  program: anchor.Program<AssetForwarder>
 ): AssetForwarderPdas {
   //@ts-ignore
   const pdas: AssetForwarderPdas = {};
   const assetForwarderAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [AssetForwarderAccountSeed],
+    [ASSET_FORWARDER_SEED],
     program.programId
   );
   const assetForwarderAuthority = anchor.web3.PublicKey.findProgramAddressSync(
-    [AuthoritySeed],
+    [AUTHORITY_SEED],
     program.programId
   );
   const eventAuthority = anchor.web3.PublicKey.findProgramAddressSync(
-    [EventAuthoritySeed],
+    [EVENT_AUTHORITY_SEED],
     program.programId
   );
   return {
@@ -250,22 +258,39 @@ export function getRoleAccountPdas(
   program: any,
   account: PublicKey
 ): RoleAccountPdas {
-  const adminAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [AdminSeed, account.toBuffer()],
+  const defaultAdminAccount = anchor.web3.PublicKey.findProgramAddressSync(
+    [DEFAULT_ROLE_ADMIN_SEED, account.toBuffer()],
+    program.programId
+  );
+  const resourceSetterAdminAccount =
+    anchor.web3.PublicKey.findProgramAddressSync(
+      [RESOURCE_SETTER_SEED, ADMIN_SEED, account.toBuffer()],
+      program.programId
+    );
+  const pauserAdminAccount = anchor.web3.PublicKey.findProgramAddressSync(
+    [PAUSER_SEED, ADMIN_SEED, account.toBuffer()],
     program.programId
   );
   const resourceSetterAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [ResourceSetterSeed, account.toBuffer()],
+    [RESOURCE_SETTER_SEED, account.toBuffer()],
     program.programId
   );
   const pauserAccount = anchor.web3.PublicKey.findProgramAddressSync(
-    [PauserSeed, account.toBuffer()],
+    [PAUSER_SEED, account.toBuffer()],
     program.programId
   );
   return {
-    admin: {
-      account: adminAccount[0],
-      bump: adminAccount[1],
+    defaultAdmin: {
+      account: defaultAdminAccount[0],
+      bump: defaultAdminAccount[1],
+    },
+    resourceSetterAdmin: {
+      account: resourceSetterAdminAccount[0],
+      bump: resourceSetterAdminAccount[1],
+    },
+    pauserAdmin: {
+      account: pauserAdminAccount[0],
+      bump: pauserAdminAccount[1],
     },
     resourceSetter: {
       account: resourceSetterAccount[0],

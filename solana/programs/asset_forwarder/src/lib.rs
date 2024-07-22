@@ -15,7 +15,7 @@ use anchor_lang::{
 };
 
 pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
-declare_id!("ERtkkdQyRvxW6D7y2Sowi4utjso5nt5yZGjawVH7zRDT");
+declare_id!("76WoSq4Fkm8hZMVFP7Pz9pksCJSsUBDcVykVTKRVQ95B");
 
 pub use constants::*;
 pub use error::*;

@@ -16,7 +16,7 @@ cpi = ["no-entrypoint"]
 default = []
 
 [dependencies]
-gateway = { git = "https://github.com/router-protocol/router-gateway-contracts/", tag = "testnet.56kWLCSEFNK1gSSRgR3HpWrgMgvc4J7Ei9SqHaR8o3gB", features = [
+gateway = { git = "https://github.com/router-protocol/router-gateway-contracts/", tag = "testnet.3bPhNqFvmcXmUKoGxLew49FxkTq1c4LTGEN3Mo9mxjWn", features = [
     "cpi",
 ] }
 anchor-lang = { version = "0.29.0", features = ["init-if-needed", "event-cpi"] }

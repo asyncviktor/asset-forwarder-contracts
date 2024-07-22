@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use asset_forwarder::PacketAccount;
 
-declare_id!("WvCudqNeNZkWveiMJbbQy8D6DP6yhknzPCN5JF99JHS");
+declare_id!("FwCtRyYgPD8XHGNpJRBXUKbWfSMz1X8NbHXram1Q6Sxt");
 
 // NOTE: Dummy Message Handler
 const MESSAGE_HANDLER_ACCOUNT: &[u8] = b"message_handler";

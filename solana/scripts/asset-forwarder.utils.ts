@@ -9,7 +9,7 @@ import { TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 export async function i_deposit(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit"];
-  client.connect({
+  client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -45,7 +45,7 @@ export async function i_deposit(client: Client) {
 export async function i_deposit_message(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit_message"];
-  client.connect({
+  client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -83,7 +83,7 @@ export async function i_deposit_message(client: Client) {
 export async function i_relay(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_relay"];
-  client.connect({
+  client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -111,7 +111,7 @@ export async function i_relay(client: Client) {
 export async function i_relay_message(client: Client) {
   let { program_id, message_handler_program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_relay_message"];
-  client.connect({
+  client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
@@ -150,9 +150,9 @@ export async function i_relay_message(client: Client) {
   ];
   const { signature, fundsPaidWithMessageEvent } = await client.iRelayMessage(
     relayMessageData,
-    Buffer.from(ethers.getBytes(args.message)),
     remainingAccounts,
-    args.forwarder_router_address
+    args.forwarder_router_address,
+    Array.from(ethers.getBytes(args.message))
   );
   console.log("FundPaidMessage Completed With Signature: ", signature);
   console.log("FundPaidMessageEvent: ", fundsPaidWithMessageEvent);
@@ -161,7 +161,7 @@ export async function i_relay_message(client: Client) {
 export async function i_deposit_info(client: Client) {
   let { program_id } = parseCommandLineArgs();
   const args: any = afArgs["i_deposit_info"];
-  client.connect({
+  client = client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),

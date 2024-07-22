@@ -1,27 +1,18 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import {
-  AccountMeta,
-  ComputeBudgetProgram,
-  Keypair,
   PublicKey,
   Signer,
   SystemProgram,
   Transaction,
-  TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   ExtensionType,
   createInitializeMintInstruction,
-  createInitializePermanentDelegateInstruction,
-  mintTo,
-  createAccount,
   getMintLen,
   TOKEN_2022_PROGRAM_ID,
-  createMint,
   getAccount,
-  createAssociatedTokenAccount,
   TYPE_SIZE,
   LENGTH_SIZE,
   createInitializeMetadataPointerInstruction,
@@ -31,30 +22,21 @@ import {
   getMint,
   getAssociatedTokenAddressSync,
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  approve,
-  approveChecked,
-  setAuthority,
-  getMintCloseAuthority,
-  AuthorityType,
-  getAssociatedTokenAddress,
   Account,
   createMintToInstruction,
   createRevokeInstruction,
 } from "@solana/spl-token";
 import type { TokenMetadata } from "@solana/spl-token-metadata";
-import {
-  createInitializeInstruction,
-  pack,
-  createUpdateFieldInstruction,
-  createRemoveKeyInstruction,
-} from "@solana/spl-token-metadata";
+import { createInitializeInstruction, pack } from "@solana/spl-token-metadata";
 import { assert } from "chai";
 import { ethers } from "ethers";
-import { HexString } from "ethers/lib.commonjs/utils/data";
 import { getEvent, readEvents } from "../tests/test-utils/utils";
 import {
   AssetForwarderPdas,
+  CLAIM_MSG_HASH_SEED_PREFIX,
+  I_RELAY_EXECUTION_SEED_PREFIX,
   MessageHandlerPdas,
+  PACKET_SEED_PREFIX,
   RoleAccountPdas,
   getAssetForwarderPdas,
   getIRelayMessageMsgHash,
@@ -75,8 +57,8 @@ export class ArgsClient {
   asset_forwarder_program = anchor.workspace
     .AssetForwarder as anchor.Program<AssetForwarder>;
 
-  assetForwarderInstance: Program;
-  messageHandlerInstance: Program;
+  assetForwarderInstance: anchor.Program<AssetForwarder>;
+  messageHandlerInstance: anchor.Program<MessageHandler>;
   provider: anchor.Provider;
   assetForwarderPdas: AssetForwarderPdas;
   messageHandlerPdas: MessageHandlerPdas;
@@ -107,7 +89,6 @@ export class ArgsClient {
       );
     }
     if (messageHandlerProgramId) {
-      //@ts-ignore
       this.messageHandlerInstance = new anchor.Program(
         this.message_handler_program.idl,
         messageHandlerProgramId,
@@ -130,14 +111,17 @@ export class ArgsClient {
     return Buffer.from(randomBytes);
   }
 
-  getNewPdaAccount(program: anchor.Program): {
+  getNewPdaAccount(
+    prefix: Uint8Array[],
+    program: anchor.Program
+  ): {
     account: PublicKey;
     bump: number;
     seed: Buffer;
   } {
     const seed = this.getRandomSeed();
     const [account, bump] = anchor.web3.PublicKey.findProgramAddressSync(
-      [seed],
+      [...prefix, seed],
       program.programId
     );
     return {
@@ -154,11 +138,11 @@ export class ArgsClient {
     const randomBytes = ethers.randomBytes(this.getRandomInt(6, 16));
     const packetSeed = Buffer.from(randomBytes);
     const [packetAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [packetSeed],
+      [PACKET_SEED_PREFIX, packetSeed],
       this.assetForwarderInstance.programId
     );
     await this.assetForwarderInstance.methods
-      .initializePacketAccount(packetSeed)
+      .initializePacketAccount(packetSeed, null)
       .accounts({
         packetAccount: packetAccount,
         signer: this.deployer.publicKey,
@@ -187,7 +171,7 @@ export class ArgsClient {
     iRelayMessageExecutionSeed: Buffer,
     iRelayMessageExecutionAccount: PublicKey
   ): Promise<anchor.web3.TransactionInstruction> {
-    return await this.asset_forwarder_program.methods
+    return await this.assetForwarderInstance.methods
       .deleteIRelayMessageExecution(iRelayMessageExecutionSeed)
       .accounts({
         iRelayMessageExecution: iRelayMessageExecutionAccount,
@@ -225,11 +209,6 @@ export class ArgsClient {
 }
 
 export class Client extends ArgsClient {
-  message_handler_program = anchor.workspace
-    .MessageHandler as anchor.Program<MessageHandler>;
-  asset_forwarder_program = anchor.workspace
-    .AssetForwarder as anchor.Program<AssetForwarder>;
-
   chainId: string;
   routerMiddlewareBase: string;
   gatewayAuthority: PublicKey;
@@ -513,7 +492,13 @@ export class Client extends ArgsClient {
           this.assetForwarderPdas.assetForwarderAccount.account,
         signer: this.deployer.publicKey,
         authority: this.assetForwarderPdas.assetForwarderAuthority.account,
-        adminPdaAccount: this.assetForwarderDeployerRoleAccount.admin.account,
+        defaultAdminRole: anchor.web3.PublicKey.findProgramAddressSync(
+          [
+            anchor.utils.bytes.utf8.encode("DEFAULT_ROLE_ADMIN"),
+            this.deployer.publicKey.toBuffer(),
+          ],
+          this.assetForwarderInstance.programId
+        )[0],
         systemProgram: SystemProgram.programId,
       })
       .postInstructions([])
@@ -700,11 +685,10 @@ export class Client extends ArgsClient {
       relayData.depositId,
       dstToken,
       recipient,
-      this.assetForwarderInstance.programId,
-      this.assetForwarderPdas.assetForwarderAccount.account
+      this.assetForwarderInstance.programId
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [msg_hash],
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
       this.assetForwarderInstance.programId
     );
     const isNative = new PublicKey(0).toString() == dstToken.toString();
@@ -737,7 +721,7 @@ export class Client extends ArgsClient {
       signature,
       iRelayEvent: await this.getEventByName(
         signature,
-        this.asset_forwarder_program,
+        this.assetForwarderInstance,
         "FundsPaid"
       ),
     };
@@ -797,9 +781,9 @@ export class Client extends ArgsClient {
 
   async iRelayMessage(
     relayData: any,
-    packet: Buffer,
     remainingAccounts: any[],
-    forwarderRouterAddress: string
+    forwarderRouterAddress: string,
+    packet: number[]
   ): Promise<{
     signature: string[];
     fundsPaidWithMessageEvent: any;
@@ -807,13 +791,17 @@ export class Client extends ArgsClient {
     const isNative =
       new PublicKey(0).toString() == relayData.dstToken.toString();
 
-    const { packetAccount, packetSeed } = await this.createPacketAccount(
-      packet
+    const { account: packetAccount, seed: packetSeed } = this.getNewPdaAccount(
+      [PACKET_SEED_PREFIX],
+      this.assetForwarderInstance
     );
     const {
       account: iRelayMessageExecutionAccount,
       seed: iRelayMessageExecutionSeed,
-    } = this.getNewPdaAccount(this.assetForwarderInstance);
+    } = this.getNewPdaAccount(
+      [I_RELAY_EXECUTION_SEED_PREFIX],
+      this.assetForwarderInstance
+    );
     const msg_hash = getIRelayMessageMsgHash(
       relayData.amount.toNumber(),
       Uint8Array.from(relayData.srcChainId),
@@ -824,11 +812,10 @@ export class Client extends ArgsClient {
       relayData.recipient,
       remainingAccounts.map((ac) => ac.pubkey),
       this.assetForwarderInstance.programId,
-      this.assetForwarderPdas.assetForwarderAccount.account,
       Array.from(Uint8Array.from(packet))
     );
     const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
-      [msg_hash],
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
       this.assetForwarderInstance.programId
     );
     const instructions = [];
@@ -836,7 +823,6 @@ export class Client extends ArgsClient {
       await this.assetForwarderInstance.methods
         .iRelayMessage(
           iRelayMessageExecutionSeed,
-          packetSeed,
           relayData,
           forwarderRouterAddress
         )
@@ -844,24 +830,35 @@ export class Client extends ArgsClient {
           assetForwarderAccount:
             this.assetForwarderPdas.assetForwarderAccount.account,
           iRelayMessageExecution: iRelayMessageExecutionAccount,
-          packetAccount,
           depositor: this.deployer.publicKey,
           systemProgram: SystemProgram.programId,
         })
         .remainingAccounts(remainingAccounts)
         .instruction()
     );
-    instructions.push(
-      await this.assetForwarderInstance.methods
-        .attachIRelayMessage(iRelayMessageExecutionSeed, packetSeed)
-        .accounts({
-          assetForwarderAccount:
-            this.assetForwarderPdas.assetForwarderAccount.account,
-          iRelayMessageExecution: iRelayMessageExecutionAccount,
-          packetAccount,
-        })
-        .instruction()
-    );
+
+    for (let idx = 0; idx < packet.length; idx += 800) {
+      instructions.push(
+        await this.assetForwarderInstance.methods
+          .attachIRelayMessage(
+            iRelayMessageExecutionSeed,
+            packetSeed,
+            Buffer.from(
+              packet.slice(
+                idx,
+                idx + 800 < packet.length ? idx + 800 : packet.length
+              )
+            )
+          )
+          .accounts({
+            assetForwarderAccount:
+              this.assetForwarderPdas.assetForwarderAccount.account,
+            iRelayMessageExecution: iRelayMessageExecutionAccount,
+            packetAccount,
+          })
+          .instruction()
+      );
+    }
 
     instructions.push(
       await this.assetForwarderInstance.methods
