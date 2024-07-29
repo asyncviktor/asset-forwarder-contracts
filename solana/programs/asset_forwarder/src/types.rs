@@ -31,7 +31,7 @@ impl RelayData {
         recipient: &Pubkey,
         dst_token: &Pubkey,
     ) -> Result<[u8; 32]> {
-        let len = 8 + 32 + 16 + 32 + 32 + 32 + 32;
+        let len = 8 + 32 + 16 + 32 + 32 + 32;
         let mut output = vec![0u8; len];
         output[0..8].copy_from_slice(&self.amount.to_le_bytes());
         let mut offset = 8;
@@ -67,7 +67,7 @@ impl RelayDataMessage {
         program_id: &Pubkey,
         remaining_accounts: &[AccountInfo<'_>],
     ) -> Result<[u8; 32]> {
-        let len = 8 + 32 + 16 + 32 + 32 + 32 + 32 + 32 + 32 + remaining_accounts.len() * 32;
+        let len = 8 + 32 + 16 + 32 + 32 + 32 + 32 + 32 + remaining_accounts.len() * 32;
         let mut output = vec![0u8; len];
         output[0..8].copy_from_slice(&self.amount.to_le_bytes());
         let mut offset = 8;

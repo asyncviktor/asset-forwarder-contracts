@@ -17,7 +17,13 @@ pub struct IDepositMessage<'info> {
     pub depositor: Signer<'info>,
     #[account(mut, token::token_program = token_program)]
     pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    #[account(mut, token::token_program = token_program)]
+    #[account(
+        init_if_needed, 
+        associated_token::mint = mint,
+        associated_token::authority = asset_forwarder_account,
+        token::token_program = token_program,
+        payer = depositor
+    )]
     pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
     #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: AccountLoader<'info, PacketAccount>,
@@ -62,10 +68,8 @@ pub(crate) fn handle(
         let mint_info = mint.as_ref().unwrap().to_account_info();
         src_token[0..32].copy_from_slice(token_program.key.as_ref());
         src_token[32..64].copy_from_slice(mint_info.key.as_ref());
-        if (depositor_associate_token.mint != mint_info.key()
-            || depositor_associate_token.owner != ctx.accounts.depositor.key())
-            || (asset_forwarder_associate_token.mint != mint_info.key()
-                || asset_forwarder_associate_token.owner != af_account.key())
+        if depositor_associate_token.mint != mint_info.key()
+            || depositor_associate_token.owner != ctx.accounts.depositor.key()
         {
             return Err(AssetForwarderError::MismatchOwnerOrMint.into());
         }

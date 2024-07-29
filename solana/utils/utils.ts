@@ -444,7 +444,7 @@ export function getIRelayMsgHash(
   recipient: PublicKey,
   program_id: PublicKey
 ): any {
-  const data = new Uint8Array(8 + src_chain_id.length + 16 + 4 * 32); // Allocate the correct size for the data
+  const data = new Uint8Array(8 + src_chain_id.length + 16 + 3 * 32); // Allocate the correct size for the data
   data.set(toLeBytes(amount, 8), 0); // 8
   let offset = 8;
   data.set(src_chain_id, offset);
@@ -500,13 +500,7 @@ function getIRelayMessageMsgHashBeforeAttestingPacket(
   program_id: PublicKey
 ): any {
   const data = new Uint8Array(
-    8 +
-      src_chain_id.length +
-      16 +
-      4 * 32 +
-      remaining_accounts.length * 32 +
-      32 +
-      32
+    8 + src_chain_id.length + 16 + 4 * 32 + remaining_accounts.length * 32 + 32
   ); // Allocate the correct size for the data
   data.set(toLeBytes(amount, 8), 0); // 8
   let offset = 8;
