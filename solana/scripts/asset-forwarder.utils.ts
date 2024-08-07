@@ -21,12 +21,19 @@ export async function i_deposit(client: Client) {
     srcToken: new PublicKey(args.src_token),
     refundRecipient: args.refund_recipient
       ? new PublicKey(args.refund_recipient)
-      : client.deployer.publicKey,
+      : args.src_token == "11111111111111111111111111111111"
+      ? client.deployer.publicKey
+      : (
+          await client.getOrCreateAssociatedTokenAccount(
+            new PublicKey(args.src_token),
+            client.deployer.publicKey
+          )
+        ).address,
     destChainIdBytes: Array.from(ethers.getBytes(args.dest_chain_id_bytes)),
     decimals: args.decimals ? args.decimals : null,
   };
-  const dstToken = Buffer.from(args.dst_token);
-  const recipient = Buffer.from(args.recipient);
+  const dstToken = Buffer.from(ethers.getBytes(args.dst_token));
+  const recipient = Buffer.from(ethers.getBytes(args.recipient));
   const { signature, fundDepositedEvent } = await client.iDeposit(
     depositData,
     dstToken,
@@ -57,12 +64,19 @@ export async function i_deposit_message(client: Client) {
     srcToken: new PublicKey(args.src_token),
     refundRecipient: args.refund_recipient
       ? new PublicKey(args.refund_recipient)
-      : client.deployer.publicKey,
+      : args.src_token == "11111111111111111111111111111111"
+      ? client.deployer.publicKey
+      : (
+          await client.getOrCreateAssociatedTokenAccount(
+            new PublicKey(args.src_token),
+            client.deployer.publicKey
+          )
+        ).address,
     destChainIdBytes: Array.from(ethers.getBytes(args.dest_chain_id_bytes)),
     decimals: args.decimals ? args.decimals : null,
   };
-  const dstToken = Buffer.from(args.dst_token);
-  const recipient = Buffer.from(args.recipient);
+  const dstToken = Buffer.from(ethers.getBytes(args.dst_token));
+  const recipient = Buffer.from(ethers.getBytes(args.recipient));
   const packet = Buffer.from(ethers.getBytes(args.message));
   const { signature, fundDepositedMessageEvent } = await client.iDepositMessage(
     depositData,
