@@ -5,11 +5,18 @@ declare_id!("FwCtRyYgPD8XHGNpJRBXUKbWfSMz1X8NbHXram1Q6Sxt");
 
 // NOTE: Dummy Message Handler
 const MESSAGE_HANDLER_ACCOUNT: &[u8] = b"message_handler";
+pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
+
 #[program]
 pub mod message_handler {
+    use std::str::FromStr;
+
     use super::*;
 
     pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
+        if Pubkey::from_str(AUTHORIZED_DEPLOYER).unwrap_or_default() != ctx.accounts.signer.key() {
+            return Err(MessageHandlerError::UnAuthorized.into());
+        }
         let message_handler_account = &mut ctx.accounts.message_handler_account;
         message_handler_account.owner = ctx.accounts.signer.key();
         Ok(())
@@ -57,4 +64,10 @@ pub struct MessageHandlerAccount {
 impl MessageHandlerAccount {
     // refer for space: https://www.anchor-lang.com/docs/space
     pub const SIZE: usize = 8 + 32;
+}
+
+#[error_code]
+pub enum MessageHandlerError {
+    #[msg("UnAuthorized")]
+    UnAuthorized,
 }
