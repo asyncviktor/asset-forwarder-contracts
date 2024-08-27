@@ -162,6 +162,8 @@ pub(crate) fn complete_i_relay_message<'info>(
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
     let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
+    let mut token_program_info = None;
+    let mut token_mint_info=None; 
     if i_relay_message_execution.dst_token == Pubkey::from([0; 32]) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
@@ -174,6 +176,8 @@ pub(crate) fn complete_i_relay_message<'info>(
         let token_program = ctx.accounts.token_program.clone().unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
+        token_mint_info = Some(mint.to_account_info());
+        token_program_info = Some(token_program.to_account_info());
         if i_relay_message_execution.dst_token != mint.key() {
             return Err(AssetForwarderError::WrongAccountInfo.into());
         }
@@ -208,6 +212,8 @@ pub(crate) fn complete_i_relay_message<'info>(
                 message_handler_account: ctx.accounts.handler_account.to_account_info(),
                 packet_account: ctx.accounts.packet_account.to_account_info(),
                 af_authority: ctx.accounts.authority.to_account_info(),
+                mint: token_mint_info, 
+                token_program: token_program_info, 
                 system_program: ctx.accounts.system_program.to_account_info(),
             },
             signer_seeds,
@@ -227,8 +233,8 @@ pub(crate) fn complete_i_relay_message<'info>(
     }
     let res = message_handler_interface::cpi::handle_message(
         handle_message_ctx,
-        i_relay_message_execution.dst_token,
         i_relay_message_execution.amount,
+        33 // creator[32] + block[1] = 33, [33..37] == packet_length, [37..37+packet_length] == packet_data
     );
     let mut exec_flag = true;
     let mut exec_data = vec![];

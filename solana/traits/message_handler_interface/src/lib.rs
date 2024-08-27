@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_spl::token_interface::{Mint, TokenInterface};
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 
@@ -8,8 +9,8 @@ pub mod message_handler_interface {
 
     pub fn handle_message(
         _ctx: Context<HandleMessage>,
-        _token_sent: Pubkey,
         _amount: u64,
+        _packet_idx: u64,
     ) -> Result<Vec<u8>> {
         Ok(vec![])
     }
@@ -26,6 +27,9 @@ pub struct HandleMessage<'info> {
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,
+    #[account(mut)]
+    pub mint: Option<InterfaceAccount<'info, Mint>>,
+    pub token_program: Option<Interface<'info, TokenInterface>>,
     pub system_program: Program<'info, System>,
     //NOTE: all remaining account will be passed as well
 }

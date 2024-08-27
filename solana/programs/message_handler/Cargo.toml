@@ -20,6 +20,7 @@ anchor-lang = "0.29.0"
 num-derive = "0.4.2"
 num-traits = "0.2.18"
 asset_forwarder = { path = "./../asset_forwarder", features = ["cpi"] }
+anchor-spl = "0.29.0"
 
 # [build]
 # target = "x86_64-apple-darwin"
