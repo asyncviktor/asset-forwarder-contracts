@@ -21,7 +21,7 @@ pub struct InitializePacketAccount<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn initialize_packet_account(
+pub(crate) fn initialize_packet_account(
     ctx: Context<InitializePacketAccount>,
     _seed: Vec<u8>,
     packet: Option<Vec<u8>>
@@ -106,30 +106,26 @@ pub struct DeletePacketAccount<'info> {
             PACKET_SEED_PREFIX,
             &seed
         ], 
-        bump
+        bump,
+        constraint = packet_account.load()?.get_creator() == signer.key() @AssetForwarderError::OnlyCreator, 
+        close = signer
     )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
-    #[account()]
+    #[account(mut)]
     pub signer: Signer<'info>,
 }
-
-pub fn delete_packet_account(
-    ctx: Context<DeletePacketAccount>,
-    _seed: Vec<u8>,
-) -> Result<()> {
-    let signer  = &ctx.accounts.signer;
-    if ctx.accounts.packet_account.load()?.get_creator() != signer.key() {
-        return Err(AssetForwarderError::OnlyCreator.into());
-    }
-    ctx.accounts.packet_account.close(signer.to_account_info())
-}
-
 
 #[derive(Accounts)]
 #[instruction(seed: Vec<u8>)]
 pub struct DeleteIRelayMessageExecution<'info> {
-    #[account(mut, seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &seed], bump, constraint = i_relay_message_execution.creator == signer.key(), close = signer)]
+    #[account(
+        mut, 
+        seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &seed],
+        bump, 
+        constraint = i_relay_message_execution.creator == signer.key() @AssetForwarderError::OnlyCreator, 
+        close = signer
+    )]
     pub i_relay_message_execution: Account<'info, IRelayMessageExecution>,
-    #[account()]
+    #[account(mut)]
     pub signer: Signer<'info>,
 }
