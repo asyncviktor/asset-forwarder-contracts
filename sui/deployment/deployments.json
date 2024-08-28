@@ -20,12 +20,12 @@
         }
       ],
       "asset_forwarder": {
-        "package_id": "0x982708e7c6ba676231affe19ddc02ea3198c65c37483a460de22246e9ffc8737",
-        "asset_forwarder_id": "0xa5f907d5a829af7f7932a6ecde77f0fe9c74c83b516c3717332ff898b77d067c",
-        "admin_cap_id": "0x0a545ff227cb0ee64fe5ba0098e308015d8d245e2a8fc4b16645e5e148270c0c",
-        "resource_setter_cap_id": "0xccca5f5be2fdffd61e55c64cede24593aac3083a9d40282cc53c3ca4d9ecfbfd",
-        "pause_cap_id": "0x0e8075a814c4b4714ca7826ba62a88b7f47c1ddc84f3bd5880123acb539ae000",
-        "upgrade_cap_id": "0x7ba8c02cdf102cd615827ba444fdf0a347a30590d7463800f13f54d6cffc8df7"
+        "package_id": "0x14cda3bae3fff36501ee75da46e1b6020e90e9e8fc005e43608d45072d1c6518",
+        "asset_forwarder_id": "0xa426dfb17af7e9add138520f229b68942262235c574150ff24ab877d0acfb021",
+        "admin_cap_id": "0x82ed6a2c9a01513be7f68c502af4c04af8f6fceda3e05f12e536f14e00e80c8b",
+        "resource_setter_cap_id": "0x21ba24df8359d290dd0be88231d282bee32b7aaace5fed28124633d5069aade1",
+        "pause_cap_id": "0x62a897e20a81ac42219f020394c1014420c6d0a293bf33c717adcf19b7941cb2",
+        "upgrade_cap_id": "0x3d5951dd1e2f33e0d61dda7520cfb51ec3ddaa9e69614fa36fc7dd95104cb5c6"
       },
       "message_handler": {
         "package_id": "0x821df3309556c6b8e35bf230226d8d41b3dbb3590179bf3f70a2903ee3fb57fc",

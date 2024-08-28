@@ -419,7 +419,8 @@ module asset_forwarder::asset_forwarder {
 
     public entry fun i_receive(self: &mut AssetForwarder, gateway_contract_obj: &mut gateway_contract::GatewayContract, sent: Receiving<gateway_contract::ExecuteDappIReceive>, ctx: &mut TxContext) {
         let execute_dapp: gateway_contract::ExecuteDappIReceive = transfer::public_receive(&mut self.id, sent);
-        let reader = reader::new_reader(gateway_contract::ed_i_receive_packet(&execute_dapp));
+        let (request_sender, packet, src_chain_id) = gateway_contract::get_i_receive_args(&execute_dapp);
+        let reader = reader::new_reader(packet);
         let recipient = reader::read_address(&reader, 0);
         let tokens = reader::read_vector_bytes(&reader, 1);
         let amounts = reader::read_vector_u256(&reader, 2);

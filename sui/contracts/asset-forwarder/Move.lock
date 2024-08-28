@@ -2,7 +2,7 @@
 
 [move]
 version = 1
-manifest_digest = "0CA428BBAD1C87B93049E260FF2266BE736C53E77DDD42E85C517055E6A4B97D"
+manifest_digest = "B2C4236934483D3AFDB9A1CEA9BB1757086EA105F2392B469D016454762BC9F8"
 deps_digest = "060AD7E57DFB13104F21BE5F5C3759D03F0553FC3229247D9A7A6B45F50D03A3"
 dependencies = [
   { name = "Sui" },
@@ -49,6 +49,6 @@ dependencies = [
 ]
 
 [move.toolchain-version]
-compiler-version = "1.22.0"
-edition = "legacy"
+compiler-version = "1.32.0"
+edition = "2024.beta"
 flavor = "sui"

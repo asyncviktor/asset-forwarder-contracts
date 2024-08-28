@@ -20,7 +20,7 @@ import {
 
 // ts-node ./scripts/publish --network testnet --env alpha --type token
 // ts-node ./scripts/publish --network testnet --env alpha --type "lp-token"
-// ts-node ./scripts/publish --network testnet --env alpha --type "asset-forwarder" --args "aleph-testnet,router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt"
+// ts-node ./scripts/publish --network testnet --env alpha --type "asset-forwarder" --args "sui-testnet,router1rhccjrqwa7zjehdnny5p6jnuxl4tz7cha72k2wdemj58wsj0kxxqh0v5j3"
 // ts-node ./scripts/publish --network testnet --env alpha --type "message-handler"
 (async () => {
   let { private_key, route_token_treasury_cap_id, network, type, env } =
