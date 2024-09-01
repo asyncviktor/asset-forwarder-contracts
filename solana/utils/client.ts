@@ -1,10 +1,15 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import {
+  ComputeBudgetProgram,
   PublicKey,
   Signer,
   SystemProgram,
   Transaction,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+  sendAndConfirmRawTransaction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
@@ -521,6 +526,46 @@ export class Client extends ArgsClient {
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /// Utils
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+  async signAndSendVersionedTransaction(
+    instructions: TransactionInstruction[],
+    opts: {
+      computeUints?: number | null;
+      computeUnitPrice?: number | bigint | null;
+    } | null = null
+  ): Promise<string> {
+    const { blockhash, lastValidBlockHeight } =
+      await this.provider.connection.getLatestBlockhash();
+    const pinstructions = [];
+    if (opts) {
+      if (opts.computeUints)
+        pinstructions.push(
+          ComputeBudgetProgram.setComputeUnitLimit({
+            units: opts.computeUints,
+          })
+        );
+      if (opts.computeUnitPrice)
+        pinstructions.push(
+          ComputeBudgetProgram.setComputeUnitPrice({
+            microLamports: opts.computeUnitPrice,
+          })
+        );
+    }
+    const transactionMessage = new TransactionMessage({
+      payerKey: this.deployer.publicKey,
+      recentBlockhash: blockhash,
+      instructions: [...pinstructions, ...instructions],
+    }).compileToV0Message(); // Converts the message to V0 (versioned transaction)
+    const versionedTx = new VersionedTransaction(transactionMessage);
+    versionedTx.sign([this.deployer]);
+    return await sendAndConfirmRawTransaction(
+      this.provider.connection,
+      Buffer.from(versionedTx.serialize()),
+      {
+        commitment: "confirmed",
+      }
+    );
+  }
 
   async getTranactionReceipt(
     signature: string

@@ -1,6 +1,13 @@
 import * as anchor from "@coral-xyz/anchor";
 import { ethers } from "ethers";
-import { SystemProgram } from "@solana/web3.js";
+import {
+  ComputeBudgetProgram,
+  SystemProgram,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+  sendAndConfirmRawTransaction,
+} from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
   getOrCreateAssociatedTokenAccount,
@@ -65,35 +72,35 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const { account: packetAccount, seed: packetSeed } =
       testClient.getNewPdaAccount([PACKET_SEED_PREFIX]);
 
-    const remainingAccounts = [
+    const remainingAccounts = new Array(60).fill(0).map(() => ({
+      pubkey: testClient.deployer.publicKey,
+      isSigner: false,
+      isWritable: true,
+    }));
+
+    await signAndSendVersionedTransaction(
+      testClient,
+      [
+        await testClient.asset_forwarder_program.methods
+          .iRelayMessage(
+            iRelayMessageExecutionSeed,
+            relayDataMessage,
+            "forwarder-router-address"
+          )
+          .accounts({
+            assetForwarderAccount: testClient.assetForwarderAccount,
+            iRelayMessageExecution: iRelayMessageExecutionAccount,
+            depositor: testClient.deployer.publicKey,
+            systemProgram: SystemProgram.programId,
+          })
+          .remainingAccounts(remainingAccounts)
+          .signers([testClient.deployer])
+          .instruction(),
+      ],
       {
-        pubkey: testClient.deployer.publicKey,
-        isSigner: false,
-        isWritable: true,
-      },
-      {
-        pubkey: testClient.deployer.publicKey,
-        isSigner: false,
-        isWritable: true,
-      },
-    ];
-    await testClient.asset_forwarder_program.methods
-      .iRelayMessage(
-        iRelayMessageExecutionSeed,
-        relayDataMessage,
-        "forwarder-router-address"
-      )
-      .accounts({
-        assetForwarderAccount: testClient.assetForwarderAccount,
-        iRelayMessageExecution: iRelayMessageExecutionAccount,
-        depositor: testClient.deployer.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .remainingAccounts(remainingAccounts)
-      .signers([testClient.deployer])
-      .rpc({
-        commitment: "confirmed",
-      });
+        computeUints: 400000,
+      }
+    );
 
     await testClient.asset_forwarder_program.methods
       .attachIRelayMessage(
@@ -145,10 +152,17 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
         systemProgram: SystemProgram.programId,
       })
+      .remainingAccounts(remainingAccounts)
       .signers([testClient.deployer])
       .rpc({
         commitment: "confirmed",
       });
+    console.log(
+      await testClient.provider.connection.getTransaction(signature, {
+        "commitment": "confirmed",
+      })
+    );
+
     const iRelayMessageEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],
@@ -179,3 +193,44 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     );
   });
 };
+
+async function signAndSendVersionedTransaction(
+  t: TestClient,
+  instructions: TransactionInstruction[],
+  opts: {
+    computeUints?: number | null;
+    computeUnitPrice?: number | bigint | null;
+  } | null = null
+): Promise<string> {
+  const { blockhash, lastValidBlockHeight } =
+    await t.provider.connection.getLatestBlockhash();
+  const pinstructions = [];
+  if (opts) {
+    if (opts.computeUints)
+      pinstructions.push(
+        ComputeBudgetProgram.setComputeUnitLimit({
+          units: opts.computeUints,
+        })
+      );
+    if (opts.computeUnitPrice)
+      pinstructions.push(
+        ComputeBudgetProgram.setComputeUnitPrice({
+          microLamports: opts.computeUnitPrice,
+        })
+      );
+  }
+  const transactionMessage = new TransactionMessage({
+    payerKey: t.deployer.publicKey,
+    recentBlockhash: blockhash,
+    instructions: [...pinstructions, ...instructions],
+  }).compileToV0Message(); // Converts the message to V0 (versioned transaction)
+  const versionedTx = new VersionedTransaction(transactionMessage);
+  versionedTx.sign([t.deployer]);
+  return await sendAndConfirmRawTransaction(
+    t.provider.connection,
+    Buffer.from(versionedTx.serialize()),
+    {
+      commitment: "confirmed",
+    }
+  );
+}

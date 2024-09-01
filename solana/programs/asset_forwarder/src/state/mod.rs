@@ -1,13 +1,13 @@
-use crate::Bytes32;
 use anchor_lang::prelude::*;
 
 #[account]
-#[derive(Default)]
+#[derive(Default, InitSpace)]
 pub struct AssetForwarderAccount {
     // chain_id of this chain
+    #[max_len(50)]
     pub chain_id: String, // size: 4 + 40 = 44 // max length 30
     // keccak256(bytes(router_middleware_address))
-    pub router_middleware_base: Bytes32,
+    pub router_middleware_base: [u8; 32],
     // address of gateway contract on this chain
     pub gateway_authority: Pubkey,
     // deposit nonce counter
@@ -16,11 +16,6 @@ pub struct AssetForwarderAccount {
     pub paused: bool,
     pub authority_bump: u8,
     pub self_bump: u8,
-}
-
-impl AssetForwarderAccount {
-    // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8 + 44 + 32 + 32 + 16 + 1 + (2 * 1);
 }
 
 #[account]
@@ -42,6 +37,7 @@ pub struct PacketAccount {
 }
 
 #[account()]
+#[derive(InitSpace)]
 // #[repr(C)]
 pub struct IRelayMessageExecution {
     pub creator: Pubkey, // to avoid misue of account creator args
@@ -50,15 +46,13 @@ pub struct IRelayMessageExecution {
     pub handler_account_pub_key: Pubkey,
     pub recipient: Pubkey,
     pub dst_token: Pubkey,
+    #[max_len(60)]
     pub remaining_accounts_pub_keys: Vec<Pubkey>, // max 10 pub key
     pub amount: u64,
     pub deposit_id: u128,
     pub decimals: Option<u8>,
     pub src_chain_id: [u8; 32],
     pub msg_hash: [u8; 32],
+    #[max_len(70)]
     pub forwarder_router_address: String,
-}
-
-impl IRelayMessageExecution {
-    pub const SIZE: usize = 8 + (6 * 32) + (10 * 32) + 8 + 16 + 2 + 32 + 32; // 587
 }

@@ -10,7 +10,7 @@ use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
-    #[account(init, seeds=[ASSET_FORWARDER], bump,  payer = signer, space = AssetForwarderAccount::SIZE)]
+    #[account(init, seeds=[ASSET_FORWARDER], bump,  payer = signer, space = 8 + AssetForwarderAccount::INIT_SPACE)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
     #[account(mut)]
     pub signer: Signer<'info>,
