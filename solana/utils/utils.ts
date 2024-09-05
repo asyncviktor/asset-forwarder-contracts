@@ -602,3 +602,9 @@ export const PACKET_SEED_PREFIX = anchor.utils.bytes.utf8.encode("PA_");
 export const I_RELAY_EXECUTION_SEED_PREFIX =
   anchor.utils.bytes.utf8.encode("RE_");
 export const CLAIM_MSG_HASH_SEED_PREFIX = anchor.utils.bytes.utf8.encode("MH_");
+
+export type MulticallInstruction = {
+  programId: PublicKey;
+  to: number;
+  data: Buffer;
+};

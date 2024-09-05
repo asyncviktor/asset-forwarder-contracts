@@ -7,6 +7,7 @@ import { iRelayTests } from "./i_relay";
 import { iReceiveTests } from "./i_receive";
 import { iRelayMessageTests } from "./i_relay_message";
 import { rescueTests } from "./rescue";
+import { multiCallTests } from "./multicall";
 
 describe("test", () => {
   const testClient = new TestClient(5);
@@ -41,6 +42,10 @@ describe("test", () => {
 
   describe("i_relay_message", async () => {
     await iRelayMessageTests(testClient);
+  });
+
+  describe("multical", async () => {
+    await multiCallTests(testClient);
   });
 
   // describe("i_receive", async () => {

@@ -1,7 +1,9 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import {
+  AccountMeta,
   ComputeBudgetProgram,
+  Keypair,
   PublicKey,
   Signer,
   SystemProgram,
@@ -41,6 +43,7 @@ import {
   CLAIM_MSG_HASH_SEED_PREFIX,
   I_RELAY_EXECUTION_SEED_PREFIX,
   MessageHandlerPdas,
+  MulticallInstruction,
   PACKET_SEED_PREFIX,
   RoleAccountPdas,
   getAssetForwarderPdas,
@@ -52,6 +55,7 @@ import {
 } from "./utils";
 import { AssetForwarder } from "../target/types/asset_forwarder";
 import { MessageHandler } from "../target/types/message_handler";
+import { Multicall } from "../target/types/multicall";
 
 export class ArgsClient {
   chunkLimit: number = 800;
@@ -61,9 +65,11 @@ export class ArgsClient {
     .MessageHandler as anchor.Program<MessageHandler>;
   asset_forwarder_program = anchor.workspace
     .AssetForwarder as anchor.Program<AssetForwarder>;
+  multicall_program = anchor.workspace.Multicall as anchor.Program<Multicall>;
 
   assetForwarderInstance: anchor.Program<AssetForwarder>;
   messageHandlerInstance: anchor.Program<MessageHandler>;
+  multicallInstance: anchor.Program<Multicall>;
   provider: anchor.Provider;
   assetForwarderPdas: AssetForwarderPdas;
   messageHandlerPdas: MessageHandlerPdas;
@@ -75,7 +81,8 @@ export class ArgsClient {
     provider: anchor.Provider,
     deployer: Signer,
     assetForwarderProgramId?: PublicKey,
-    messageHandlerProgramId?: PublicKey
+    messageHandlerProgramId?: PublicKey,
+    multicallProgramId?: PublicKey
   ) {
     this.deployer = deployer;
     this.provider = provider;
@@ -103,6 +110,12 @@ export class ArgsClient {
         this.messageHandlerInstance
       );
     }
+    if (multicallProgramId)
+      this.multicallInstance = new anchor.Program(
+        this.multicall_program.idl,
+        multicallProgramId,
+        provider
+      );
   }
 
   getRandomInt(min: number, max: number): number {
@@ -220,12 +233,19 @@ export class Client extends ArgsClient {
 
   constructor(
     provider: anchor.Provider,
-    deployer: Signer,
+    deployer?: Signer,
     assetForwarderProgramId?: PublicKey,
-    messageHandlerProgramId?: PublicKey
+    messageHandlerProgramId?: PublicKey,
+    multicallProgramId?: PublicKey
   ) {
     anchor.setProvider(provider);
-    super(provider, deployer, assetForwarderProgramId, messageHandlerProgramId);
+    super(
+      provider,
+      deployer,
+      assetForwarderProgramId,
+      messageHandlerProgramId,
+      multicallProgramId
+    );
   }
 
   connect({
@@ -233,11 +253,13 @@ export class Client extends ArgsClient {
     provider,
     assetForwarderProgramId,
     messageHandlerProgramId,
+    multicallProgramId,
   }: {
     deployer?: Signer;
     provider?: anchor.Provider;
     assetForwarderProgramId?: PublicKey;
     messageHandlerProgramId?: PublicKey;
+    multicallProgramId?: PublicKey;
   }): Client {
     return new Client(
       provider ? provider : this.provider,
@@ -251,6 +273,11 @@ export class Client extends ArgsClient {
         ? messageHandlerProgramId
         : this.messageHandlerInstance
         ? this.messageHandlerInstance.programId
+        : null,
+      multicallProgramId
+        ? multicallProgramId
+        : this.multicallInstance
+        ? this.multicallInstance.programId
         : null
     );
   }
@@ -991,5 +1018,34 @@ export class Client extends ArgsClient {
         "FundsPaidWithMessage"
       ),
     };
+  }
+
+  async multicall(
+    ainstructions: MulticallInstruction[],
+    remainingAccounts: AccountMeta[],
+    signers?: Keypair[]
+  ): Promise<string> {
+    const message = new TransactionMessage({
+      payerKey: this.deployer.publicKey,
+      recentBlockhash: (await this.provider.connection.getLatestBlockhash())
+        .blockhash,
+      instructions: ainstructions.map((instruction) => {
+        return {
+          keys: remainingAccounts,
+          programId: instruction.programId,
+          data: instruction.data,
+        };
+      }),
+    }).compileToV0Message();
+    const versionedTx = new VersionedTransaction(message);
+    versionedTx.sign([this.deployer, ...(signers || [])]);
+
+    return await sendAndConfirmRawTransaction(
+      this.provider.connection,
+      Buffer.from(versionedTx.serialize()),
+      {
+        commitment: "confirmed",
+      }
+    );
   }
 }
