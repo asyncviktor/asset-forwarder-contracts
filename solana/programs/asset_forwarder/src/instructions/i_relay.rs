@@ -15,7 +15,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 pub struct IRelay<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
     pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
-    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash.as_ref()], bump, payer = depositor, space = EmptyAccount::SIZE)]
+    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash.as_ref()], bump, payer = depositor, space = 8 + EmptyAccount::INIT_SPACE)]
     pub msg_hash_account: Box<Account<'info, EmptyAccount>>,
     #[account(mut)]
     pub depositor: Signer<'info>,
@@ -43,7 +43,7 @@ pub(crate) fn handle(
     ctx: Context<IRelay>,
     claim_msg_hash: [u8; 32],
     relay_data: RelayData,
-    forwarder_router_address: String,
+    forwarder_evm_address: [u8; 20],
 ) -> Result<()> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(relay_data.amount)?;
@@ -92,7 +92,7 @@ pub(crate) fn handle(
         message_hash: claim_msg_hash,
         forwarder: ctx.accounts.depositor.key(),
         nonce: af_account.deposit_nonce,
-        forwarder_router_address
+        forwarder_evm_address
     });
     Ok(())
 }

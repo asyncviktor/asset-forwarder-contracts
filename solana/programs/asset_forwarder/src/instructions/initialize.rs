@@ -15,7 +15,7 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub signer: Signer<'info>,
     // responsible for signing
-    #[account(init, seeds=[AUTHORITY], bump, payer = signer, space = EmptyAccount::SIZE)]
+    #[account(init, seeds=[AUTHORITY], bump, payer = signer, space = 8 + EmptyAccount::INIT_SPACE)]
     pub authority: Account<'info, EmptyAccount>,
     // grant admin role to deployer
     #[account(
@@ -25,7 +25,7 @@ pub struct Initialize<'info> {
             DEFAULT_ROLE_ADMIN,
             signer.key.as_ref()
         ],
-        space= EmptyAccount::SIZE,
+        space= 8 + EmptyAccount::INIT_SPACE,
         bump,
     )]
     pub default_admin_role: Account<'info, EmptyAccount>,

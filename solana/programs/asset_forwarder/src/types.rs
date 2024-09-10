@@ -1,6 +1,5 @@
-use anchor_lang::prelude::*;
-
 use crate::_internal::_keccak256;
+use anchor_lang::prelude::*;
 
 pub type Bytes32 = [u8; 32];
 pub type Bytes20 = [u8; 20];
@@ -33,27 +32,16 @@ impl RelayData {
     ) -> Result<[u8; 32]> {
         let len = 8 + 32 + 16 + 32 + 32 + 32;
         let mut output = vec![0u8; len];
-        msg!(&format!("amount  {:?}", self.amount));
         output[0..8].copy_from_slice(&self.amount.to_le_bytes());
         let mut offset = 8;
-        msg!(&format!("{:?}", self.src_chain_id));
-
         output[offset..offset + self.src_chain_id.len()].copy_from_slice(&self.src_chain_id);
         offset += self.src_chain_id.len();
-        msg!(&format!("{:?}", self.deposit_id));
-
         output[offset..offset + 16].copy_from_slice(&self.deposit_id.to_le_bytes());
         offset += 16;
-        msg!(&format!("{:?}", dst_token));
-
         output[offset..offset + 32].copy_from_slice(&dst_token.as_ref());
         offset += 32;
-        msg!(&format!("{:?}", recipient));
-
         output[offset..offset + 32].copy_from_slice(&recipient.as_ref());
         offset += 32;
-        msg!(&format!("{:?}", program_id));
-
         // program_id
         output[offset..offset + 32].copy_from_slice(&program_id.as_ref());
         Ok(_keccak256(&output))

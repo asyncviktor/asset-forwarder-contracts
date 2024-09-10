@@ -122,10 +122,10 @@ pub struct DeleteIRelayMessageExecution<'info> {
         mut, 
         seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &seed],
         bump, 
-        constraint = i_relay_message_execution.creator == signer.key() @AssetForwarderError::OnlyCreator, 
+        constraint = i_relay_message_execution.load()?.creator == signer.key() @AssetForwarderError::OnlyCreator, 
         close = signer
     )]
-    pub i_relay_message_execution: Account<'info, IRelayMessageExecution>,
+    pub i_relay_message_execution: AccountLoader<'info, IRelayMessageExecution>,
     #[account(mut)]
     pub signer: Signer<'info>,
 }

@@ -23,10 +23,9 @@ import {
   getIRelayMessageMsgHash,
 } from "../utils/utils";
 
-const CHAIN_ID = "CHAIN_ID";
-const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
-const MAX_APPROVAL = new anchor.BN("100000000000000000000000000000");
-const USDC_DATA_FEE = new anchor.BN(10000000);
+const forwarderEvmAddress = Array.from(
+  ethers.getBytes("0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639")
+);
 
 export const iRelayMessageTests = async (testClient: TestClient) => {
   it("i_relay_message", async () => {
@@ -87,7 +86,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const { account: packetAccount, seed: packetSeed } =
       testClient.getNewPdaAccount([PACKET_SEED_PREFIX]);
 
-    const remainingAccounts = new Array(55).fill(0).map(() => ({
+    const remainingAccounts = new Array(64).fill(0).map(() => ({
       pubkey: testClient.deployer.publicKey,
       isSigner: false,
       isWritable: true,
@@ -100,7 +99,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
           .iRelayMessage(
             iRelayMessageExecutionSeed,
             relayDataMessage,
-            "forwarder-router-address"
+            forwarderEvmAddress
           )
           .accounts({
             assetForwarderAccount: testClient.assetForwarderAccount,
@@ -169,11 +168,15 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         systemProgram: SystemProgram.programId,
       })
       .remainingAccounts(remainingAccounts)
+      .preInstructions([
+        ComputeBudgetProgram.setComputeUnitLimit({
+          units: 2000_000,
+        }),
+      ])
       .signers([testClient.deployer])
       .rpc({
         commitment: "confirmed",
-      })
-      .catch(console.log);
+      });
     console.log(
       await testClient.provider.connection.getTransaction(signature, {
         "commitment": "confirmed",

@@ -35,7 +35,7 @@ pub struct FundsPaid {
     pub message_hash: [u8; 32],
     pub forwarder: Pubkey,
     pub nonce: u128,
-    pub forwarder_router_address: String,
+    pub forwarder_evm_address: [u8; 20],
 }
 
 #[event]
@@ -45,7 +45,7 @@ pub struct FundsPaidWithMessage {
     pub nonce: u128,
     pub exec_flag: bool,
     pub exec_data: Vec<u8>,
-    pub forwarder_router_address: String,
+    pub forwarder_evm_address: [u8; 20],
 }
 
 #[event]
