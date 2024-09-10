@@ -1,0 +1,66 @@
+use crate::_internal::{_transfer_native_from, _transfer_token_from_pda};
+use crate::constants::ASSET_FORWARDER;
+use crate::{AssetForwarderAccount, EmptyAccount, DEFAULT_ROLE_ADMIN};
+use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
+
+#[derive(Accounts)]
+pub struct Rescue<'info> {
+    #[account(mut, seeds = [ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
+    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+    #[account(mut)]
+    signer: Signer<'info>,
+    #[account(mut)]
+    pub recipient: SystemAccount<'info>,
+    #[account(mut)]
+    pub recipient_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    #[account(mut)]
+    pub mint: Option<InterfaceAccount<'info, Mint>>,
+    pub token_program: Option<Interface<'info, TokenInterface>>,
+    pub associated_token_program: Option<Program<'info, AssociatedToken>>,
+    #[account(mut)]
+    pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    // this will vaildate if signer have resource setter role or not
+    #[account(
+        seeds = [
+            DEFAULT_ROLE_ADMIN,
+            signer.key.to_bytes().as_ref()
+        ],
+        bump
+    )]
+    pub default_admin_acc: Account<'info, EmptyAccount>,
+    pub system_program: Program<'info, System>,
+}
+
+pub(crate) fn handle(ctx: Context<Rescue>, amount: u64, decimals: Option<u8>) -> Result<()> {
+    let mint = &ctx.accounts.mint;
+    if mint.is_none() {
+        _transfer_native_from(
+            ctx.accounts.system_program.to_account_info(),
+            ctx.accounts.asset_forwarder_account.to_account_info(),
+            ctx.accounts.recipient.to_account_info(),
+            amount,
+            true,
+        )?;
+    } else {
+        let token_program = ctx.accounts.token_program.clone().unwrap();
+        let asset_forwarder_associate_token = ctx
+            .accounts
+            .asset_forwarder_associate_token
+            .clone()
+            .unwrap();
+        let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
+        _transfer_token_from_pda(
+            token_program.to_account_info(),
+            asset_forwarder_associate_token.to_account_info(),
+            recipient_associate_token.to_account_info(),
+            ctx.accounts.asset_forwarder_account.to_account_info(),
+            ctx.accounts.asset_forwarder_account.self_bump,
+            mint.as_ref().unwrap().to_account_info(),
+            amount,
+            decimals.unwrap(),
+        )?;
+    }
+    Ok(())
+}

@@ -1,0 +1,58 @@
+use anchor_lang::prelude::*;
+
+#[account]
+#[derive(Default, InitSpace)]
+pub struct AssetForwarderAccount {
+    // chain_id of this chain
+    #[max_len(50)]
+    pub chain_id: String, // size: 4 + 40 = 44 // max length 30
+    // keccak256(bytes(router_middleware_address))
+    pub router_middleware_base: [u8; 32],
+    // address of gateway contract on this chain
+    pub gateway_authority: Pubkey,
+    // deposit nonce counter
+    pub deposit_nonce: u128,
+    // bool suggesting if the contract is paused
+    pub paused: bool,
+    pub authority_bump: u8,
+    pub self_bump: u8,
+}
+
+#[account]
+pub struct EmptyAccount {}
+
+impl EmptyAccount {
+    // refer for space: https://www.anchor-lang.com/docs/space
+    pub const SIZE: usize = 8;
+}
+
+#[account(zero_copy)]
+#[repr(C)]
+pub struct PacketAccount {
+    // 10232 = 10240 - 8 (account desciminator)
+    pub data: [u8; 10232],
+    // stored in-order in data
+    // pub creator: PubKey,
+    // pub packet: Vec<u8>,
+}
+
+#[account()]
+#[derive(InitSpace)]
+// #[repr(C)]
+pub struct IRelayMessageExecution {
+    pub creator: Pubkey, // to avoid misue of account creator args
+    pub packet_pub_key: Pubkey,
+    pub handler_program_pub_key: Pubkey,
+    pub handler_account_pub_key: Pubkey,
+    pub recipient: Pubkey,
+    pub dst_token: Pubkey,
+    #[max_len(60)]
+    pub remaining_accounts_pub_keys: Vec<Pubkey>, // max 10 pub key
+    pub amount: u64,
+    pub deposit_id: u128,
+    pub decimals: Option<u8>,
+    pub src_chain_id: [u8; 32],
+    pub msg_hash: [u8; 32],
+    #[max_len(70)]
+    pub forwarder_router_address: String,
+}
