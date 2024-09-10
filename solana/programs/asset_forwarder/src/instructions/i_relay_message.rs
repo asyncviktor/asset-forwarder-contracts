@@ -117,7 +117,7 @@ pub(crate) fn attach_i_relay_message(
 #[instruction(i_relay_message_execution_seed: Vec<u8>, packet_seed: Vec<u8>, claim_msg_hash: [u8; 32])]
 pub struct CompleteIRelayMessage<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
-    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
     #[account(
         mut, 
         seeds=[I_RELAY_EXECUTION_SEED_PREFIX, &i_relay_message_execution_seed], 
@@ -134,26 +134,33 @@ pub struct CompleteIRelayMessage<'info> {
     )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(seeds=[AUTHORITY], bump)]
-    pub authority: Account<'info, EmptyAccount>,
+    pub authority: Box<Account<'info, EmptyAccount>>,
     #[account(mut)]
     pub depositor: Signer<'info>,
     #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
-    pub msg_hash_account: Account<'info, EmptyAccount>,
+    pub msg_hash_account: Box<Account<'info, EmptyAccount>>,
     #[account(
         mut,
         token::token_program = token_program
     )]
-    pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
-    ///CHECK: can be pda, or associate account
+    pub depositor_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
     #[account(mut)]
-    pub recipient: UncheckedAccount<'info>,
+    pub recipient: SystemAccount<'info>,
+    #[account(
+        init_if_needed, 
+        associated_token::mint = mint,
+        associated_token::authority = recipient,
+        token::token_program = token_program,
+        payer = depositor
+    )]
+    pub recipient_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
     /// CHECK: Can have different program id
     pub handler_program: UncheckedAccount<'info>,
     /// CHECK: Each dapp account can be different storage structure
     #[account(mut)]
     pub handler_account: UncheckedAccount<'info>,
     #[account(mut)]
-    pub mint: Option<InterfaceAccount<'info, Mint>>,
+    pub mint: Option<Box<InterfaceAccount<'info, Mint>>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
     pub associated_token_program: Option<Program<'info, AssociatedToken>>,
     pub system_program: Program<'info, System>,
@@ -193,6 +200,7 @@ pub(crate) fn complete_i_relay_message<'info>(
         let token_program = ctx.accounts.token_program.clone().unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
+        let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
         token_mint_info = Some(mint.to_account_info());
         token_program_info = Some(token_program.to_account_info());
         if i_relay_message_execution.dst_token != mint.key() {
@@ -207,7 +215,7 @@ pub(crate) fn complete_i_relay_message<'info>(
             token_program.to_account_info(),
             TransferChecked {
                 from: depositor_associate_token.to_account_info(),
-                to: ctx.accounts.recipient.to_account_info(),
+                to: recipient_associate_token.to_account_info(),
                 authority: ctx.accounts.depositor.to_account_info(),
                 mint: mint.to_account_info(),
             },

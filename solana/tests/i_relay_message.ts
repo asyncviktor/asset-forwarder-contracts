@@ -12,6 +12,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   getOrCreateAssociatedTokenAccount,
   ASSOCIATED_TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
@@ -34,23 +35,37 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const beforeDepositorBalance = await testClient.tokenBalance(
       tokenInfo.deployerAssociatePda
     );
-    const recipientAssociateAccount = await getOrCreateAssociatedTokenAccount(
-      testClient.provider.connection,
-      testClient.deployer,
+    const recipientAssociateAccountAddress = getAssociatedTokenAddressSync(
       tokenInfo.mint,
       recipient.publicKey,
       true,
-      "confirmed",
-      {
-        "commitment": "confirmed",
-      },
       TOKEN_2022_PROGRAM_ID,
       ASSOCIATED_TOKEN_PROGRAM_ID
     );
+    let beforeRecipientBalance = new anchor.BN(0);
+    try {
+      beforeRecipientBalance = await testClient.tokenBalance(
+        recipientAssociateAccountAddress
+      );
+    } catch (err) {}
+
+    // const recipientAssociateAccount = await getOrCreateAssociatedTokenAccount(
+    //   testClient.provider.connection,
+    //   testClient.deployer,
+    //   tokenInfo.mint,
+    //   recipient.publicKey,
+    //   true,
+    //   "confirmed",
+    //   {
+    //     "commitment": "confirmed",
+    //   },
+    //   TOKEN_2022_PROGRAM_ID,
+    //   ASSOCIATED_TOKEN_PROGRAM_ID
+    // );
     const relayDataMessage = {
       handlerProgram: testClient.message_handler_program.programId,
       handlerAccount: testClient.messageHandlerAccount,
-      recipient: recipientAssociateAccount.address,
+      recipient: recipient.publicKey,
       dstToken: tokenInfo.mint,
       srcChainId: Array.from(
         ethers.getBytes(
@@ -62,9 +77,9 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       decimals: tokenInfo.decimal,
     };
     const message = [1, 2, 3, 4];
-    const beforeRecipientBalance = await testClient.tokenBalance(
-      recipientAssociateAccount.address
-    );
+    // const beforeRecipientBalance = await testClient.tokenBalance(
+    //   recipientAssociateAccount.address
+    // );
     const {
       account: iRelayMessageExecutionAccount,
       seed: iRelayMessageExecutionSeed,
@@ -72,7 +87,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
     const { account: packetAccount, seed: packetSeed } =
       testClient.getNewPdaAccount([PACKET_SEED_PREFIX]);
 
-    const remainingAccounts = new Array(60).fill(0).map(() => ({
+    const remainingAccounts = new Array(55).fill(0).map(() => ({
       pubkey: testClient.deployer.publicKey,
       isSigner: false,
       isWritable: true,
@@ -144,7 +159,8 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         depositor: testClient.deployer.publicKey,
         msgHashAccount,
         depositorAssociateToken: tokenInfo.deployerAssociatePda,
-        recipient: recipientAssociateAccount.address,
+        recipient: recipient.publicKey,
+        recipientAssociateToken: recipientAssociateAccountAddress,
         handlerProgram: testClient.message_handler_program.programId,
         handlerAccount: testClient.messageHandlerAccount,
         mint: tokenInfo.mint,
@@ -156,7 +172,8 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .signers([testClient.deployer])
       .rpc({
         commitment: "confirmed",
-      });
+      })
+      .catch(console.log);
     console.log(
       await testClient.provider.connection.getTransaction(signature, {
         "commitment": "confirmed",
@@ -173,7 +190,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       tokenInfo.deployerAssociatePda
     );
     const afterRecipientBalance = await testClient.tokenBalance(
-      recipientAssociateAccount.address
+      recipientAssociateAccountAddress
     );
     assert(
       beforeRecipientBalance
