@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenInterface};
 use asset_forwarder::PacketAccount;
 
-declare_id!("FwCtRyYgPD8XHGNpJRBXUKbWfSMz1X8NbHXram1Q6Sxt");
+declare_id!("jUrwVFEidbgE9kswaGhAiR9eut5eTTDyT8aaAozGx8h");
 
 // NOTE: Dummy Message Handler
 const MESSAGE_HANDLER_ACCOUNT: &[u8] = b"message_handler";

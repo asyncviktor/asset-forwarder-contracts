@@ -2,6 +2,7 @@ import * as anchor from "@coral-xyz/anchor";
 import { ethers } from "ethers";
 import {
   ComputeBudgetProgram,
+  PublicKey,
   SystemProgram,
   TransactionInstruction,
   TransactionMessage,
@@ -206,6 +207,158 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         .eq(afterDepositorBalance)
     );
 
+    assert(
+      Array.from(msg_hash).toString() ==
+        Array.from(iRelayMessageEvent.messageHash).toString(),
+      "Wrong Message Calulated"
+    );
+  });
+
+  it("i_relay_message_native", async () => {
+    const recipient = anchor.web3.Keypair.generate();
+    const relayDataMessage = {
+      handlerProgram: testClient.message_handler_program.programId,
+      handlerAccount: testClient.messageHandlerAccount,
+      recipient: recipient.publicKey,
+      dstToken: new PublicKey(0),
+      srcChainId: Array.from(
+        ethers.getBytes(
+          "0x3500000000000000000000000000000000000000000000000000000000000000"
+        )
+      ),
+      amount: new anchor.BN(10),
+      depositId: new anchor.BN(1),
+      decimals: 0,
+    };
+    const message = [1, 2, 3, 4];
+    const {
+      account: iRelayMessageExecutionAccount,
+      seed: iRelayMessageExecutionSeed,
+    } = testClient.getNewPdaAccount([I_RELAY_EXECUTION_SEED_PREFIX]);
+    const { account: packetAccount, seed: packetSeed } =
+      testClient.getNewPdaAccount([PACKET_SEED_PREFIX]);
+
+    const remainingAccounts = new Array(64).fill(0).map(() => ({
+      pubkey: testClient.deployer.publicKey,
+      isSigner: false,
+      isWritable: true,
+    }));
+
+    await signAndSendVersionedTransaction(
+      testClient,
+      [
+        await testClient.asset_forwarder_program.methods
+          .iRelayMessage(
+            iRelayMessageExecutionSeed,
+            relayDataMessage,
+            forwarderEvmAddress
+          )
+          .accounts({
+            assetForwarderAccount: testClient.assetForwarderAccount,
+            iRelayMessageExecution: iRelayMessageExecutionAccount,
+            depositor: testClient.deployer.publicKey,
+            systemProgram: SystemProgram.programId,
+          })
+          .remainingAccounts(remainingAccounts)
+          .signers([testClient.deployer])
+          .instruction(),
+      ],
+      {
+        computeUints: 400000,
+      }
+    );
+
+    await testClient.asset_forwarder_program.methods
+      .attachIRelayMessage(
+        iRelayMessageExecutionSeed,
+        packetSeed,
+        Buffer.from(message)
+      )
+      .accounts({
+        assetForwarderAccount: testClient.assetForwarderAccount,
+        iRelayMessageExecution: iRelayMessageExecutionAccount,
+        packetAccount,
+      })
+      .signers([testClient.deployer])
+      .rpc({
+        commitment: "confirmed",
+      });
+
+    const msg_hash = getIRelayMessageMsgHash(
+      relayDataMessage.amount.toNumber(),
+      Uint8Array.from(relayDataMessage.srcChainId),
+      relayDataMessage.depositId,
+      relayDataMessage.dstToken,
+      relayDataMessage.handlerProgram,
+      relayDataMessage.handlerAccount,
+      relayDataMessage.recipient,
+      remainingAccounts.map((ac) => ac.pubkey),
+      testClient.asset_forwarder_program.programId,
+      message
+    );
+    const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
+      testClient.asset_forwarder_program.programId
+    );
+    console.log({
+      assetForwarderAccount: testClient.assetForwarderAccount,
+      iRelayMessageExecution: iRelayMessageExecutionAccount,
+      packetAccount,
+      authority: testClient.assetForwarderAuthorityAccount,
+      depositor: testClient.deployer.publicKey,
+      msgHashAccount,
+      depositorAssociateToken: null,
+      recipient: recipient.publicKey,
+      recipientAssociateToken: null,
+      handlerProgram: testClient.message_handler_program.programId,
+      handlerAccount: testClient.messageHandlerAccount,
+      mint: null,
+      tokenProgram: null,
+      associatedTokenProgram: null,
+      systemProgram: SystemProgram.programId,
+    });
+
+    const signature = await testClient.asset_forwarder_program.methods
+      .completeIRelayMessage(iRelayMessageExecutionSeed, packetSeed, msg_hash)
+      .accounts({
+        assetForwarderAccount: testClient.assetForwarderAccount,
+        iRelayMessageExecution: iRelayMessageExecutionAccount,
+        packetAccount,
+        authority: testClient.assetForwarderAuthorityAccount,
+        depositor: testClient.deployer.publicKey,
+        msgHashAccount,
+        recipient: recipient.publicKey,
+        handlerProgram: testClient.message_handler_program.programId,
+        handlerAccount: testClient.messageHandlerAccount,
+        depositorAssociateToken: null,
+        recipientAssociateToken: null,
+        mint: null,
+        tokenProgram: null,
+        associatedTokenProgram: null,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts(remainingAccounts)
+      .preInstructions([
+        ComputeBudgetProgram.setComputeUnitLimit({
+          units: 2000_000,
+        }),
+      ])
+      .signers([testClient.deployer])
+      .rpc({
+        commitment: "confirmed",
+      });
+    console.log(
+      await testClient.provider.connection.getTransaction(signature, {
+        "commitment": "confirmed",
+      })
+    );
+
+    const iRelayMessageEvent = await testClient.getEvent(
+      signature,
+      [testClient.asset_forwarder_program],
+      "FundsPaidWithMessage"
+    );
+    console.log(iRelayMessageEvent);
     assert(
       Array.from(msg_hash).toString() ==
         Array.from(iRelayMessageEvent.messageHash).toString(),

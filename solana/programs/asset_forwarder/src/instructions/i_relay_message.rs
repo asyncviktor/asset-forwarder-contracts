@@ -137,17 +137,20 @@ pub struct CompleteIRelayMessage<'info> {
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(seeds=[AUTHORITY], bump)]
     pub authority: Box<Account<'info, EmptyAccount>>,
-    #[account(mut)]
-    pub depositor: Signer<'info>,
     #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = 8 + EmptyAccount::INIT_SPACE)]
     pub msg_hash_account: Box<Account<'info, EmptyAccount>>,
+    #[account(mut)]
+    pub depositor: Signer<'info>,
+    #[account(mut)]
+    pub recipient: SystemAccount<'info>,
+    /// CHECK: Each dapp account can be different storage structure
+    #[account(mut)]
+    pub handler_account: UncheckedAccount<'info>,
     #[account(
         mut,
         token::token_program = token_program
     )]
     pub depositor_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
-    #[account(mut)]
-    pub recipient: SystemAccount<'info>,
     #[account(
         init_if_needed, 
         associated_token::mint = mint,
@@ -156,15 +159,12 @@ pub struct CompleteIRelayMessage<'info> {
         payer = depositor
     )]
     pub recipient_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
-    /// CHECK: Can have different program id
-    pub handler_program: UncheckedAccount<'info>,
-    /// CHECK: Each dapp account can be different storage structure
-    #[account(mut)]
-    pub handler_account: UncheckedAccount<'info>,
     #[account(mut)]
     pub mint: Option<Box<InterfaceAccount<'info, Mint>>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
     pub associated_token_program: Option<Program<'info, AssociatedToken>>,
+    /// CHECK: Can have different program id
+    pub handler_program: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
