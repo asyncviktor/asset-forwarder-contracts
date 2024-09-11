@@ -385,6 +385,7 @@ dependencies = [
  "num-derive",
  "num-traits",
  "sha3 0.10.8",
+ "solana-security-txt",
 ]
 
 [[package]]
@@ -1329,7 +1330,6 @@ name = "message_handler"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",
- "anchor-spl",
  "asset_forwarder",
  "num-derive",
  "num-traits",

@@ -11,7 +11,6 @@ import {
 } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID,
-  getOrCreateAssociatedTokenAccount,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -22,6 +21,7 @@ import {
   I_RELAY_EXECUTION_SEED_PREFIX,
   PACKET_SEED_PREFIX,
   getIRelayMessageMsgHash,
+  transferSOL,
 } from "../utils/utils";
 
 const forwarderEvmAddress = Array.from(
@@ -178,12 +178,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
-    console.log(
-      await testClient.provider.connection.getTransaction(signature, {
-        "commitment": "confirmed",
-      })
-    );
-
     const iRelayMessageEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],
@@ -216,6 +210,13 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
 
   it("i_relay_message_native", async () => {
     const recipient = anchor.web3.Keypair.generate();
+    await transferSOL(
+      testClient.provider,
+      testClient.deployer,
+      recipient.publicKey,
+      2000000000
+    );
+
     const relayDataMessage = {
       handlerProgram: testClient.message_handler_program.programId,
       handlerAccount: testClient.messageHandlerAccount,
@@ -300,24 +301,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
       testClient.asset_forwarder_program.programId
     );
-    console.log({
-      assetForwarderAccount: testClient.assetForwarderAccount,
-      iRelayMessageExecution: iRelayMessageExecutionAccount,
-      packetAccount,
-      authority: testClient.assetForwarderAuthorityAccount,
-      depositor: testClient.deployer.publicKey,
-      msgHashAccount,
-      depositorAssociateToken: null,
-      recipient: recipient.publicKey,
-      recipientAssociateToken: null,
-      handlerProgram: testClient.message_handler_program.programId,
-      handlerAccount: testClient.messageHandlerAccount,
-      mint: null,
-      tokenProgram: null,
-      associatedTokenProgram: null,
-      systemProgram: SystemProgram.programId,
-    });
-
     const signature = await testClient.asset_forwarder_program.methods
       .completeIRelayMessage(iRelayMessageExecutionSeed, packetSeed, msg_hash)
       .accounts({
@@ -347,12 +330,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
-    console.log(
-      await testClient.provider.connection.getTransaction(signature, {
-        "commitment": "confirmed",
-      })
-    );
-
     const iRelayMessageEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],

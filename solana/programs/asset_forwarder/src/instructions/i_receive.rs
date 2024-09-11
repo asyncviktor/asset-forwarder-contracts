@@ -11,7 +11,7 @@ use gateway::PacketAccount;
 #[derive(Accounts)]
 pub struct IReceive<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
-    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
     #[account()]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     // it is passed so that asm contract can validate if it is signed by authorised program id

@@ -191,8 +191,23 @@ pub(crate) fn complete_i_relay_message<'info>(
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
     let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
-    let mut token_program_info = None;
-    let mut token_mint_info=None; 
+
+    let signer_seeds: &[&[&[u8]]] = &[&[AUTHORITY, &[ctx.bumps.authority]]];
+    let mut handle_message_ctx =
+        CpiContext::<message_handler_interface::cpi::accounts::HandleMessage>::new_with_signer(
+            ctx.accounts.handler_program.to_account_info(),
+            message_handler_interface::cpi::accounts::HandleMessage {
+                message_handler_account: ctx.accounts.handler_account.to_account_info(),
+                packet_account: ctx.accounts.packet_account.to_account_info(),
+                af_authority: ctx.accounts.authority.to_account_info(),
+                // mint: token_mint_info, 
+                // token_program: token_program_info, 
+                system_program: ctx.accounts.system_program.to_account_info(),
+            },
+            signer_seeds,
+        );
+
+    let mut reference = 0usize;
     if i_relay_message_execution.dst_token == Pubkey::from([0; 32]) {
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
@@ -206,8 +221,6 @@ pub(crate) fn complete_i_relay_message<'info>(
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
         let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
-        token_mint_info = Some(mint.to_account_info());
-        token_program_info = Some(token_program.to_account_info());
         if i_relay_message_execution.dst_token != mint.key() {
             return Err(AssetForwarderError::WrongAccountInfo.into());
         }
@@ -230,29 +243,20 @@ pub(crate) fn complete_i_relay_message<'info>(
             i_relay_message_execution.amount(),
             i_relay_message_execution.decimals,
         )?;
+        reference = 2;
+        handle_message_ctx.remaining_accounts.extend_from_slice(&[
+            mint.to_account_info(),
+            token_program.to_account_info()
+        ]);
     }
     asset_forwarder_account.deposit_nonce = asset_forwarder_account.deposit_nonce + 1;
-    let signer_seeds: &[&[&[u8]]] = &[&[AUTHORITY, &[ctx.bumps.authority]]];
-    let mut handle_message_ctx =
-        CpiContext::<message_handler_interface::cpi::accounts::HandleMessage>::new_with_signer(
-            ctx.accounts.handler_program.to_account_info(),
-            message_handler_interface::cpi::accounts::HandleMessage {
-                message_handler_account: ctx.accounts.handler_account.to_account_info(),
-                packet_account: ctx.accounts.packet_account.to_account_info(),
-                af_authority: ctx.accounts.authority.to_account_info(),
-                mint: token_mint_info, 
-                token_program: token_program_info, 
-                system_program: ctx.accounts.system_program.to_account_info(),
-            },
-            signer_seeds,
-        );
-    handle_message_ctx.remaining_accounts = ctx.remaining_accounts.into();
+    handle_message_ctx.remaining_accounts.extend_from_slice(ctx.remaining_accounts);
     // By Default All Remaining Acoounts Should Be Writable and Not Signer
-    for idx in 0..handle_message_ctx.remaining_accounts.len() {
-        if handle_message_ctx.remaining_accounts[idx].is_signer {
-            handle_message_ctx.remaining_accounts[idx].is_signer = false;
+    for idx in 0..ctx.remaining_accounts.len() {
+        if ctx.remaining_accounts[idx].is_signer {
+            handle_message_ctx.remaining_accounts[idx + reference].is_signer = false;
         }
-        if !handle_message_ctx.remaining_accounts[idx].is_writable
+        if !ctx.remaining_accounts[idx].is_writable
             || ctx.remaining_accounts[idx].key()
                 != i_relay_message_execution.get_remaining_accounts_at(idx, false)?
         {

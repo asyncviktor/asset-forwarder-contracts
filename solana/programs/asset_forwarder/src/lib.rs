@@ -17,6 +17,16 @@ use anchor_lang::{
 pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
 declare_id!("3rexFGP7LYszqCRZR78Bo6XNGZNLZekA2Lpgh9fAdaeY");
 
+#[cfg(not(feature = "no-entrypoint"))]
+solana_security_txt::security_txt! {
+    name: "Asset Forwarder Contracts",
+    project_url: "https://github.com/router-protocol/asset-forwarder-contracts",
+    contacts: "",
+    policy: "",
+    preferred_languages: "en",
+    auditors: ""
+}
+
 pub use constants::*;
 pub use error::*;
 pub use events::*;

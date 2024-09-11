@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token_interface::{Mint, TokenInterface};
 use asset_forwarder::PacketAccount;
 
 declare_id!("jUrwVFEidbgE9kswaGhAiR9eut5eTTDyT8aaAozGx8h");
@@ -42,10 +41,12 @@ pub struct HandleMessage<'info> {
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,
-    #[account(mut)]
-    pub mint: Option<InterfaceAccount<'info, Mint>>,
-    pub token_program: Option<Interface<'info, TokenInterface>>,
     pub system_program: Program<'info, System>,
+    // If non-native |
+    // #[account(mut)]
+    // pub mint: Option<InterfaceAccount<'info, Mint>>,
+    // pub token_program: Option<Interface<'info, TokenInterface>>,
+
     //NOTE: all remaining account will be passed as well
 }
 
