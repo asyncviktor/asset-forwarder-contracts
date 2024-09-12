@@ -1,10 +1,9 @@
 module message_handler::message_handler {
     use asset_forwarder::asset_forwarder::{Self, AssetForwarder};
-    use sui::transfer::{Self, Receiving};
-    use sui::tx_context::{Self, TxContext};
+    use sui::transfer::Receiving;
     use router_protocol::reader;
     use sui::address;
-    use sui::coin::{Self, Coin};
+    use sui::coin::Coin;
 
     public struct MessageHandler has key, store {
         id: UID
@@ -23,7 +22,6 @@ module message_handler::message_handler {
     }
 
     public entry fun i_deposit_info_withdraw(
-        self: &mut MessageHandler,
         asset_forwarder: &mut AssetForwarder,
         // Deposit Data
         deposit_id: u256,
@@ -37,7 +35,6 @@ module message_handler::message_handler {
     }
 
     public entry fun i_deposit_info_fee<T>(
-        self: &mut MessageHandler,
         asset_forwarder: &mut AssetForwarder,
         coin: Coin<T>,
         // Deposit Data
@@ -53,7 +50,6 @@ module message_handler::message_handler {
     }
 
     public entry fun i_deposit<T>(
-        self: &mut MessageHandler,
         asset_forwarder: &mut AssetForwarder,
         coin: Coin<T>,
         // Deposit Data
@@ -80,7 +76,6 @@ module message_handler::message_handler {
     }
 
     public entry fun i_deposit_message<T>(
-        self: &mut MessageHandler,
         asset_forwarder: &mut AssetForwarder,
         coin: Coin<T>,
         // Deposit Data
@@ -110,7 +105,7 @@ module message_handler::message_handler {
 
     public entry fun handle_message<T>(self: &mut MessageHandler, asset_forwarder: &mut asset_forwarder::AssetForwarder, sent: Receiving<asset_forwarder::IRelayMessageArgsWithCoin<T>>, ctx: &mut TxContext) {
         let iargs_with_coin = transfer::public_receive(&mut self.id, sent);
-        let (iargs_without_coin, sent_coin, dest_token_id, packet) =  asset_forwarder::get_handler_message_args<T>(asset_forwarder, iargs_with_coin, ctx);
+        let (iargs_without_coin, sent_coin, _dest_token_id, packet) =  asset_forwarder::get_handler_message_args<T>(asset_forwarder, iargs_with_coin, ctx);
         let reader = reader::new_reader(packet);
         let recipient = address::from_bytes(reader::read_bytes(&reader, 0));
         transfer::public_transfer(sent_coin, recipient);
