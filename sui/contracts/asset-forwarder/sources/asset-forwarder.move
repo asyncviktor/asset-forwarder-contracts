@@ -22,8 +22,8 @@ module asset_forwarder::asset_forwarder {
     const ERR_NOT_PAUSED: u64 = 2;
     const ERR_ALREADY_EXECUTED: u64 = 3;
     const ERR_INSUFFICIENT_BALANCE: u64 = 4;
-    const ERR_UNKNOWN_ROLE: u64 = 5;
-
+    const ERR_NOT_IN_LIMIT: u64 = 5;
+    const ERR_UNKNOWN_ROLE: u64 = 6;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  AdminCap | ResourceSetterCap | PauseCap
@@ -570,6 +570,6 @@ module asset_forwarder::asset_forwarder {
     }
 
     fun is_in_limit(self: &AssetForwarder, amount: u64) {
-        assert!(amount <= self.max_transfer_limit, ERR_NOT_PAUSED);
+        assert!(amount <= self.max_transfer_limit, ERR_NOT_IN_LIMIT);
     }
 }
