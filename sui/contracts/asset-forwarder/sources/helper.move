@@ -1,5 +1,5 @@
 module asset_forwarder::helper {
-    use std::string::{Self, String};
+    use std::string::String;
     use router_protocol::writer;
 
     public(package) fun get_i_relay_msg_hash(

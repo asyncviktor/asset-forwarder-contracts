@@ -2,15 +2,12 @@ module asset_forwarder::asset_forwarder {
     use sui::object_bag::{Self, ObjectBag};
     use std::string::{Self, String};
     use sui::table::{Self, Table};
-    use sui::tx_context::{Self, TxContext};
     use sui::coin::{Self, Coin};
     use asset_forwarder::events;
     use asset_forwarder::helper;
-    use sui::object;
     use gateway::gateway_contract;
-    use sui::transfer::{Self, Receiving};
+    use sui::transfer::Receiving;
     use router_protocol::reader;
-    use sui::sui::SUI;
     use std::type_name;
     
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,6 +42,7 @@ module asset_forwarder::asset_forwarder {
     ///  Data Storage Struct
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
      
+    #[allow(lint(coin_field))]
     public struct IRelayMessageArgsWithCoin<phantom T> has key, store {
         id: UID,
         message_hash: vector<u8>,
@@ -88,12 +86,7 @@ module asset_forwarder::asset_forwarder {
         users_balance: Table<String, u64>, // address + token_type => amount 
     }
 
-    public struct ASSET_FORWARDER has drop {}
-
-    fun init(
-            _witness: ASSET_FORWARDER,
-            ctx: &mut TxContext
-        ) {
+    fun init(ctx: &mut TxContext) {
         let asset_forwarder = AssetForwarder {
             id: object::new(ctx),
             chain_id:string::utf8(vector[]),
@@ -124,10 +117,10 @@ module asset_forwarder::asset_forwarder {
         chain_id: String,
         router_middleware_base: String,
         max_transfer_limit: u64,
-        ctx: &mut TxContext
+        _ctx: &mut TxContext
     ) {
         assert!(!self.initialized, ERR_ALREADY_INITIALIZE);
-        self.router_middleware_base = sui::hash::keccak256(string::bytes(&router_middleware_base));
+        self.router_middleware_base = sui::hash::keccak256(string::as_bytes(&router_middleware_base));
         self.initialized = true;
         self.max_transfer_limit = max_transfer_limit;
         self.chain_id = chain_id;
@@ -198,7 +191,7 @@ module asset_forwarder::asset_forwarder {
         // Bytes
         dst_token: vector<u8>,
         recipient: vector<u8>,
-        ctx: &mut TxContext
+        _ctx: &mut TxContext
     ): u256 {
         when_not_paused(self);
         let amount = coin::value(&coin);
@@ -237,7 +230,7 @@ module asset_forwarder::asset_forwarder {
         dst_token: vector<u8>,
         recipient: vector<u8>,
         message: vector<u8>,
-        ctx: &mut TxContext
+        _ctx: &mut TxContext
     ): u256 {
         when_not_paused(self);
         let amount = coin::value(&coin);
@@ -336,7 +329,7 @@ module asset_forwarder::asset_forwarder {
         );
         assert!(!table::contains(&self.execute_record, message_hash), ERR_ALREADY_EXECUTED);
         table::add(&mut self.execute_record, message_hash, true);
-        let (mh_module_address, mh_object_id) = helper::get_handler_info(&recipient);
+        let (_mh_module_address, mh_object_id) = helper::get_handler_info(&recipient);
 
         //NOTE: USER Just Cann't Receive This Object And Take Coin, Instead They Have To Destroy By Calling get_handler_message_args
         let iargs = IRelayMessageArgsWithCoin {
@@ -419,7 +412,7 @@ module asset_forwarder::asset_forwarder {
 
     public entry fun i_receive(self: &mut AssetForwarder, gateway_contract_obj: &mut gateway_contract::GatewayContract, sent: Receiving<gateway_contract::ExecuteDappIReceive>, ctx: &mut TxContext) {
         let execute_dapp: gateway_contract::ExecuteDappIReceive = transfer::public_receive(&mut self.id, sent);
-        let (request_sender, packet, src_chain_id) = gateway_contract::get_i_receive_args(&execute_dapp);
+        let (_request_sender, packet, _src_chain_id) = gateway_contract::get_i_receive_args(&execute_dapp);
         let reader = reader::new_reader(packet);
         let recipient = reader::read_address(&reader, 0);
         let tokens = reader::read_vector_bytes(&reader, 1);
@@ -470,20 +463,20 @@ module asset_forwarder::asset_forwarder {
     ///  Setters
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     
-    public entry fun set_router_middleware_base(self: &mut AssetForwarder, _resource_setter_cap: &mut ResourceSetterCap, router_middleware_base: String,ctx: &TxContext) {
-        self.router_middleware_base = sui::hash::keccak256(string::bytes(&router_middleware_base));
+    public entry fun set_router_middleware_base(self: &mut AssetForwarder, _resource_setter_cap: &mut ResourceSetterCap, router_middleware_base: String, _ctx: &TxContext) {
+        self.router_middleware_base = sui::hash::keccak256(string::as_bytes(&router_middleware_base));
     }
 
-    public entry fun set_chain_id(self: &mut AssetForwarder, _resource_setter_cap: &mut ResourceSetterCap, chain_id: String,ctx: &TxContext) {
+    public entry fun set_chain_id(self: &mut AssetForwarder, _resource_setter_cap: &mut ResourceSetterCap, chain_id: String, _ctx: &TxContext) {
         self.chain_id = chain_id;
     }
 
-    public entry fun pause(self: &mut AssetForwarder, _pause_cap: &mut PauseCap, ctx: &TxContext) {
+    public entry fun pause(self: &mut AssetForwarder, _pause_cap: &mut PauseCap, _ctx: &TxContext) {
         when_not_paused(self);
         self.paused = true;
     }
 
-    public entry fun unpause(self: &mut AssetForwarder, _pause_cap: &mut PauseCap, ctx: &TxContext) {
+    public entry fun unpause(self: &mut AssetForwarder, _pause_cap: &mut PauseCap, __ctx: &TxContext) {
         when_paused(self);
         self.paused = false;
     }
@@ -552,7 +545,7 @@ module asset_forwarder::asset_forwarder {
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     fun get_user_balances_key(user: address, coin_type: &String): String {
-        let mut str = string::utf8(*string::bytes(coin_type));
+        let mut str = string::utf8(*string::as_bytes(coin_type));
         string::append_utf8(&mut str, sui::address::to_bytes(user));
         str
     }

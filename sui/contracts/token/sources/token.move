@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 module token::usdt {
-    use std::option;
-    use sui::tx_context::{Self, TxContext};
-    use sui::transfer;
     use sui::coin;
 
     public struct USDT has drop {}

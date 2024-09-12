@@ -9,12 +9,7 @@ module message_handler::message_handler {
         id: UID
     }
 
-    public struct MESSAGE_HANDLER has drop {}
-
-    fun init(
-            _witness: MESSAGE_HANDLER,
-            ctx: &mut TxContext) 
-        {
+    fun init(ctx: &mut TxContext) {
         let message_handler = MessageHandler {
             id: object::new(ctx)
         };
