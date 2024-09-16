@@ -8,7 +8,7 @@ skip-lint = false
 [programs.localnet]
 multicall = "MuLLdTqUdKztWJ1isGMV92W2QvmEmzs9WTJjhZe4QdK"
 asset_forwarder = "3rexFGP7LYszqCRZR78Bo6XNGZNLZekA2Lpgh9fAdaeY"
-message_handler = "FwCtRyYgPD8XHGNpJRBXUKbWfSMz1X8NbHXram1Q6Sxt"
+message_handler = "jUrwVFEidbgE9kswaGhAiR9eut5eTTDyT8aaAozGx8h"
 external_bridge = "2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az"
 
 [registry]

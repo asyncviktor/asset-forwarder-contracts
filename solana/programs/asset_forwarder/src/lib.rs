@@ -17,6 +17,16 @@ use anchor_lang::{
 pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
 declare_id!("3rexFGP7LYszqCRZR78Bo6XNGZNLZekA2Lpgh9fAdaeY");
 
+#[cfg(not(feature = "no-entrypoint"))]
+solana_security_txt::security_txt! {
+    name: "Asset Forwarder Contracts",
+    project_url: "https://github.com/router-protocol/asset-forwarder-contracts",
+    contacts: "",
+    policy: "",
+    preferred_languages: "en",
+    auditors: ""
+}
+
 pub use constants::*;
 pub use error::*;
 pub use events::*;
@@ -87,24 +97,24 @@ pub mod asset_forwarder {
         ctx: Context<IRelay>,
         claim_msg_hash: [u8; 32],
         relay_data: RelayData,
-        forwarder_router_address: String,
+        forwarder_evm_address: [u8; 20],
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_router_address)
+        i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_evm_address)
     }
 
     pub fn i_relay_message<'info>(
         ctx: Context<IRelayMessage>,
         i_relay_message_execution_seed: Vec<u8>,
         relay_data: RelayDataMessage,
-        forwarder_router_address: String,
+        forwarder_evm_address: [u8; 20],
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_relay_message::i_relay_message(
             ctx,
             i_relay_message_execution_seed,
             relay_data,
-            forwarder_router_address,
+            forwarder_evm_address,
         )
     }
 

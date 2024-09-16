@@ -1,5 +1,64 @@
-use crate::{AssetForwarderError, PacketAccount};
+use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount};
 use anchor_lang::prelude::*;
+
+////////////////////////////////////////////////////////////////////////////////////////
+/// Impl IRelayMessageExecution
+////////////////////////////////////////////////////////////////////////////////////////
+
+impl IRelayMessageExecution {
+    pub(crate) fn set_args(&mut self, src_chain_id: [u8; 32], amount: u64, deposit_id: u128) {
+        self.args[0..32].copy_from_slice(&src_chain_id);
+        self.args[32..40].copy_from_slice(&amount.to_le_bytes());
+        self.args[40..56].copy_from_slice(&deposit_id.to_le_bytes());
+    }
+
+    pub(crate) fn set_remaining_accounts(&mut self, remaining_accounts: &[AccountInfo]) {
+        let mut offset = 0;
+        self.remaining_accounts_pub_keys[offset..offset + 4]
+            .copy_from_slice(&(remaining_accounts.len() as u32).to_le_bytes());
+        offset += 4;
+        for acc in remaining_accounts {
+            self.remaining_accounts_pub_keys[offset..offset + 32]
+                .copy_from_slice(acc.key().as_ref());
+            offset += 32;
+        }
+    }
+
+    pub fn src_chain_id(&self) -> [u8; 32] {
+        self.args[0..32].try_into().unwrap()
+    }
+
+    pub fn amount(&self) -> u64 {
+        u64::from_le_bytes(self.args[32..40].try_into().unwrap())
+    }
+
+    pub fn deposit_id(&self) -> u128 {
+        u128::from_le_bytes(self.args[40..56].try_into().unwrap())
+    }
+
+    pub fn get_remaining_accounts_len(&self) -> usize {
+        u32::from_le_bytes(self.remaining_accounts_pub_keys[0..4].try_into().unwrap()) as usize
+    }
+
+    pub fn get_remaining_accounts(&self) -> Result<Vec<Pubkey>> {
+        let mut remaining_accounts: Vec<Pubkey> = vec![];
+        for idx in 0..self.get_remaining_accounts_len() {
+            remaining_accounts.push(self.get_remaining_accounts_at(idx, false)?);
+        }
+        Ok(remaining_accounts)
+    }
+
+    pub fn get_remaining_accounts_at(&self, index: usize, validate_length: bool) -> Result<Pubkey> {
+        if validate_length && index >= self.get_remaining_accounts_len() {
+            return Err(AssetForwarderError::OverFlow.into());
+        }
+        Ok(Pubkey::new_from_array(
+            self.remaining_accounts_pub_keys[4 + index * 32..4 + (index + 1) * 32]
+                .try_into()
+                .unwrap(),
+        ))
+    }
+}
 
 ////////////////////////////////////////////////////////////////////////////////////////
 /// Impl PacketAccount

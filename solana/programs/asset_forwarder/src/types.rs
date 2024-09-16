@@ -1,6 +1,5 @@
-use anchor_lang::prelude::*;
-
 use crate::_internal::_keccak256;
+use anchor_lang::prelude::*;
 
 pub type Bytes32 = [u8; 32];
 pub type Bytes20 = [u8; 20];
@@ -53,7 +52,7 @@ impl RelayData {
 pub struct RelayDataMessage {
     pub handler_program: Pubkey,
     pub handler_account: Pubkey,
-    pub recipient: Pubkey,
+    pub recipient: Pubkey, // should user system address
     pub dst_token: Pubkey, // token mint
     pub src_chain_id: [u8; 32],
     pub amount: u64,

@@ -4,7 +4,6 @@ import { parseCommandLineArgs } from "../utils/utils";
 import afArgs from "./config/asset-forwarder.json";
 import * as anchor from "@coral-xyz/anchor";
 import { ethers } from "ethers";
-import { TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 
 export async function i_deposit(client: Client) {
   let { program_id } = parseCommandLineArgs();

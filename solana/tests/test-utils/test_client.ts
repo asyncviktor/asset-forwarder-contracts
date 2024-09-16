@@ -408,12 +408,15 @@ export class TestClient {
     return new anchor.BN(associateAccount.amount.toString());
   }
 
-  async tokenBalance(associate_pub_key: PublicKey): Promise<anchor.BN> {
+  async tokenBalance(
+    associate_pub_key: PublicKey,
+    tokenProgram: PublicKey = TOKEN_2022_PROGRAM_ID
+  ): Promise<anchor.BN> {
     const associateAccount = await getAccount(
       this.provider.connection,
       associate_pub_key,
       "confirmed",
-      TOKEN_2022_PROGRAM_ID
+      tokenProgram
     );
     return new anchor.BN(associateAccount.amount.toString());
   }

@@ -14,18 +14,25 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 #[instruction(claim_msg_hash: [u8; 32])]
 pub struct IRelay<'info> {
     #[account(mut, seeds=[ASSET_FORWARDER], bump = asset_forwarder_account.self_bump)]
-    pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
+    pub asset_forwarder_account: Box<Account<'info, AssetForwarderAccount>>,
+    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash.as_ref()], bump, payer = depositor, space = 8 + EmptyAccount::INIT_SPACE)]
+    pub msg_hash_account: Box<Account<'info, EmptyAccount>>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = EmptyAccount::SIZE)]
-    pub msg_hash_account: Account<'info, EmptyAccount>,
+    #[account(mut)]
+    pub recipient: SystemAccount<'info>,
     #[account(mut, token::token_program = token_program)]
-    pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    pub depositor_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
+    #[account(
+        init_if_needed, 
+        associated_token::mint = mint,
+        associated_token::authority = recipient,
+        token::token_program = token_program,
+        payer = depositor
+    )]
+    pub recipient_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
     #[account(mut)]
-    ///CHECK: can be account of any type + can be system account
-    pub recipient: UncheckedAccount<'info>,
-    #[account(mut)]
-    pub mint: Option<InterfaceAccount<'info, Mint>>,
+    pub mint: Option<Box<InterfaceAccount<'info, Mint>>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
     pub associated_token_program: Option<Program<'info, AssociatedToken>>,
     pub system_program: Program<'info, System>,
@@ -36,7 +43,7 @@ pub(crate) fn handle(
     ctx: Context<IRelay>,
     claim_msg_hash: [u8; 32],
     relay_data: RelayData,
-    forwarder_router_address: String,
+    forwarder_evm_address: [u8; 20],
 ) -> Result<()> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     _is_in_limit(relay_data.amount)?;
@@ -63,6 +70,7 @@ pub(crate) fn handle(
         let token_program: Interface<TokenInterface> = ctx.accounts.token_program.clone().unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
         let mint = ctx.accounts.mint.clone().unwrap();
+        let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
         if depositor_associate_token.mint != mint.key()
             || depositor_associate_token.owner != ctx.accounts.depositor.key()
         {
@@ -72,7 +80,7 @@ pub(crate) fn handle(
             token_program.to_account_info(),
             TransferChecked {
                 from: depositor_associate_token.to_account_info(),
-                to: ctx.accounts.recipient.to_account_info(),
+                to: recipient_associate_token.to_account_info(),
                 authority: ctx.accounts.depositor.to_account_info(),
                 mint: mint.to_account_info(),
             },
@@ -84,7 +92,7 @@ pub(crate) fn handle(
         message_hash: claim_msg_hash,
         forwarder: ctx.accounts.depositor.key(),
         nonce: af_account.deposit_nonce,
-        forwarder_router_address
+        forwarder_evm_address
     });
     Ok(())
 }

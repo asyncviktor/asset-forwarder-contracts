@@ -746,11 +746,18 @@ export class Client extends ArgsClient {
     relayData: any,
     recipient: PublicKey,
     dstToken: PublicKey,
-    forwarderRouterAddress: string
+    forwarderEvmAddress: Uint8Array | string
   ): Promise<{
     signature: string;
     iRelayEvent: any;
   }> {
+    const recipientAssociateAccountAddress = getAssociatedTokenAddressSync(
+      dstToken,
+      recipient,
+      true,
+      TOKEN_2022_PROGRAM_ID,
+      ASSOCIATED_TOKEN_PROGRAM_ID
+    );
     const msg_hash = getIRelayMsgHash(
       relayData.amount.toNumber(),
       Uint8Array.from(relayData.srcChainId),
@@ -765,7 +772,11 @@ export class Client extends ArgsClient {
     );
     const isNative = new PublicKey(0).toString() == dstToken.toString();
     const signature = await this.assetForwarderInstance.methods
-      .iRelay(msg_hash, relayData, forwarderRouterAddress)
+      .iRelay(
+        msg_hash,
+        relayData,
+        Array.from(ethers.getBytes(forwarderEvmAddress))
+      )
       .accounts({
         assetForwarderAccount:
           this.assetForwarderPdas.assetForwarderAccount.account,
@@ -780,6 +791,9 @@ export class Client extends ArgsClient {
             ).address
           : null,
         recipient,
+        recipientAssociateToken: !isNative
+          ? recipientAssociateAccountAddress
+          : null,
         mint: !isNative ? dstToken : null,
         tokenProgram: !isNative ? TOKEN_2022_PROGRAM_ID : null,
         associatedTokenProgram: !isNative ? ASSOCIATED_TOKEN_PROGRAM_ID : null,
@@ -854,7 +868,7 @@ export class Client extends ArgsClient {
   async iRelayMessage(
     relayData: any,
     remainingAccounts: any[],
-    forwarderRouterAddress: string,
+    forwarderEvmAddress: Uint8Array | string,
     packet: number[]
   ): Promise<{
     signature: string[];
@@ -896,7 +910,7 @@ export class Client extends ArgsClient {
         .iRelayMessage(
           iRelayMessageExecutionSeed,
           relayData,
-          forwarderRouterAddress
+          Array.from(ethers.getBytes(forwarderEvmAddress))
         )
         .accounts({
           assetForwarderAccount:

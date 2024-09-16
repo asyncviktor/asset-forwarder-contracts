@@ -22,7 +22,7 @@ pub struct GrantRole<'info> {
     #[account(
         init,
         payer = signer,
-        space= EmptyAccount::SIZE,
+        space= 8 + EmptyAccount::INIT_SPACE,
         seeds = [
             role.as_bytes(),
             grantee_pub_key.as_ref()
@@ -80,7 +80,7 @@ pub struct GrantAdminRole<'info> {
     #[account(
         init,
         payer = signer,
-        space= EmptyAccount::SIZE,
+        space= 8 + EmptyAccount::INIT_SPACE,
         seeds = [
             role.as_bytes(),
             ADMIN,
@@ -136,7 +136,7 @@ pub struct TransferDefaultAdminRole<'info> {
             DEFAULT_ROLE_ADMIN,
             grantee_pub_key.as_ref()
         ],
-        space= EmptyAccount::SIZE,
+        space= 8 + EmptyAccount::INIT_SPACE,
         bump,
         constraint = signer.key() != grantee_pub_key 
     )]

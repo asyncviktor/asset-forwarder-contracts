@@ -19,12 +19,8 @@ pub struct AssetForwarderAccount {
 }
 
 #[account]
+#[derive(InitSpace)]
 pub struct EmptyAccount {}
-
-impl EmptyAccount {
-    // refer for space: https://www.anchor-lang.com/docs/space
-    pub const SIZE: usize = 8;
-}
 
 #[account(zero_copy)]
 #[repr(C)]
@@ -36,9 +32,9 @@ pub struct PacketAccount {
     // pub packet: Vec<u8>,
 }
 
-#[account()]
+#[account(zero_copy)]
 #[derive(InitSpace)]
-// #[repr(C)]
+#[repr(C)]
 pub struct IRelayMessageExecution {
     pub creator: Pubkey, // to avoid misue of account creator args
     pub packet_pub_key: Pubkey,
@@ -46,13 +42,14 @@ pub struct IRelayMessageExecution {
     pub handler_account_pub_key: Pubkey,
     pub recipient: Pubkey,
     pub dst_token: Pubkey,
-    #[max_len(60)]
-    pub remaining_accounts_pub_keys: Vec<Pubkey>, // max 10 pub key
-    pub amount: u64,
-    pub deposit_id: u128,
-    pub decimals: Option<u8>,
-    pub src_chain_id: [u8; 32],
     pub msg_hash: [u8; 32],
-    #[max_len(70)]
-    pub forwarder_router_address: String,
+    pub forwarder_router_address: [u8; 20],
+    pub decimals: u8, // 0 in case of
+
+    // pub src_chain_id: [u8; 32],
+    // pub amount: u64,
+    // pub deposit_id: u128,
+    pub args: [u8; 56],
+    // len + accounts
+    pub remaining_accounts_pub_keys: [u8; 2053], // 4: (length) + 64 * 32 accounts
 }
