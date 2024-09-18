@@ -3,9 +3,9 @@ use casper_types::U128;
 use crate::types::Bytes32;
 
 pub mod contract {
-    pub const PACKAGE_NAME: &str = "package_name";
-    pub const ACCESS_UREF: &str = "access_uref";
-    pub const VERSION_KEY: &str = "contract_version";
+    pub const PACKAGE_NAME: &str = "asset_forwarder_package_name";
+    pub const ACCESS_UREF: &str = "access_forwarder_access_uref";
+    pub const VERSION_KEY: &str = "asset_forwarder_contract_version";
     pub const KEY: &str = "asset_forwarder_contract_hash";
 }
 
@@ -19,6 +19,7 @@ pub const I_DEPOSIT_WITH_MESSAGE_ENTRYPOINT: &str = "i_deposit_with_message";
 pub const I_RELAY_ENTRYPOINT: &str = "i_relay";
 pub const I_RELAY_WITH_MESSAGE_ENTRYPOINT: &str = "i_relay_with_message";
 pub const I_RECEIVE_ENTRYPOINT: &str = "i_receive";
+pub const TRANSFER_FROM_ENTRYPOINT: &str = "transfer_from";
 
 pub const ARG_GATEWAY_CONTRACT: &str = "gateway_contract";
 pub const ARG_TOKEN_MESSENGER: &str = "token_messenger";
@@ -46,9 +47,10 @@ pub const NONCE_EXECUTED_KEY: &str = "nonce_executed";
 pub const ACK_NONCE_EXECUTED_KEY: &str = "ack_nonce_executed";
 pub const CONTRACT_PURSE: &str = "contract_purse";
 pub const ISEND_DEFAULT_FEES_KEY: &str = "isend_default_fees";
-
+pub const DEST_DETAILS_KEY: &str = "dest_details";
 pub const ADMIN_ROLE: &[u8] = b"";
 pub const PAUSER_ROLE: &[u8] = b"PAUSER_ROLE";
 pub const RESOURCE_SETTER: &[u8] = b"RESOURCE_SETTER";
+pub const EVENTS: &str = "events";
 
 pub const MAX_TRANSFER_SIZE: u128 = 1000000;

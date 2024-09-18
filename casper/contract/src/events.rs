@@ -1,10 +1,19 @@
 extern crate alloc;
-use crate::types::{Bytes, Bytes32};
+use crate::{
+    constants::EVENTS,
+    types::{Bytes, Bytes32},
+};
 use alloc::{string::String, vec::Vec};
+use casper_contract::{contract_api::runtime, unwrap_or_revert::UnwrapOrRevert};
 use casper_event_standard::{emit, Event, Schemas};
 use casper_types::{U128, U512};
 use serde::{Deserialize, Serialize};
 
+pub fn record_event_dictionary(event: Event) {
+    runtime::emit_message(EVENTS, &alloc::format!("{event:?}").into()).unwrap_or_revert()
+}
+
+#[derive(Debug)]
 pub enum Event {
     FundsDepositedEventLog(FundsDepositedEventLog),
     FundsPaidEventLog(FundsPaidEventLog),
@@ -12,38 +21,38 @@ pub enum Event {
     FundsPaidWithMessageEventLog(FundsPaidWithMessageEventLog),
 }
 
-#[derive(Serialize, Deserialize, Debug, Event)]
+#[derive(Event, Serialize, Deserialize, Debug)]
 pub struct FundsDepositedEventLog {
     pub partner_id: U128,
     pub amount: U512,
-    pub dest_chain_id_bytes: Bytes,
+    pub dest_chain_id: String,
     pub dest_amount: U128,
     pub deposit_id: U128,
     pub src_token: String,
-    pub recipient: Vec<u8>,
+    pub recipient: String,
     pub refund_recipient: String,
-    pub dest_token: Vec<u8>,
+    pub dest_token: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Event)]
+#[derive(Event, Serialize, Deserialize, Debug)]
 pub struct FundsPaidEventLog {
     pub message_hash: Bytes,
     pub forwarder: String,
     pub nonce: U128,
 }
 
-#[derive(Serialize, Deserialize, Debug, Event)]
+#[derive(Event, Serialize, Deserialize, Debug)]
 pub struct FundsDepositedWithMessageEventLog {
     pub partner_id: U128,
     pub amount: U512,
-    pub dest_chain_id_bytes: Bytes,
+    pub dest_chain_id: String,
     pub dest_amount: U128,
     pub deposit_id: U128,
     pub src_token: String,
-    pub recipient: Vec<u8>,
+    pub recipient: String,
     pub refund_recipient: String,
-    pub dest_token: Vec<u8>,
-    pub message: Vec<u8>,
+    pub dest_token: String,
+    pub message: String,
 }
 
 #[derive(Event, Serialize, Deserialize, Debug)]

@@ -1,5 +1,6 @@
-use casper_types::{account::AccountHash, CLType, U128, U512};
+use casper_types::{account::AccountHash, CLType, CLTyped, U128, U256, U512};
 
+use casper_types::bytesrepr::{Error, FromBytes, ToBytes};
 use serde::{Deserialize, Serialize};
 extern crate alloc;
 use alloc::{boxed::Box, string::String, vec::Vec};
@@ -29,6 +30,51 @@ pub struct DepositData {
     pub src_token: String,
     pub refund_recipient: AccountHash,
     pub dest_chain_id_bytes: Bytes,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Copy)]
+pub struct DestDetails {
+    pub domain_id: U128,
+    pub fee: U256,
+    pub is_set: bool,
+}
+
+impl ToBytes for DestDetails {
+    fn to_bytes(&self) -> Result<Vec<u8>, Error> {
+        let mut result = Vec::new();
+        result.extend(self.domain_id.to_bytes()?);
+        result.extend(self.fee.to_bytes()?);
+        result.extend(self.is_set.to_bytes()?);
+        Ok(result)
+    }
+
+    fn serialized_length(&self) -> usize {
+        self.domain_id.serialized_length()
+            + self.fee.serialized_length()
+            + self.is_set.serialized_length()
+    }
+}
+
+impl FromBytes for DestDetails {
+    fn from_bytes(bytes: &[u8]) -> Result<(Self, &[u8]), Error> {
+        let (domain_id, remainder) = U128::from_bytes(bytes)?;
+        let (fee, remainder) = U256::from_bytes(remainder)?;
+        let (is_set, remainder) = bool::from_bytes(remainder)?;
+
+        Ok((
+            DestDetails {
+                domain_id,
+                fee,
+                is_set,
+            },
+            remainder,
+        ))
+    }
+}
+impl CLTyped for DestDetails {
+    fn cl_type() -> CLType {
+        CLType::Any
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone)]

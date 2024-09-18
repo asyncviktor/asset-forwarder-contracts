@@ -16,7 +16,10 @@ use alloc::{
     vec::Vec,
 };
 
-use casper_contract::contract_api::{account as casper_account, system};
+use casper_contract::{
+    contract_api::{account as casper_account, runtime::get_immediate_caller, system},
+    ext_ffi,
+};
 #[allow(unused_imports, clippy::single_component_path_imports)]
 use casper_contract::{
     contract_api::{runtime, storage},
@@ -24,26 +27,42 @@ use casper_contract::{
 };
 use casper_types::{
     account::{self, AccountHash},
-    bytesrepr::{Bytes, FromBytes, ToBytes},
-    contracts::NamedKeys,
-    runtime_args, ApiError, CLTyped, CLValue, ContractHash, ContractPackageHash, Key, Motes,
-    RuntimeArgs, URef, U128, U256, U512,
+    addressable_entity::{EntityKindTag, NamedKeys},
+    api_error,
+    bytesrepr::{self, Bytes, FromBytes, ToBytes},
+    contract_messages::MessageTopicOperation,
+    contracts::ContractHash,
+    runtime_args,
+    system::CallStackElement,
+    AddressableEntity, AddressableEntityHash, ApiError, CLTyped, CLValue, Key, Motes, RuntimeArgs,
+    URef, U128, U256, U512,
 };
 use contract::{
-    constants::{self, MAX_TRANSFER_SIZE},
+    constants::{self, EVENTS, MAX_TRANSFER_SIZE, TRANSFER_FROM_ENTRYPOINT},
+    errors::AssetForwarderError,
     events::{FundsDepositedEventLog, FundsDepositedWithMessageEventLog, FundsPaidEventLog},
-    types::{Bytes32, DepositData},
+    types::{Bytes32, DepositData, DestDetails},
 };
 use contract::{entry_points::entry_points, events};
-use ethabi::{encode, ParamType, Token};
+use ethabi::{encode, ethereum_types::Address, ParamType, Token};
 use sha3::{Digest, Keccak256};
 
-use core::panic::PanicInfo;
+use core::{ops::Add, panic::PanicInfo};
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     loop {}
 }
 
+fn store_result<T: CLTyped + ToBytes>(result: T) {
+    match runtime::get_key("result") {
+        Some(Key::URef(uref)) => storage::write(uref, result),
+        Some(_) => unreachable!(),
+        None => {
+            let new_uref = storage::new_uref(result);
+            runtime::put_key("result", new_uref.into());
+        }
+    }
+}
 // extern crate wee_alloc;
 //
 // #[global_allocator]
@@ -54,31 +73,6 @@ pub fn keccak256(data: &[u8]) -> Box<[u8]> {
     hasher.update(data);
     let result = hasher.finalize();
     result.to_vec().into_boxed_slice()
-}
-
-/// An error enum which can be converted to a `u16` so it can be returned as an `ApiError::User`.
-#[repr(u16)]
-enum Error {
-    InvalidArgumentLength = 0,
-    AmountTooLarge = 1,
-    AlreadyDeployed = 2,
-    AdminError = 3,
-    FatalError = 4,
-    InvalidContractHash = 5,
-    InvalidRecipient = 6,
-    MessageAlreadyExecuted = 7,
-    InvalidRequestSender = 8,
-    InvalidGateway = 9,
-    InvalidRefundData = 10,
-    DecodingError = 11,
-    InvalidTokens = 12,
-    InvalidAmounts = 13,
-}
-
-impl From<Error> for ApiError {
-    fn from(error: Error) -> Self {
-        ApiError::User(error as u16)
-    }
 }
 
 pub fn get_stored_value<T: FromBytes + CLTyped>(key_name: &str) -> T {
@@ -92,26 +86,69 @@ pub fn get_stored_value<T: FromBytes + CLTyped>(key_name: &str) -> T {
         .unwrap_or_revert_with(ApiError::ValueNotFound)
 }
 
-// #[no_mangle]
-// pub extern "C" fn set_dest_details() {
-//     let dest_chain_id_bytes: Bytes = runtime::get_named_arg("dest_chain_id_bytes");
-//     let domain_id: U128 = runtime::get_named_arg("domain_id");
-//     let fee: U256 = runtime::get_named_arg("fee");
-//     let is_set: bool = runtime::get_named_arg("is_set");
-// }
+#[no_mangle]
+pub extern "C" fn set_dest_details() {
+    let dest_chain_id: Vec<String> = runtime::get_named_arg("dest_chain_id");
+    let domain_ids: Vec<U128> = runtime::get_named_arg("domain_ids");
+    let fees: Vec<U256> = runtime::get_named_arg("fees");
+    let is_set: Vec<bool> = runtime::get_named_arg("is_set");
+
+    // Ensure all input vectors have the same length
+    if domain_ids.len() != fees.len()
+        || fees.len() != is_set.len()
+        || is_set.len() != domain_ids.len()
+    {
+        runtime::revert(AssetForwarderError::InvalidArgumentLength);
+    }
+
+    let mut dest_details: BTreeMap<String, DestDetails> =
+        get_stored_value(constants::DEST_DETAILS_KEY);
+
+    // Update the dest_details dictionary
+    for i in 0..dest_chain_id.len() {
+        let new_detail = DestDetails {
+            domain_id: domain_ids[i],
+            fee: fees[i],
+            is_set: is_set[i],
+        };
+        dest_details.insert(dest_chain_id[i].clone(), new_detail.clone());
+
+        let data = *dest_details
+            .get(&dest_chain_id[i].clone())
+            .unwrap_or(&new_detail);
+        let format_string: String = format!(
+            "dest_chain_id: {}, domain_id: {}, fee: {}, is_set: {}",
+            dest_chain_id[i].clone(),
+            data.domain_id,
+            data.fee,
+            data.is_set
+        );
+        let uref = runtime::get_key("log").unwrap_or_revert_with(ApiError::GetKey);
+        let verify_res_uref = uref
+            .into_uref()
+            .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
+        storage::write(verify_res_uref, &format_string);
+        
+    }
+}
 
 #[no_mangle]
 pub extern "C" fn i_deposit() {
     let partner_id: U128 = runtime::get_named_arg("partner_id");
+    let src_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("src_token")
+        .into_entity_hash()
+        .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
     let amount: U512 = runtime::get_named_arg("amount");
-    let refund_recipient: String = runtime::get_named_arg("refund_recipient");
-    let dest_chain_id_bytes: Bytes = runtime::get_named_arg("dest_chain_id_bytes");
-    let dest_token: Bytes = runtime::get_named_arg("dest_token");
+    let refund_recipient: Key = runtime::get_named_arg("refund_recipient");
+    let dest_chain_id: String = runtime::get_named_arg("dest_chain_id");
+    let dest_token: Key = runtime::get_named_arg("dest_token");
     let dest_amount: U128 = runtime::get_named_arg("dest_amount");
-    let recipient: Vec<u8> = runtime::get_named_arg("recipient");
+    let recipient: Key = runtime::get_named_arg("recipient");
+    let sender = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
 
     if amount.as_u128() > MAX_TRANSFER_SIZE {
-        runtime::revert(Error::AmountTooLarge);
+        runtime::revert(AssetForwarderError::AmountTooLarge);
     }
 
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
@@ -124,80 +161,31 @@ pub extern "C" fn i_deposit() {
         .unwrap_or_default();
     let new_nonce = current_nonce + U256::one();
     storage::write(deposit_nonce_uref, new_nonce);
+    let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
 
-    let deposit_nonce = get_stored_value(constants::DEPOSIT_NONCE_KEY);
+    let transfer_from_args = runtime_args! {
+        "owner" => sender,
+        "recipient" => recipient,
+        "amount" => amount,
+    };
 
-    let caller = casper_account::get_main_purse();
-    let key: Key = runtime::get_key(constants::CONTRACT_PURSE).unwrap_or_revert();
-    let contract_purse: URef = key.into_uref().unwrap_or_revert();
-    system::transfer_from_purse_to_purse(caller, contract_purse, amount, None).unwrap();
-    events::emit_event(events::Event::FundsDepositedEventLog(
-        FundsDepositedEventLog {
-            partner_id,
-            amount,
-            dest_chain_id_bytes: dest_chain_id_bytes.to_vec(),
-            dest_amount,
-            deposit_id: deposit_nonce,
-            src_token: "native".to_string(),
-            recipient,
-            refund_recipient,
-            dest_token: dest_token.to_vec(),
-        },
-    ))
-}
-
-#[no_mangle]
-pub extern "C" fn i_deposit_erc20() {
-    let partner_id: U128 = runtime::get_named_arg("partner_id");
-    let src_token: String = runtime::get_named_arg("src_token");
-    let amount: U512 = runtime::get_named_arg("amount");
-    let refund_recipient: AccountHash = runtime::get_named_arg("refund_recipient");
-    let dest_chain_id_bytes: Bytes = runtime::get_named_arg("dest_chain_id_bytes");
-    let dest_token: Vec<u8> = runtime::get_named_arg("dest_token");
-    let dest_amount: U128 = runtime::get_named_arg("dest_amount");
-    let recipient: Vec<u8> = runtime::get_named_arg("recipient");
-
-    if amount.as_u128() > MAX_TRANSFER_SIZE {
-        runtime::revert(Error::AmountTooLarge);
-    }
-
-    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
-        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
-        .into_uref()
-        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
-
-    let current_nonce: U256 = storage::read(deposit_nonce_uref)
-        .unwrap_or_else(|_| runtime::revert(ApiError::Read))
-        .unwrap_or_default();
-    let new_nonce = current_nonce + U256::one();
-    storage::write(deposit_nonce_uref, new_nonce);
-
-    let deposit_nonce = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-
-    let src_token_hash = ContractHash::from_formatted_str(&src_token).unwrap_or_else(|_| {
-        runtime::revert(Error::InvalidContractHash);
-    });
-    runtime::call_contract::<()>(
-        src_token_hash,
-        "transfer_from",
-        runtime_args! {
-          "owner" => runtime::get_caller(),
-          "recipient" => AccountHash::new(recipient.clone().try_into().unwrap_or_else(|_| runtime::revert(Error::InvalidRecipient))),
-          "amount" => amount,
-        },
+    let _ = runtime::call_contract::<()>(
+        src_token_hash.into(),
+        TRANSFER_FROM_ENTRYPOINT,
+        transfer_from_args,
     );
 
-    events::emit_event(events::Event::FundsDepositedEventLog(
+    events::record_event_dictionary(events::Event::FundsDepositedEventLog(
         FundsDepositedEventLog {
             partner_id,
             amount,
-            dest_chain_id_bytes: dest_chain_id_bytes.to_vec(),
+            dest_chain_id,
             dest_amount,
             deposit_id: deposit_nonce,
-            src_token,
-            recipient,
+            src_token: src_token_hash.to_string(),
+            recipient: recipient.to_string(),
             refund_recipient: refund_recipient.to_string(),
-            dest_token,
+            dest_token: dest_token.to_string(),
         },
     ))
 }
@@ -205,17 +193,20 @@ pub extern "C" fn i_deposit_erc20() {
 #[no_mangle]
 pub extern "C" fn i_deposit_with_message() {
     let partner_id: U128 = runtime::get_named_arg("partner_id");
-    let _src_token: String = runtime::get_named_arg("src_token");
+    let src_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("src_token")
+        .into_entity_hash()
+        .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
     let amount: U512 = runtime::get_named_arg("amount");
-    let refund_recipient: String = runtime::get_named_arg("refund_recipient");
-    let dest_chain_id_bytes: Bytes = runtime::get_named_arg("dest_chain_id_bytes");
-    let dest_token: Vec<u8> = runtime::get_named_arg("dest_token");
+    let refund_recipient: Key = runtime::get_named_arg("refund_recipient");
+    let dest_chain_id: String = runtime::get_named_arg("dest_chain_id");
+    let dest_token: Key = runtime::get_named_arg("dest_token");
     let dest_amount: U128 = runtime::get_named_arg("dest_amount");
-    let recipient: Vec<u8> = runtime::get_named_arg("recipient");
+    let recipient: Key = runtime::get_named_arg("recipient");
     let message: Vec<u8> = runtime::get_named_arg("message");
-
+    let sender = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
     if amount.as_u128() > MAX_TRANSFER_SIZE {
-        runtime::revert(Error::AmountTooLarge);
+        runtime::revert(AssetForwarderError::AmountTooLarge);
     }
 
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
@@ -231,22 +222,32 @@ pub extern "C" fn i_deposit_with_message() {
 
     let deposit_nonce = get_stored_value(constants::DEPOSIT_NONCE_KEY);
 
-    let caller = casper_account::get_main_purse();
-    let key: Key = runtime::get_key(constants::CONTRACT_PURSE).unwrap_or_revert();
-    let contract_purse: URef = key.into_uref().unwrap_or_revert();
-    system::transfer_from_purse_to_purse(caller, contract_purse, amount, None).unwrap();
-    events::emit_event(events::Event::FundsDepositedWithMessageEventLog(
+    let message_string = String::from_utf8_lossy(&message).into_owned();
+
+    let transfer_from_args = runtime_args! {
+        "owner" => sender,
+        "recipient" => recipient,
+        "amount" => amount,
+    };
+
+    let _ = runtime::call_contract::<()>(
+        src_token_hash.into(),
+        TRANSFER_FROM_ENTRYPOINT,
+        transfer_from_args,
+    );
+
+    events::record_event_dictionary(events::Event::FundsDepositedWithMessageEventLog(
         FundsDepositedWithMessageEventLog {
             partner_id,
             amount,
-            dest_chain_id_bytes: dest_chain_id_bytes.to_vec(),
+            dest_chain_id,
             dest_amount,
             deposit_id: deposit_nonce,
-            src_token: "native".to_string(),
-            recipient,
+            src_token: src_token_hash.to_string(),
+            recipient: recipient.to_string(),
             refund_recipient: refund_recipient.to_string(),
-            dest_token,
-            message,
+            dest_token: dest_token.to_string(),
+            message: message_string,
         },
     ))
 }
@@ -256,15 +257,28 @@ pub extern "C" fn i_relay() {
     let amount: U128 = runtime::get_named_arg("amount");
     let src_chain_id: Bytes32 = runtime::get_named_arg("src_chain_id");
     let deposit_id: U128 = runtime::get_named_arg("deposit_id");
-    let dest_token: String = runtime::get_named_arg("dest_token");
-    let recipient: Bytes = runtime::get_named_arg("recipient");
+    let dest_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("dest_token")
+        .into_entity_hash()
+        .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
+    let recipient: Key = runtime::get_named_arg("recipient");
+    let sender = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
+
     let amount_token: Token =
         Token::Uint(ethabi::ethereum_types::U256::from(amount.clone().as_u128()));
     let src_chain_id_token: Token = Token::FixedBytes(src_chain_id.to_vec());
     let deposit_id_token: Token = Token::Uint(ethabi::ethereum_types::U256::from(
         deposit_id.clone().as_u128(),
     ));
-    let recipient_token: Token = Token::Bytes(recipient.clone().to_vec());
+
+    let recipient_bytes: [u8; 32] = match recipient {
+        Key::Account(account_hash) => account_hash.value(),
+        _ => runtime::revert(AssetForwarderError::InvalidRecipient),
+    };
+
+    // Take the last 20 bytes to create an Ethereum-compatible address
+    let eth_address: Address = Address::from_slice(&recipient_bytes[12..]);
+    let recipient_token: Token = Token::Address(eth_address);
     let encoded = encode(&[
         amount_token,
         src_chain_id_token,
@@ -276,13 +290,31 @@ pub extern "C" fn i_relay() {
     let key = Bytes::from(message.clone());
     let is_already_executed = *execute_record.get(&key).unwrap_or(&false);
     if is_already_executed {
-        runtime::revert(Error::MessageAlreadyExecuted)
+        runtime::revert(AssetForwarderError::MessageAlreadyExecuted)
     }
     execute_record.insert(key, true);
+    let execute_record_key =
+        runtime::get_key(constants::EXECUTE_RECORD_KEY).unwrap_or_revert_with(ApiError::GetKey);
+    let execute_record_uref = execute_record_key
+        .into_uref()
+        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
+    storage::write(execute_record_uref, execute_record);
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
         .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
         .into_uref()
         .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
+
+    let transfer_from_args = runtime_args! {
+        "owner" => sender,
+        "recipient" => recipient,
+        "amount" => amount,
+    };
+
+    let _ = runtime::call_contract::<()>(
+        dest_token_hash.into(),
+        TRANSFER_FROM_ENTRYPOINT,
+        transfer_from_args,
+    );
 
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
@@ -291,7 +323,7 @@ pub extern "C" fn i_relay() {
     storage::write(deposit_nonce_uref, new_nonce);
 
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-    events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
+    events::record_event_dictionary(events::Event::FundsPaidEventLog(FundsPaidEventLog {
         message_hash: message,
         forwarder: runtime::get_caller().to_string(),
         nonce: deposit_nonce,
@@ -303,9 +335,19 @@ pub extern "C" fn i_relay_with_message() {
     let amount: U128 = runtime::get_named_arg("amount");
     let src_chain_id: Bytes32 = runtime::get_named_arg("src_chain_id");
     let deposit_id: U128 = runtime::get_named_arg("deposit_id");
-    let dest_token: String = runtime::get_named_arg("dest_token");
-    let recipient: Bytes = runtime::get_named_arg("recipient");
+    let dest_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("dest_token")
+        .into_entity_hash()
+        .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
+
+    let recipient: Key = runtime::get_named_arg("recipient");
     let message: Bytes = runtime::get_named_arg("message");
+    let sender = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
+
+    let recipient_bytes: [u8; 32] = match recipient {
+        Key::Account(account_hash) => account_hash.value(),
+        _ => runtime::revert(AssetForwarderError::InvalidRecipient),
+    };
 
     let amount_token: Token =
         Token::Uint(ethabi::ethereum_types::U256::from(amount.clone().as_u128()));
@@ -313,7 +355,7 @@ pub extern "C" fn i_relay_with_message() {
     let deposit_id_token: Token = Token::Uint(ethabi::ethereum_types::U256::from(
         deposit_id.clone().as_u128(),
     ));
-    let recipient_token: Token = Token::Bytes(recipient.clone().to_vec());
+    let recipient_token: Token = Token::Bytes(recipient_bytes.clone().to_vec());
     let message_token: Token = Token::Bytes(message.clone().to_vec());
 
     let encoded = encode(&[
@@ -328,13 +370,32 @@ pub extern "C" fn i_relay_with_message() {
     let key = Bytes::from(message_hash.clone());
     let is_already_executed = *execute_record.get(&key).unwrap_or(&false);
     if is_already_executed {
-        runtime::revert(Error::MessageAlreadyExecuted)
+        runtime::revert(AssetForwarderError::MessageAlreadyExecuted)
     }
     execute_record.insert(key, true);
+    let execute_record_key =
+        runtime::get_key(constants::EXECUTE_RECORD_KEY).unwrap_or_revert_with(ApiError::GetKey);
+    let execute_record_uref = execute_record_key
+        .into_uref()
+        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
+    storage::write(execute_record_uref, execute_record);
+
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
         .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
         .into_uref()
         .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
+
+    let transfer_from_args = runtime_args! {
+        "owner" => sender,
+        "recipient" => recipient,
+        "amount" => amount,
+    };
+
+    let _ = runtime::call_contract::<()>(
+        dest_token_hash.into(),
+        TRANSFER_FROM_ENTRYPOINT,
+        transfer_from_args,
+    );
 
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
@@ -343,34 +404,47 @@ pub extern "C" fn i_relay_with_message() {
     storage::write(deposit_nonce_uref, new_nonce);
 
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-    events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
+    events::record_event_dictionary(events::Event::FundsPaidEventLog(FundsPaidEventLog {
         message_hash: message.to_vec(),
         forwarder: runtime::get_caller().to_string(),
         nonce: deposit_nonce,
     }))
 }
 
-pub fn decode_packet(packet_bytes: Bytes) -> (String, Vec<String>, Vec<U256>) {
+pub fn decode_packet(packet_bytes: Bytes) -> (Key, Vec<String>, Vec<U256>) {
     let param_types = vec![
-        ParamType::Address,
+        ParamType::Bytes,
         ParamType::Array(Box::new(ParamType::Address)),
         ParamType::Array(Box::new(ParamType::Uint(256))),
     ];
 
     let token_vec = match ethabi::decode(&param_types, &packet_bytes) {
         Ok(data) => data,
-        Err(_) => runtime::revert(Error::DecodingError),
+        Err(_) => runtime::revert(AssetForwarderError::DecodingError),
     };
-    let recipient = match token_vec[0].clone().into_address() {
-        Some(address) => format!("{:?}", address),
-        None => runtime::revert(Error::InvalidRecipient),
+    // let recipient = match token_vec[0].clone().into_bytes() {
+    //     Some(address) => {
+    //         // let recipient_account: [u8; 32] = address.try_into().unwrap();
+    //         let account_hash = Key::Account(AccountHash::from_bytes(&address));
+    //         account_hash
+    //     }
+    //     None => runtime::revert(AssetForwarderError::InvalidRecipient),
+    // };
+    let recipient = match token_vec[0].clone().into_bytes() {
+        Some(address) if address.len() == 32 => {
+            match AccountHash::from_bytes(&address) {
+                Ok(account_hash) => Key::Account(account_hash.0), // Convert AccountHash to Key
+                Err(_) => runtime::revert(AssetForwarderError::InvalidRecipient), // Handle error
+            }
+        }
+        _ => runtime::revert(AssetForwarderError::InvalidRecipient), // Handle case where bytes are not valid
     };
     let tokens_array = match token_vec[1].clone().into_array() {
         Some(array) => array
             .into_iter()
             .map(|token| token.into_address().unwrap().to_string())
             .collect(),
-        None => runtime::revert(Error::InvalidTokens),
+        None => runtime::revert(AssetForwarderError::InvalidTokens),
     };
 
     let amounts_array = match token_vec[2].clone().into_array() {
@@ -381,7 +455,7 @@ pub fn decode_packet(packet_bytes: Bytes) -> (String, Vec<String>, Vec<U256>) {
                 U256::from(eth_u256.as_u128())
             })
             .collect(),
-        None => runtime::revert(Error::InvalidAmounts),
+        None => runtime::revert(AssetForwarderError::InvalidAmounts),
     };
     (recipient, tokens_array, amounts_array)
 }
@@ -394,65 +468,50 @@ pub extern "C" fn i_receive() {
     let router_middleware_base: String = get_stored_value(constants::ROUTER_MIDDLEWARE_KEY);
     let gateway_contract: String = get_stored_value(constants::GATEWAY_CONTRACT_KEY);
     let gateway_contract_hash = ContractHash::from_formatted_str(&gateway_contract)
-        .unwrap_or_else(|_| runtime::revert(Error::InvalidContractHash));
+        .unwrap_or_else(|_| runtime::revert(AssetForwarderError::InvalidContractHash));
     if Key::from(caller) != Key::from(gateway_contract_hash) {
-        runtime::revert(Error::InvalidGateway)
+        runtime::revert(AssetForwarderError::InvalidGateway)
     }
 
     if keccak256(request_sender.as_bytes()) != router_middleware_base.as_bytes().into() {
-        runtime::revert(Error::InvalidRequestSender)
+        runtime::revert(AssetForwarderError::InvalidRequestSender)
     }
 
     let (recipient, tokens, amounts) = decode_packet(packet);
     if tokens.len() != amounts.len() {
-        runtime::revert(Error::InvalidRefundData)
+        runtime::revert(AssetForwarderError::InvalidRefundData)
     }
 
     for (i, token) in tokens.iter().enumerate() {
         let amount = amounts[i];
-        let recipient_hash: [u8; 32] = recipient
-            .as_bytes()
-            .try_into()
-            .unwrap_or_else(|_| runtime::revert(Error::InvalidRecipient));
-        match ContractHash::from_formatted_str(token) {
-            Ok(contract_hash) => runtime::call_contract::<()>(
-                contract_hash,
-                "transfer",
-                runtime_args! {
-                    "recipient" => AccountHash::new(recipient_hash),
-                    "amount" => U512::from(amount.as_u128())
-                },
-            ),
-            Err(_) => {
-                let caller = casper_account::get_main_purse();
-                let key: Key = runtime::get_key(constants::CONTRACT_PURSE).unwrap_or_revert();
-                let contract_purse: URef = key.into_uref().unwrap_or_revert();
-                system::transfer_from_purse_to_purse(
-                    contract_purse,
-                    caller,
-                    U512::from(amount.as_u128()),
-                    None,
-                )
-                .unwrap();
-            }
-        }
+        // let recipient_hash: [u8; 32] = recipient
+        // .as_bytes()
+        // .try_into()
+        // .unwrap_or_else(|_| runtime::revert(AssetForwarderError::InvalidRecipient));
+        let token_contract = AddressableEntityHash::from_formatted_str(token).unwrap();
+        runtime::call_contract::<()>(
+            token_contract,
+            "transfer",
+            runtime_args! {
+                "recipient" => recipient,
+                "amount" => U512::from(amount.as_u128())
+            },
+        )
     }
 }
 
-// #[no_mangle]
-// pub extern "C" fn i_deposit_usdc() {
-//     let partner_id: U128 = runtime::get_named_arg("partner_id");
-//     let dest_chain_id_bytes: Bytes = runtime::get_named_arg("dest_chain_id_bytes");
-//     let recipient: Bytes = runtime::get_named_arg("recipient");
-//     let amount: U128 = runtime::get_named_arg("amount");
-//     if amount.as_u128() > MAX_TRANSFER_SIZE {
-//         runtime::revert(Error::AmountTooLarge);
-//     }
-//     // let transfer_args = runtime_args ! {
-//     //     "sender" => sender,
-//     //     "recipient"
-//     // }
-// }
+#[no_mangle]
+pub fn get_dest_details() -> Option<DestDetails> {
+    let dest_details_uref = runtime::get_key("dest_details")
+        .unwrap_or_revert()
+        .into_uref()
+        .unwrap_or_revert();
+    let dest_chain_id: Bytes32 = runtime::get_named_arg("dest_chain_id");
+    let dest_details: BTreeMap<Vec<u8>, DestDetails> = storage::read(dest_details_uref)
+        .unwrap_or_revert()
+        .unwrap_or_default();
+    dest_details.get(&dest_chain_id.to_vec()).cloned()
+}
 
 #[no_mangle]
 pub extern "C" fn call() {
@@ -463,49 +522,106 @@ pub extern "C" fn call() {
 }
 
 fn install_contract() {
+    let owner: AccountHash = runtime::get_caller();
+    runtime::put_key(constants::OWNER, storage::new_uref(owner).into());
+
+    let gateway_contract_key = runtime::get_named_arg::<Key>(constants::ARG_GATEWAY_CONTRACT);
+    let gateway_contract_uref = storage::new_uref(gateway_contract_key.clone());
+    //
+    // let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
+    // let token_messenger_uref = storage::new_uref(token_messenger.clone());
+
+    let usdc_address_key = runtime::get_named_arg::<Key>(constants::ARG_USDC_ADDRESS);
+    let usdc_address_uref = storage::new_uref(usdc_address_key.clone());
+
+    let router_middleware: Key = runtime::get_named_arg(constants::ARG_ROUTER_MIDDLEWARE);
+    let router_middleware_address = router_middleware.to_string();
+    let hashed_router_middleware = keccak256(router_middleware_address.as_bytes());
+    let router_middleware_uref = storage::new_uref(hashed_router_middleware.to_vec());
+
+    let min_gas_threshold: U256 = runtime::get_named_arg(constants::ARG_MIN_GAS_THRESHOLD);
+    let min_gas_threshold_uref = storage::new_uref(min_gas_threshold.clone());
+
+    let deposit_nonce: U128 = U128::one();
+    let deposit_nonce_uref = storage::new_uref(deposit_nonce);
+
+    let execute_record: BTreeMap<Bytes, bool> = BTreeMap::new();
+    let execute_record_uref = storage::new_uref(execute_record);
+
+    let dest_details: BTreeMap<String, DestDetails> = BTreeMap::new();
+    let dest_details_uref = storage::new_uref(dest_details);
+
+
     let named_keys = {
         let mut named_keys = NamedKeys::new();
+        named_keys.insert(constants::OWNER.to_string(), runtime::get_caller().into());
         named_keys.insert(
-            constants::init::INSTALLER.to_string(),
-            runtime::get_caller().into(),
+            constants::MIN_GAS_THRESHOLD_KEY.to_string(),
+            min_gas_threshold_uref.into(),
+        );
+        named_keys.insert(
+            constants::DEPOSIT_NONCE_KEY.to_string(),
+            deposit_nonce_uref.into(),
+        );
+        named_keys.insert(
+            constants::EXECUTE_RECORD_KEY.to_string(),
+            execute_record_uref.into(),
+        );
+        named_keys.insert(
+            constants::DEST_DETAILS_KEY.to_string(),
+            dest_details_uref.into(),
+        );
+        named_keys.insert(
+            constants::ROUTER_MIDDLEWARE_KEY.to_string(),
+            router_middleware_uref.into(),
+        );
+        named_keys.insert(
+            constants::USDC_ADDRESS_KEY.to_string(),
+            usdc_address_uref.into(),
+        );
+        named_keys.insert(
+            constants::GATEWAY_CONTRACT_KEY.to_string(),
+            gateway_contract_uref.into(),
         );
         named_keys
     };
+
+    let mut message_topics = BTreeMap::new();
+    message_topics.insert(EVENTS.to_string(), MessageTopicOperation::Add);
 
     let (contract_hash, contract_version) = storage::new_contract(
         entry_points(),
         Some(named_keys),
         Some(constants::contract::PACKAGE_NAME.to_string()),
         Some(constants::contract::ACCESS_UREF.to_string()),
+        Some(message_topics),
     );
-    runtime::put_key(constants::contract::KEY, contract_hash.into());
+
+    let contract_hash_key =
+        Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash);
+
+    runtime::put_key(constants::contract::KEY, contract_hash_key);
     runtime::put_key(
         constants::contract::VERSION_KEY,
         storage::new_uref(contract_version).into(),
     );
-    // runtime::call_contract(
-    //     contract_hash,
-    //     constants::init::ENTRYPOINT,
-    //     RuntimeArgs::new(),
-    // )
-    events::init_events();
 }
 
 pub fn get_key<T: FromBytes + CLTyped>(name: &str) -> T {
     let key = runtime::get_key(name)
-        .unwrap_or_revert_with(Error::FatalError)
+        .unwrap_or_revert_with(AssetForwarderError::FatalError)
         .try_into()
-        .unwrap_or_revert_with(Error::FatalError);
+        .unwrap_or_revert_with(AssetForwarderError::FatalError);
     storage::read(key)
-        .unwrap_or_revert_with(Error::FatalError)
-        .unwrap_or_revert_with(Error::FatalError)
+        .unwrap_or_revert_with(AssetForwarderError::FatalError)
+        .unwrap_or_revert_with(AssetForwarderError::FatalError)
 }
 
 pub fn check_admin_account() {
     let admin: AccountHash = get_key(constants::OWNER);
     let caller = runtime::get_caller();
     if admin != caller {
-        runtime::revert(Error::AdminError);
+        runtime::revert(AssetForwarderError::AdminError);
     }
 }
 
@@ -519,54 +635,4 @@ pub extern "C" fn withdraw() {
     let balance: U512 = system::get_purse_balance(contract_purse).unwrap_or_revert();
 
     system::transfer_from_purse_to_account(contract_purse, owner, balance, None).unwrap();
-}
-
-#[no_mangle]
-pub extern "C" fn init() {
-    let owner: AccountHash = runtime::get_caller();
-    runtime::put_key(constants::OWNER, storage::new_uref(owner).into());
-
-    let gateway_contract: String = runtime::get_named_arg(constants::ARG_GATEWAY_CONTRACT);
-    let gateway_contract_uref = storage::new_uref(gateway_contract.clone());
-    runtime::put_key(
-        constants::GATEWAY_CONTRACT_KEY,
-        Key::URef(gateway_contract_uref),
-    );
-
-    // let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
-    // let token_messenger_uref = storage::new_uref(token_messenger.clone());
-    // runtime::put_key(
-    //     constants::TOKEN_MESSENGER_KEY,
-    //     Key::URef(token_messenger_uref),
-    // );
-
-    let usdc_address: ContractHash = runtime::get_named_arg(constants::ARG_USDC_ADDRESS);
-    let usdc_address_uref = storage::new_uref(usdc_address.clone());
-    runtime::put_key(constants::USDC_ADDRESS_KEY, Key::URef(usdc_address_uref));
-
-    let router_middleware: String = runtime::get_named_arg(constants::ARG_ROUTER_MIDDLEWARE);
-    let router_middleware_uref = storage::new_uref(router_middleware.clone());
-    runtime::put_key(
-        constants::ROUTER_MIDDLEWARE_KEY,
-        Key::URef(router_middleware_uref),
-    );
-
-    let min_gas_threshold: U256 = runtime::get_named_arg(constants::ARG_MIN_GAS_THRESHOLD);
-    let min_gas_threshold_uref = storage::new_uref(min_gas_threshold.clone());
-    runtime::put_key(
-        constants::MIN_GAS_THRESHOLD_KEY,
-        Key::URef(min_gas_threshold_uref),
-    );
-
-    let deposit_nonce: U128 = U128::one();
-    let deposit_nonce_uref = storage::new_uref(deposit_nonce);
-    runtime::put_key(constants::DEPOSIT_NONCE_KEY, Key::URef(deposit_nonce_uref));
-
-    let execute_record: BTreeMap<Bytes, bool> = BTreeMap::new();
-    let execute_record_uref = storage::new_uref(execute_record);
-    runtime::put_key(
-        constants::EXECUTE_RECORD_KEY,
-        Key::URef(execute_record_uref),
-    );
-    //let dest_details: BTreeMap<Bytes> = runtime::get_named_arg("dest_details");
 }

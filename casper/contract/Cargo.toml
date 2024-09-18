@@ -5,9 +5,12 @@ edition = "2021"
 
 [dependencies]
 # Add dependencies here...
-casper-contract = "^4.0.0"
-casper-types = "^4.0.1"
-casper-event-standard = { version = "0.5.0", default-features = false }
+# casper-contract = "^4.0.0"
+# casper-types = "^4.0.1"
+# casper-event-standard = { version = "0.5.0", default-features = false }
+casper-types = { git = "https://github.com/casper-network/casper-node.git", branch = "release-2.0.0-rc3"}
+casper-contract = { git = "https://github.com/casper-network/casper-node.git", branch = "release-2.0.0-rc3"}
+casper-event-standard = { git = "https://github.com/deuszex/casper-event-standard", branch = "condor", default-features = false }
 serde = { version = "1.0.80", default-features = false }
 serde_json = { version = "1.0.59", default-features = false }
 serde-json-wasm = { version = "0.5.1", default-features = false }

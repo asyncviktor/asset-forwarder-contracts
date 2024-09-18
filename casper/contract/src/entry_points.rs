@@ -4,7 +4,9 @@ use crate::{
     types::{bytes20_type, bytes32_type, bytes_type},
 };
 use alloc::{boxed::Box, string::String, vec, vec::Vec};
-use casper_types::{CLType, EntryPoint, EntryPointAccess, EntryPointType, EntryPoints, Parameter};
+use casper_types::{
+    CLType, EntryPoint, EntryPointAccess, EntryPointPayment, EntryPointType, EntryPoints, Parameter,
+};
 
 pub fn init() -> EntryPoint {
     EntryPoint::new(
@@ -12,7 +14,24 @@ pub fn init() -> EntryPoint {
         Vec::new(),
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
+    )
+}
+
+pub fn set_dest_details() -> EntryPoint {
+    EntryPoint::new(
+        String::from("set_dest_details"),
+        vec![
+            Parameter::new("dest_chain_id", CLType::List(Box::new(CLType::String))),
+            Parameter::new("domain_ids", CLType::List(Box::new(CLType::U128))),
+            Parameter::new("fees", CLType::List(Box::new(CLType::U256))),
+            Parameter::new("is_set", CLType::List(Box::new(CLType::Bool))),
+        ],
+        CLType::Unit,
+        EntryPointAccess::Public,
+        EntryPointType::Called,
+        EntryPointPayment::Caller,
     )
 }
 
@@ -21,16 +40,19 @@ pub fn i_deposit() -> EntryPoint {
         String::from(constants::I_DEPOSIT_ENTRYPOINT),
         vec![
             Parameter::new("partner_id", CLType::U128),
+            Parameter::new("src_token", CLType::Key),
             Parameter::new("amount", CLType::U512),
-            Parameter::new("refund_recipient", CLType::String),
-            Parameter::new("dest_chain_id_bytes", bytes_type()),
-            Parameter::new("dest_token", bytes_type()),
+            Parameter::new("refund_recipient", CLType::Key),
+            Parameter::new("dest_chain_id", CLType::String),
+            Parameter::new("dest_token", CLType::Key),
             Parameter::new("dest_amount", CLType::U128),
-            Parameter::new("recipient", bytes_type()),
+            Parameter::new("recipient", CLType::Key),
+            Parameter::new("address", CLType::Key),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
     )
 }
 
@@ -39,18 +61,19 @@ pub fn i_deposit_with_message() -> EntryPoint {
         String::from(constants::I_DEPOSIT_WITH_MESSAGE_ENTRYPOINT),
         vec![
             Parameter::new("partner_id", CLType::U128),
-            Parameter::new("src_token", CLType::String),
+            Parameter::new("src_token", CLType::Key),
             Parameter::new("amount", CLType::U512),
-            Parameter::new("refund_recipient", CLType::String),
-            Parameter::new("dest_chain_id_bytes", bytes_type()),
-            Parameter::new("dest_token", bytes_type()),
+            Parameter::new("refund_recipient", CLType::Key),
+            Parameter::new("dest_chain_id", CLType::String),
+            Parameter::new("dest_token", CLType::Key),
             Parameter::new("dest_amount", CLType::U128),
-            Parameter::new("recipient", bytes_type()),
+            Parameter::new("recipient", CLType::Key),
             Parameter::new("message", bytes_type()),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
     )
 }
 
@@ -61,12 +84,13 @@ pub fn i_relay() -> EntryPoint {
             Parameter::new("amount", CLType::U128),
             Parameter::new("src_chain_id", bytes32_type()),
             Parameter::new("deposit_id", CLType::U128),
-            Parameter::new("dest_token", CLType::String),
-            Parameter::new("recipient", bytes_type()),
+            Parameter::new("dest_token", CLType::Key),
+            Parameter::new("recipient", CLType::Key),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
     )
 }
 
@@ -77,13 +101,14 @@ pub fn i_relay_with_message() -> EntryPoint {
             Parameter::new("amount", CLType::U128),
             Parameter::new("src_chain_id", bytes32_type()),
             Parameter::new("deposit_id", CLType::U128),
-            Parameter::new("dest_token", CLType::String),
-            Parameter::new("recipient", bytes_type()),
+            Parameter::new("dest_token", CLType::Key),
+            Parameter::new("recipient", CLType::Key),
             Parameter::new("message", bytes_type()),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
     )
 }
 
@@ -96,13 +121,15 @@ pub fn i_receive() -> EntryPoint {
         ],
         CLType::Unit,
         EntryPointAccess::Public,
-        EntryPointType::Contract,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
     )
 }
 
 pub fn entry_points() -> EntryPoints {
     let mut entry_points = EntryPoints::new();
-    entry_points.add_entry_point(init());
+    // entry_points.add_entry_point(init());
+    entry_points.add_entry_point(set_dest_details());
     entry_points.add_entry_point(i_deposit());
     entry_points.add_entry_point(i_deposit_with_message());
     entry_points.add_entry_point(i_relay());
