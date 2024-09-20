@@ -6,3 +6,4 @@ node_modules
 
 
 scripts/config/gateway.json
+deployment/deployments.json
