@@ -9,7 +9,7 @@ skip-lint = false
 multicall = "MuLLdTqUdKztWJ1isGMV92W2QvmEmzs9WTJjhZe4QdK"
 asset_forwarder = "3rexFGP7LYszqCRZR78Bo6XNGZNLZekA2Lpgh9fAdaeY"
 message_handler = "jUrwVFEidbgE9kswaGhAiR9eut5eTTDyT8aaAozGx8h"
-external_bridge = "2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az"
+external_bridge = "8FfnVtQ4oS5bU6hhmuJJZmxbG7EzYLKqBm2somvkXR9x"
 
 [registry]
 url = "https://api.apr.dev"

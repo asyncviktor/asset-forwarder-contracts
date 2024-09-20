@@ -63,6 +63,70 @@ export const getDepositForBurnPdas = (
   };
 };
 
+export const getReceiveMessagePdas = async (
+  messageTransmitterProgramId: PublicKey,
+  tokenMessengerMinterProgramId: PublicKey,
+  solUsdcAddress: PublicKey,
+  remoteUsdcAddressHex: string,
+  remoteDomain: string
+) => {
+  const tokenMessengerAccount = findProgramAddress(
+    "token_messenger",
+    tokenMessengerMinterProgramId
+  );
+  const messageTransmitterAccount = findProgramAddress(
+    "message_transmitter",
+    messageTransmitterProgramId
+  );
+  const tokenMinterAccount = findProgramAddress(
+    "token_minter",
+    tokenMessengerMinterProgramId
+  );
+  const localToken = findProgramAddress(
+    "local_token",
+    tokenMessengerMinterProgramId,
+    [solUsdcAddress]
+  );
+  const remoteTokenMessengerKey = findProgramAddress(
+    "remote_token_messenger",
+    tokenMessengerMinterProgramId,
+    [remoteDomain]
+  );
+  const remoteTokenKey = new PublicKey(ethers.getBytes(remoteUsdcAddressHex));
+  const tokenPair = findProgramAddress(
+    "token_pair",
+    tokenMessengerMinterProgramId,
+    [remoteDomain, remoteTokenKey]
+  );
+  const custodyTokenAccount = findProgramAddress(
+    "custody",
+    tokenMessengerMinterProgramId,
+    [solUsdcAddress]
+  );
+  const authorityPda = findProgramAddress(
+    "message_transmitter_authority",
+    messageTransmitterProgramId,
+    [tokenMessengerMinterProgramId]
+  ).publicKey;
+  const tokenMessengerEventAuthority = findProgramAddress(
+    "__event_authority",
+    tokenMessengerMinterProgramId
+  );
+
+  return {
+    messageTransmitterAccount,
+    tokenMessengerAccount,
+    tokenMinterAccount,
+    localToken,
+    remoteTokenMessengerKey,
+    remoteTokenKey,
+    tokenPair,
+    custodyTokenAccount,
+    authorityPda,
+    tokenMessengerEventAuthority,
+  };
+};
+
 // Convenience wrapper for PublicKey.findProgramAddressSync
 export const findProgramAddress = (
   label: string,
