@@ -34,8 +34,8 @@ use casper_types::{
     contracts::ContractHash,
     runtime_args,
     system::CallStackElement,
-    AddressableEntity, AddressableEntityHash, ApiError, CLTyped, CLValue, Key, Motes, RuntimeArgs,
-    URef, U128, U256, U512,
+    Account, AddressableEntity, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key,
+    Motes, RuntimeArgs, URef, U128, U256, U512,
 };
 use contract::{
     constants::{self, EVENTS, MAX_TRANSFER_SIZE, TRANSFER_FROM_ENTRYPOINT},
@@ -128,7 +128,6 @@ pub extern "C" fn set_dest_details() {
             .into_uref()
             .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
         storage::write(verify_res_uref, &format_string);
-        
     }
 }
 
@@ -413,8 +412,8 @@ pub extern "C" fn i_relay_with_message() {
 
 pub fn decode_packet(packet_bytes: Bytes) -> (Key, Vec<String>, Vec<U256>) {
     let param_types = vec![
-        ParamType::Bytes,
-        ParamType::Array(Box::new(ParamType::Address)),
+        ParamType::String,
+        ParamType::Array(Box::new(ParamType::String)),
         ParamType::Array(Box::new(ParamType::Uint(256))),
     ];
 
@@ -422,39 +421,36 @@ pub fn decode_packet(packet_bytes: Bytes) -> (Key, Vec<String>, Vec<U256>) {
         Ok(data) => data,
         Err(_) => runtime::revert(AssetForwarderError::DecodingError),
     };
-    // let recipient = match token_vec[0].clone().into_bytes() {
-    //     Some(address) => {
-    //         // let recipient_account: [u8; 32] = address.try_into().unwrap();
-    //         let account_hash = Key::Account(AccountHash::from_bytes(&address));
-    //         account_hash
-    //     }
-    //     None => runtime::revert(AssetForwarderError::InvalidRecipient),
-    // };
-    let recipient = match token_vec[0].clone().into_bytes() {
-        Some(address) if address.len() == 32 => {
-            match AccountHash::from_bytes(&address) {
-                Ok(account_hash) => Key::Account(account_hash.0), // Convert AccountHash to Key
-                Err(_) => runtime::revert(AssetForwarderError::InvalidRecipient), // Handle error
-            }
-        }
-        _ => runtime::revert(AssetForwarderError::InvalidRecipient), // Handle case where bytes are not valid
-    };
-    let tokens_array = match token_vec[1].clone().into_array() {
-        Some(array) => array
-            .into_iter()
-            .map(|token| token.into_address().unwrap().to_string())
-            .collect(),
-        None => runtime::revert(AssetForwarderError::InvalidTokens),
+
+    let recipient = match token_vec[0].clone() {
+        Token::String(address) => AccountHash::from_formatted_str(&address)
+            .map(|account_hash| Key::Account(account_hash))
+            .unwrap_or_else(|_| runtime::revert(AssetForwarderError::InvalidRecipient)),
+        _ => runtime::revert(AssetForwarderError::InvalidRecipient),
     };
 
-    let amounts_array = match token_vec[2].clone().into_array() {
+    let tokens_array = match &token_vec[1].clone() {
+        Token::Array(array) => array
+            .iter()
+            .filter_map(|token| {
+                if let Token::String(hash) = token {
+                    Some(hash.clone())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<String>>(),
+        _ => runtime::revert(AssetForwarderError::InvalidTokens),
+    };
+
+    let amounts_array = match token_vec[0].clone().into_array() {
         Some(array) => array
             .into_iter()
             .map(|token| {
                 let eth_u256 = token.into_uint().unwrap();
                 U256::from(eth_u256.as_u128())
             })
-            .collect(),
+            .collect::<Vec<U256>>(),
         None => runtime::revert(AssetForwarderError::InvalidAmounts),
     };
     (recipient, tokens_array, amounts_array)
@@ -484,13 +480,9 @@ pub extern "C" fn i_receive() {
 
     for (i, token) in tokens.iter().enumerate() {
         let amount = amounts[i];
-        // let recipient_hash: [u8; 32] = recipient
-        // .as_bytes()
-        // .try_into()
-        // .unwrap_or_else(|_| runtime::revert(AssetForwarderError::InvalidRecipient));
-        let token_contract = AddressableEntityHash::from_formatted_str(token).unwrap();
+        let token_contract = EntityAddr::from_formatted_str(token).unwrap();
         runtime::call_contract::<()>(
-            token_contract,
+            token_contract.into(),
             "transfer",
             runtime_args! {
                 "recipient" => recipient,
@@ -550,7 +542,6 @@ fn install_contract() {
 
     let dest_details: BTreeMap<String, DestDetails> = BTreeMap::new();
     let dest_details_uref = storage::new_uref(dest_details);
-
 
     let named_keys = {
         let mut named_keys = NamedKeys::new();
@@ -626,13 +617,21 @@ pub fn check_admin_account() {
 }
 
 #[no_mangle]
-pub extern "C" fn withdraw() {
+pub extern "C" fn withdraw_funds() {
     check_admin_account();
+    let token: Key = runtime::get_named_arg("token");
+    let token_address: AddressableEntityHash = token
+        .into_entity_hash()
+        .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
+    let amount: U256 = runtime::get_named_arg("amount");
+    let recipient: Key = runtime::get_named_arg("recipient");
+    let caller = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
+    let transfer_from_args = runtime_args! {
+        "owner" => caller,
+        "recipient" => recipient,
+        "amount" => amount,
+    };
 
-    let key: Key = runtime::get_key(constants::CONTRACT_PURSE).unwrap_or_revert();
-    let contract_purse: URef = key.into_uref().unwrap_or_revert();
-    let owner: AccountHash = runtime::get_caller();
-    let balance: U512 = system::get_purse_balance(contract_purse).unwrap_or_revert();
-
-    system::transfer_from_purse_to_account(contract_purse, owner, balance, None).unwrap();
+    let _ = runtime::call_contract::<()>(token_address, "transfer_from", transfer_from_args);
 }
