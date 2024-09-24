@@ -1,5 +1,5 @@
 
-use crate::{AssetForwarderError, IRelayMessageExecution, PacketAccount, I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX};
+use crate::{AssetForwarderError, EmptyAccount, IRelayMessageExecution, PacketAccount, ACCOUNT_MANAGER, I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -101,18 +101,38 @@ pub(crate) fn update_packet_creator(
 #[instruction(seed: Vec<u8>)]
 pub struct DeletePacketAccount<'info> {
     #[account(
+        seeds = [ACCOUNT_MANAGER, signer.key.as_ref()],
+        bump
+    )]
+    pub account_manager: Option<Account<'info, EmptyAccount>>,
+    #[account(
         mut, 
-        seeds=[
-            PACKET_SEED_PREFIX,
-            &seed
-        ], 
+        seeds=[PACKET_SEED_PREFIX, &seed], 
         bump,
-        constraint = packet_account.load()?.get_creator() == signer.key() @AssetForwarderError::OnlyCreator, 
-        close = signer
+        close = creator
     )]
     pub packet_account: AccountLoader<'info, PacketAccount>,
     #[account(mut)]
+    pub creator: SystemAccount<'info>,
+    #[account(mut)]
     pub signer: Signer<'info>,
+}
+
+pub(crate) fn delete_packet_account(
+    ctx: Context<DeletePacketAccount>,
+    _seed: Vec<u8>,
+) -> Result<()> {
+    let packet_account = &ctx.accounts.packet_account.load()?;
+    if packet_account.block_type() == 1  {
+        if ctx.accounts.account_manager.is_none() {
+            return Err(AssetForwarderError::OnlyAccountManager.into());
+        }
+       return Ok(());
+    } 
+    if ctx.accounts.creator.key() != packet_account.get_creator() {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    } 
+    Ok(())
 }
 
 #[derive(Accounts)]

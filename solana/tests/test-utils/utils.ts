@@ -86,6 +86,7 @@ export const ADMIN: string = "ADMIN";
 export const PAUSER: string = "PAUSER";
 export const RESOURCE_SETTER: string = "RESOURCE_SETTER";
 export const MINTER: string = "MINTER";
+export const ACCCOUNT_MANAGER: string = "ACCOUNT_MANAGER";
 
 /////////////
 export async function readEvents(

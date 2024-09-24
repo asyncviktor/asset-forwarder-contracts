@@ -73,12 +73,18 @@ impl PacketAccount {
         self.data[0..32].copy_from_slice(&creator);
     }
 
-    pub(crate) fn block(&mut self) {
-        self.data[32] = 1;
+    // Type: 1 => For iDepositMessage: Only Account Manager Can Delete Once Successfull Tx
+    // Type: 2 => For iRelayMessage: Only Forwarder Can Delete It
+    pub(crate) fn block(&mut self, block_type: u8) {
+        self.data[32] = block_type;
     }
 
-    pub(crate) fn is_block(&mut self) -> bool {
-        self.data[32] == 1
+    pub(crate) fn is_block(&self) -> bool {
+        self.data[32] != 0
+    }
+
+    pub(crate) fn block_type(&self) -> u8 {
+        self.data[32]
     }
 
     pub fn get_creator(&self) -> Pubkey {

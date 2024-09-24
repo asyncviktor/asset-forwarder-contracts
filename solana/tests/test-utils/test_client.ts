@@ -1,6 +1,7 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import {
+  ACCCOUNT_MANAGER,
   ADMIN,
   PAUSER,
   RESOURCE_SETTER,
@@ -13,6 +14,7 @@ import {
   ComputeBudgetProgram,
   Keypair,
   PublicKey,
+  Signer,
   SystemProgram,
   Transaction,
   TransactionInstruction,
@@ -60,7 +62,11 @@ import { assert } from "chai";
 import { ethers } from "ethers";
 import { HexString } from "ethers/lib.commonjs/utils/data";
 import { MessageHandler } from "../../target/types/message_handler";
-import { PACKET_SEED_PREFIX } from "../../utils/utils";
+import {
+  ADMIN_SEED,
+  DEFAULT_ROLE_ADMIN_SEED,
+  PACKET_SEED_PREFIX,
+} from "../../utils/utils";
 
 interface Token {
   mint: PublicKey;
@@ -110,6 +116,7 @@ export class TestClient {
   assetForwarderEventAuthorityAccount: PublicKey;
   assetForwarderAccount: PublicKey;
   messageHandlerAccount: PublicKey;
+  assetForwarderAccountManagerAccount: PublicKey;
 
   // Program
   asset_forwarder_program = anchor.workspace
@@ -331,49 +338,174 @@ export class TestClient {
       .catch(console.log);
   }
 
-  async grantRoleForAssetForwarder() {
-    [this.assetForwarderResourceSetterPdaAccount] =
-      anchor.web3.PublicKey.findProgramAddressSync(
-        [
-          anchor.utils.bytes.utf8.encode(RESOURCE_SETTER),
-          this.deployer.publicKey.toBuffer(),
-        ],
-        this.asset_forwarder_program.programId
-      );
-    [this.assetForwarderPauserPdaAccount] =
-      anchor.web3.PublicKey.findProgramAddressSync(
-        [
-          anchor.utils.bytes.utf8.encode(PAUSER),
-          this.deployer.publicKey.toBuffer(),
-        ],
-        this.asset_forwarder_program.programId
-      );
+  async grantAdminRole(
+    role: string,
+    granteeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    roleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        granteeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantAdminRole(role, granteeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.assetForwarderAdminPdaAccount,
+          granteeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      roleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
 
-    await this.asset_forwarder_program.methods
-      .grantRole(PAUSER, this.deployer.publicKey)
-      .accounts({
-        roleAdminAcc: this.assetForwarderAdminPdaAccount,
-        granteeRoleAccount: this.assetForwarderPauserPdaAccount,
-        signer: this.deployer.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .signers([this.deployer])
-      .rpc({
-        commitment: "confirmed",
-      });
+  async revokeAdminRole(
+    role: string,
+    revokeeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        revokeeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeAdminRole(role, revokeeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.assetForwarderAdminPdaAccount,
+          revokeeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
 
-    await this.asset_forwarder_program.methods
-      .grantRole(RESOURCE_SETTER, this.deployer.publicKey)
-      .accounts({
-        roleAdminAcc: this.assetForwarderAdminPdaAccount,
-        granteeRoleAccount: this.assetForwarderResourceSetterPdaAccount,
-        signer: this.deployer.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .signers([this.deployer])
-      .rpc({
-        commitment: "confirmed",
-      });
+  async grantRole(
+    role: string,
+    granteeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    granteeRoleAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const granteeRoleAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), granteeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantRole(role, granteeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          granteeRoleAccount: granteeRoleAcc[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      granteeRoleAcc: {
+        account: granteeRoleAcc[0],
+        bump: granteeRoleAcc[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
+  }
+
+  async revokeRole(
+    role: string,
+    revokeeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const revokeeRoleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), revokeeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeRole(role, revokeeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          revokeeRoleAccount: revokeeRoleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: revokeeRoleAccount[0],
+        bump: revokeeRoleAccount[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
   }
 
   async approveChecked(
@@ -510,7 +642,10 @@ export class TestClient {
     return Buffer.from(randomBytes);
   }
 
-  async createAssetForwarderPacketAccount(packet: Buffer): Promise<{
+  async createAssetForwarderPacketAccount(
+    packet: Buffer,
+    signer: Signer = this.deployer
+  ): Promise<{
     packetAccount: PublicKey;
     packetSeed: Buffer;
   }> {
@@ -524,16 +659,16 @@ export class TestClient {
       .initializePacketAccount(packetSeed, null)
       .accounts({
         packetAccount: packetAccount,
-        signer: this.deployer.publicKey,
+        signer: signer.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .signers([this.deployer])
+      .signers([signer])
       .postInstructions([
         await this.asset_forwarder_program.methods
           .appendPacketAccount(packetSeed, packet)
           .accounts({
             packetAccount: packetAccount,
-            signer: this.deployer.publicKey,
+            signer: signer.publicKey,
           })
           .instruction(),
       ])

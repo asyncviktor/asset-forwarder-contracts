@@ -54,6 +54,8 @@ pub enum AssetForwarderError {
     WrongRole,
     #[msg("wrong request sender (wrong router middleware address)")]
     WrongRequestSender,
+    #[msg("only account manager")]
+    OnlyAccountManager,
 }
 
 #[error_code]

@@ -102,7 +102,7 @@ pub(crate) fn attach_i_relay_message(
     }; 
     if sinit {
         // once blocked here can't modify the packet details from public update and append fn 
-        packet_account.block();
+        packet_account.block(2);
         packet_account.set_creator(ctx.accounts.signer.key());
     }
     let mut output = vec![0u8; 32 + packet.len()];

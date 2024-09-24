@@ -43,10 +43,11 @@ pub(crate) fn handle(
 ) -> Result<u128> {
     _is_in_limit(deposit_data.amount)?;
     let af_account = &mut ctx.accounts.asset_forwarder_account;
-    let packet_account = &ctx.accounts.packet_account.load()?;
+    let packet_account = &mut ctx.accounts.packet_account.load_mut()?;
     if packet_account.get_creator() != ctx.accounts.depositor.key() {
         return Err(AssetForwarderError::OnlyCreator.into());
     }
+    packet_account.block(1);
     let mint = &ctx.accounts.mint;
     let mut src_token: [u8; 64] = [0; 64];
     if mint.is_none() {
