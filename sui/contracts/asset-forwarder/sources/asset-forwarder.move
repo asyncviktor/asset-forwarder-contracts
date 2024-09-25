@@ -21,6 +21,7 @@ module asset_forwarder::asset_forwarder {
     const ERR_INSUFFICIENT_BALANCE: u64 = 4;
     const ERR_NOT_IN_LIMIT: u64 = 5;
     const ERR_UNKNOWN_ROLE: u64 = 6;
+    const ERR_ONLY_CREATOR: u64 = 7;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  AdminCap | ResourceSetterCap | PauseCap
@@ -45,6 +46,7 @@ module asset_forwarder::asset_forwarder {
     #[allow(lint(coin_field))]
     public struct IRelayMessageArgsWithCoin<phantom T> has key, store {
         id: UID,
+        creator: address,
         message_hash: vector<u8>,
         forwarder: address,
         deposit_id: u256,
@@ -328,12 +330,12 @@ module asset_forwarder::asset_forwarder {
             object::uid_to_bytes(&self.id)
         );
         assert!(!table::contains(&self.execute_record, message_hash), ERR_ALREADY_EXECUTED);
-        table::add(&mut self.execute_record, message_hash, true);
         let (_mh_module_address, mh_object_id) = helper::get_handler_info(&recipient);
 
         //NOTE: USER Just Cann't Receive This Object And Take Coin, Instead They Have To Destroy By Calling get_handler_message_args
         let iargs = IRelayMessageArgsWithCoin {
             id: object::new(ctx),
+            creator: tx_context::sender(ctx),
             message_hash,
             forwarder: tx_context::sender(ctx),
             deposit_id,
@@ -354,6 +356,7 @@ module asset_forwarder::asset_forwarder {
         when_not_paused(self);
         let IRelayMessageArgsWithCoin {
             id,
+            creator: _,
             message_hash,
             forwarder,
             deposit_id,
@@ -377,6 +380,9 @@ module asset_forwarder::asset_forwarder {
         (iargs, coin, dest_token, packet)
     }
 
+   /**
+    * @dev dapp can execute this fn only once for a given i_relay_with_message
+    */
     public fun executed_i_relay_message(
         self: &mut AssetForwarder,
         iargs: IRelayMessageArgsWithoutCoin,
@@ -396,6 +402,8 @@ module asset_forwarder::asset_forwarder {
             forwarder_router_address,
         } = iargs;
         id.delete();
+        assert!(!table::contains(&self.execute_record, message_hash), ERR_ALREADY_EXECUTED);
+        table::add(&mut self.execute_record, message_hash, true);
         events::emit_funds_paid_with_message_event(
             message_hash,
             forwarder,
@@ -524,8 +532,39 @@ module asset_forwarder::asset_forwarder {
         id.delete()
     }
 
+     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Object Fn
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    ///  Setters
+
+    /**
+    * @dev Allows the forwarder to delete a message object and retrieve the stored coins.
+    * A malicious forwarder could block the destination transfer by calling `i_relay_message` 
+    * without executing the intended logic on the dApp contract.
+    * 
+    * Additionally, if one forwarder has already relayed a message, another forwarder could 
+    * delete the message after the relay has been initiated.
+    */
+    public entry fun delete_i_relay_message_args<T>(self: &AssetForwarder, iargs: IRelayMessageArgsWithCoin<T>,  ctx: &TxContext) {
+        when_not_paused(self);
+        let IRelayMessageArgsWithCoin {
+            id,
+            creator,
+            message_hash: _,
+            forwarder: _,
+            deposit_id: _,
+            src_chain_id: _,
+            dest_token:_,
+            packet: _,
+            forwarder_router_address: _,
+            coin,
+        } = iargs;
+        id.delete();
+        assert!(creator == tx_context::sender(ctx), ERR_ONLY_CREATOR);
+        transfer::public_transfer(coin,creator)
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///  Getters
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     
     public entry fun get_contract_balance<T>(self: &AssetForwarder): u64 {
