@@ -28,17 +28,10 @@ pub struct FundsDepositedEventLog {
     pub dest_chain_id: String,
     pub dest_amount: U128,
     pub deposit_id: U128,
-    pub src_token: String,
-    pub recipient: String,
-    pub refund_recipient: String,
-    pub dest_token: String,
-}
-
-#[derive(Event, Serialize, Deserialize, Debug)]
-pub struct FundsPaidEventLog {
-    pub message_hash: Bytes,
-    pub forwarder: String,
-    pub nonce: U128,
+    pub src_token: Bytes,
+    pub recipient: Bytes,
+    pub refund_recipient: Bytes,
+    pub dest_token: Bytes,
 }
 
 #[derive(Event, Serialize, Deserialize, Debug)]
@@ -48,23 +41,35 @@ pub struct FundsDepositedWithMessageEventLog {
     pub dest_chain_id: String,
     pub dest_amount: U128,
     pub deposit_id: U128,
-    pub src_token: String,
-    pub recipient: String,
-    pub refund_recipient: String,
-    pub dest_token: String,
+    pub src_token: Bytes,
+    pub recipient: Bytes,
+    pub refund_recipient: Bytes,
+    pub dest_token: Bytes,
     pub message: String,
 }
 
 #[derive(Event, Serialize, Deserialize, Debug)]
-pub struct FundsPaidWithMessageEventLog {
-    pub message_hash: Bytes32,
+pub struct FundsPaidEventLog {
+    pub message_hash: Bytes,
     pub forwarder: String,
     pub nonce: U128,
     pub deposit_id: U128,
-    pub exec_flag: bool,
-    pub exec_data: Vec<u8>,
     pub src_chain_id: Bytes32,
-    pub dest_token: String,
+    pub dest_token: Bytes,
+    pub dest_amount: U128,
+    pub forwarder_router_address: String,
+}
+
+#[derive(Event, Serialize, Deserialize, Debug)]
+pub struct FundsPaidWithMessageEventLog {
+    pub message_hash: Bytes,
+    pub forwarder: String,
+    pub nonce: U128,
+    pub deposit_id: U128,
+    // pub exec_flag: bool,
+    // pub exec_data: Vec<u8>,
+    pub src_chain_id: Bytes32,
+    pub dest_token: Bytes,
     pub dest_amount: U128,
     pub forwarder_router_address: String,
 }

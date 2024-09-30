@@ -161,30 +161,31 @@ pub extern "C" fn i_deposit() {
     let new_nonce = current_nonce + U256::one();
     storage::write(deposit_nonce_uref, new_nonce);
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
+    let recipient = recipient.into_bytes().unwrap();
+    let refund_recipient = refund_recipient.into_bytes().unwrap();
+    let src_token = src_token_hash.into_bytes().unwrap();
+    let dest_token = dest_token.into_bytes().unwrap();
 
     let transfer_from_args = runtime_args! {
         "owner" => sender,
-        "recipient" => recipient,
+        "recipient" => recipient.clone(),
         "amount" => amount,
     };
 
-    let _ = runtime::call_contract::<()>(
-        src_token_hash.into(),
-        TRANSFER_FROM_ENTRYPOINT,
-        transfer_from_args,
-    );
+    let _ =
+        runtime::call_contract::<()>(src_token_hash, TRANSFER_FROM_ENTRYPOINT, transfer_from_args);
 
-    events::record_event_dictionary(events::Event::FundsDepositedEventLog(
+    events::emit_event(events::Event::FundsDepositedEventLog(
         FundsDepositedEventLog {
             partner_id,
             amount,
             dest_chain_id,
             dest_amount,
             deposit_id: deposit_nonce,
-            src_token: src_token_hash.to_string(),
-            recipient: recipient.to_string(),
-            refund_recipient: refund_recipient.to_string(),
-            dest_token: dest_token.to_string(),
+            src_token,
+            recipient,
+            refund_recipient,
+            dest_token,
         },
     ))
 }
@@ -222,10 +223,14 @@ pub extern "C" fn i_deposit_with_message() {
     let deposit_nonce = get_stored_value(constants::DEPOSIT_NONCE_KEY);
 
     let message_string = String::from_utf8_lossy(&message).into_owned();
+    let recipient = recipient.into_bytes().unwrap();
+    let refund_recipient = refund_recipient.into_bytes().unwrap();
+    let src_token = src_token_hash.into_bytes().unwrap();
+    let dest_token = dest_token.into_bytes().unwrap();
 
     let transfer_from_args = runtime_args! {
         "owner" => sender,
-        "recipient" => recipient,
+        "recipient" => recipient.clone(),
         "amount" => amount,
     };
 
@@ -235,17 +240,17 @@ pub extern "C" fn i_deposit_with_message() {
         transfer_from_args,
     );
 
-    events::record_event_dictionary(events::Event::FundsDepositedWithMessageEventLog(
+    events::emit_event(events::Event::FundsDepositedWithMessageEventLog(
         FundsDepositedWithMessageEventLog {
             partner_id,
             amount,
             dest_chain_id,
             dest_amount,
             deposit_id: deposit_nonce,
-            src_token: src_token_hash.to_string(),
-            recipient: recipient.to_string(),
-            refund_recipient: refund_recipient.to_string(),
-            dest_token: dest_token.to_string(),
+            src_token,
+            recipient,
+            refund_recipient,
+            dest_token,
             message: message_string,
         },
     ))
@@ -260,6 +265,8 @@ pub extern "C" fn i_relay() {
         .into_entity_hash()
         .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
     let recipient: Key = runtime::get_named_arg("recipient");
+    let forwarder_router_address = runtime::get_named_arg("forwarder_router_address");
+
     let sender = contract::utils::get_immediate_caller_address()
         .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
 
@@ -322,10 +329,15 @@ pub extern "C" fn i_relay() {
     storage::write(deposit_nonce_uref, new_nonce);
 
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-    events::record_event_dictionary(events::Event::FundsPaidEventLog(FundsPaidEventLog {
+    events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
         message_hash: message,
         forwarder: runtime::get_caller().to_string(),
         nonce: deposit_nonce,
+        deposit_id,
+        src_chain_id,
+        dest_token: dest_token_hash.into_bytes().unwrap(),
+        dest_amount: amount,
+        forwarder_router_address,
     }))
 }
 
@@ -340,6 +352,7 @@ pub extern "C" fn i_relay_with_message() {
 
     let recipient: Key = runtime::get_named_arg("recipient");
     let message: Bytes = runtime::get_named_arg("message");
+    let forwarder_router_address = runtime::get_named_arg("forwarder_router_address");
     let sender = contract::utils::get_immediate_caller_address()
         .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
 
@@ -403,11 +416,23 @@ pub extern "C" fn i_relay_with_message() {
     storage::write(deposit_nonce_uref, new_nonce);
 
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-    events::record_event_dictionary(events::Event::FundsPaidEventLog(FundsPaidEventLog {
-        message_hash: message.to_vec(),
-        forwarder: runtime::get_caller().to_string(),
-        nonce: deposit_nonce,
-    }))
+    // events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
+    //     message_hash: message.to_vec(),
+    //     forwarder: runtime::get_caller().to_string(),
+    //     nonce: deposit_nonce,
+    // }));
+    events::emit_event(events::Event::FundsPaidWithMessageEventLog(
+        events::FundsPaidWithMessageEventLog {
+            message_hash: message.into_bytes().unwrap(),
+            forwarder: runtime::get_caller().to_string(),
+            nonce: deposit_nonce,
+            deposit_id,
+            src_chain_id,
+            dest_token: dest_token_hash.into_bytes().unwrap(),
+            dest_amount: amount,
+            forwarder_router_address,
+        },
+    ))
 }
 
 pub fn decode_packet(packet_bytes: Bytes) -> (Key, Vec<String>, Vec<U256>) {
@@ -506,6 +531,11 @@ pub fn get_dest_details() -> Option<DestDetails> {
 }
 
 #[no_mangle]
+pub fn init() {
+    events::init_events();
+}
+
+#[no_mangle]
 pub extern "C" fn call() {
     // if runtime::get_key(constants::contract::ACCESS_UREF).is_some() {
     //     runtime::revert(Error::AlreadyDeployed)
@@ -519,9 +549,9 @@ fn install_contract() {
 
     let gateway_contract_key = runtime::get_named_arg::<Key>(constants::ARG_GATEWAY_CONTRACT);
     let gateway_contract_uref = storage::new_uref(gateway_contract_key.clone());
-    //
-    // let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
-    // let token_messenger_uref = storage::new_uref(token_messenger.clone());
+
+    let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
+    let token_messenger_uref = storage::new_uref(token_messenger.clone());
 
     let usdc_address_key = runtime::get_named_arg::<Key>(constants::ARG_USDC_ADDRESS);
     let usdc_address_uref = storage::new_uref(usdc_address_key.clone());

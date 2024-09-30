@@ -86,6 +86,7 @@ pub fn i_relay() -> EntryPoint {
             Parameter::new("deposit_id", CLType::U128),
             Parameter::new("dest_token", CLType::Key),
             Parameter::new("recipient", CLType::Key),
+            Parameter::new("forwarder_router_address", CLType::String),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
@@ -104,6 +105,7 @@ pub fn i_relay_with_message() -> EntryPoint {
             Parameter::new("dest_token", CLType::Key),
             Parameter::new("recipient", CLType::Key),
             Parameter::new("message", bytes_type()),
+            Parameter::new("forwarder_router_address", CLType::String),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
@@ -128,7 +130,7 @@ pub fn i_receive() -> EntryPoint {
 
 pub fn entry_points() -> EntryPoints {
     let mut entry_points = EntryPoints::new();
-    // entry_points.add_entry_point(init());
+    entry_points.add_entry_point(init());
     entry_points.add_entry_point(set_dest_details());
     entry_points.add_entry_point(i_deposit());
     entry_points.add_entry_point(i_deposit_with_message());
