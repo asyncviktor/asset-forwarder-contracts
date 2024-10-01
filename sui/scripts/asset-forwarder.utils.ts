@@ -42,12 +42,12 @@ export async function i_deposit(
   const txb = new TransactionBlock();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
+  if (coin.coinObjectId) coin = coin.coinObjectId;
   txb.moveCall({
     target: `${
       mh_module_address ? mh_module_address : afArgs.mh_module_address
     }::message_handler::i_deposit`,
     arguments: [
-      txb.object(mh_object_id ? mh_object_id : afArgs.mh_object_id),
       txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
       txb.object(coin),
       //  new
@@ -107,12 +107,12 @@ export async function i_deposit_message(
   const txb = new TransactionBlock();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
+  if (coin.coinObjectId) coin = coin.coinObjectId;
   txb.moveCall({
     target: `${
       mh_module_address ? mh_module_address : afArgs.mh_module_address
     }::message_handler::i_deposit_message`,
     arguments: [
-      txb.object(mh_object_id ? mh_object_id : afArgs.mh_object_id),
       txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
       txb.object(coin),
       //  new
@@ -166,6 +166,7 @@ export async function i_relay(
   const txb = new TransactionBlock();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
+  if (coin.coinObjectId) coin = coin.coinObjectId;
   txb.moveCall({
     target: `${
       af_module_address ? af_module_address : afArgs.af_module_address
