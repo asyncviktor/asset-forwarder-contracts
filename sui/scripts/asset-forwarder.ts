@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import { parseCommandLineArgs } from "./utils";
 import {
   i_deposit,
+  i_deposit_info,
   i_deposit_message,
   i_receive,
   i_relay,
@@ -63,6 +64,10 @@ export async function ifn() {
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_relay_message" --net testnet
       case "i_relay_message":
         await i_relay_message(keypair, client);
+        break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_deposit_info" --net testnet
+      case "i_deposit_info":
+        await i_deposit_info(keypair, client);
         break;
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_receive" --net testnet
       case "i_receive":

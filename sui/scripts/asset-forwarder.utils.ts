@@ -278,3 +278,66 @@ function getHandlerInfo(hex64Str: string): {
     module_object: ethers.toQuantity(bytes.slice(32)),
   };
 }
+
+export async function i_deposit_info(
+  signer: typeof Ed25519Keypair,
+  client: SuiClient
+) {
+  let {
+    af_module_address,
+    af_object_id,
+    mh_module_address,
+    mh_object_id,
+    coin_type,
+  } = parseCommandLineArgs();
+  const args: any = afArgs["i_deposit_info"];
+  coin_type = coin_type ? coin_type : args.coin_type;
+  let target = mh_module_address ? mh_module_address : afArgs.mh_module_address;
+  let txb = new TransactionBlock();
+  const farguments: any[] = [
+    //TODO: removed mh_object with lastest mh contract
+    txb.object(mh_object_id ? mh_object_id : afArgs.mh_object_id),
+    txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
+  ];
+  const typeArguments = [];
+  if (args.withdraw) {
+    target = target + "::message_handler::i_deposit_info_withdraw";
+  } else {
+    target = target + "::message_handler::i_deposit_info_fee";
+    typeArguments.push(args.coin_type);
+
+    const coins = await client.getCoins({
+      coinType: coin_type,
+      owner: signer.getPublicKey().toSuiAddress(),
+      limit: 1000,
+    });
+    // find specific >= args.fee_amount
+    let nearestCoin: CoinStruct = null; // just >= args.amoun
+    for (let idx = 0; idx < coins.data.length; idx++) {
+      if (Number(coins.data[idx].balance) >= Number(args.fee_amount)) {
+        if (!nearestCoin) nearestCoin = coins.data[idx];
+        else if (Number(coins.data[idx].balance) < Number(nearestCoin.balance))
+          nearestCoin = coins.data[idx];
+      }
+      if (Number(coins.data[idx].balance) == Number(args.fee_amount)) break;
+    }
+    let coinId: string = nearestCoin.coinObjectId;
+    if (!nearestCoin) throw new Error("Unhandled for merging token!!");
+
+    if (nearestCoin && Number(nearestCoin.balance) > Number(args.fee_amount))
+      //@ts-ignore
+      coinId = txb.splitCoins(nearestCoin.coinObjectId, [args.fee_amount]);
+
+    farguments.push(txb.object(coinId));
+  }
+  farguments.push(txb.pure.u256(args.deposit_id));
+
+  txb.moveCall({
+    target,
+    arguments: farguments,
+    typeArguments,
+  });
+  let result = await signAndSendTx(client, txb, signer);
+  console.log("IDepositInfo Completed With Digest: ", result.digest);
+  console.log("IDepositInfoEvent: ", result.events[0].parsedJson);
+}
