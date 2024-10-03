@@ -65,10 +65,14 @@ export async function ifn() {
       case "i_deposit_info":
         await i_deposit_info(client);
         break;
-      case "grant-role":
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "grant_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin true --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "grant_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin false --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
+      case "grant_role":
         await grantRole(client);
         break;
-      case "revoke-role":
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "revoke_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin true --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "revoke_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin false --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
+      case "revoke_role":
         await revokeRole(client);
         break;
     }

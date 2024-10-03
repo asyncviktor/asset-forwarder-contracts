@@ -50,6 +50,8 @@ pub enum AssetForwarderError {
     WrongAccountInfo,
     #[msg("already copied")]
     AlreadyCopied,
+    #[msg("already blocked")]
+    AlreadyBlocked,
     #[msg("wrong error being passed")]
     WrongRole,
     #[msg("wrong request sender (wrong router middleware address)")]

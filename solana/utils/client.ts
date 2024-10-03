@@ -39,8 +39,11 @@ import { assert } from "chai";
 import { ethers } from "ethers";
 import { getEvent, readEvents } from "../tests/test-utils/utils";
 import {
+  ADMIN_SEED,
   AssetForwarderPdas,
   CLAIM_MSG_HASH_SEED_PREFIX,
+  DEFAULT_ROLE_ADMIN,
+  DEFAULT_ROLE_ADMIN_SEED,
   I_RELAY_EXECUTION_SEED_PREFIX,
   MessageHandlerPdas,
   MulticallInstruction,
@@ -76,6 +79,7 @@ export class ArgsClient {
   messageHandlerDeployerRoleAccount: RoleAccountPdas;
   assetForwarderDeployerRoleAccount: RoleAccountPdas;
   deployer: Signer;
+  defaultAdminRole: PublicKey;
 
   constructor(
     provider: anchor.Provider,
@@ -86,6 +90,11 @@ export class ArgsClient {
   ) {
     this.deployer = deployer;
     this.provider = provider;
+    [this.defaultAdminRole] = anchor.web3.PublicKey.findProgramAddressSync(
+      [DEFAULT_ROLE_ADMIN_SEED, this.deployer.publicKey.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+
     if (assetForwarderProgramId) {
       this.assetForwarderInstance = new anchor.Program(
         this.asset_forwarder_program.idl,
@@ -548,6 +557,176 @@ export class Client extends ArgsClient {
       TOKEN_2022_PROGRAM_ID
     );
     return new anchor.BN(associateAccount.amount.toString());
+  }
+
+  async grantAdminRole(
+    role: string,
+    granteeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    roleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        granteeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantAdminRole(role, granteeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.defaultAdminRole,
+          granteeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      roleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
+
+  async revokeAdminRole(
+    role: string,
+    revokeeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        revokeeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeAdminRole(role, revokeeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.defaultAdminRole,
+          revokeeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
+
+  async grantRole(
+    role: string,
+    granteeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    granteeRoleAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const granteeRoleAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), granteeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantRole(role, granteeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          granteeRoleAccount: granteeRoleAcc[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      granteeRoleAcc: {
+        account: granteeRoleAcc[0],
+        bump: granteeRoleAcc[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
+  }
+
+  async revokeRole(
+    role: string,
+    revokeeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const revokeeRoleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), revokeeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeRole(role, revokeeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          revokeeRoleAccount: revokeeRoleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: revokeeRoleAccount[0],
+        bump: revokeeRoleAccount[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
   }
 
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

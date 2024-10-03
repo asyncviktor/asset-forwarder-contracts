@@ -47,6 +47,9 @@ pub(crate) fn handle(
     if packet_account.get_creator() != ctx.accounts.depositor.key() {
         return Err(AssetForwarderError::OnlyCreator.into());
     }
+    if packet_account.is_block() {
+        return Err(AssetForwarderError::AlreadyBlocked.into());
+    }
     packet_account.block(1);
     let mint = &ctx.accounts.mint;
     let mut src_token: [u8; 64] = [0; 64];
