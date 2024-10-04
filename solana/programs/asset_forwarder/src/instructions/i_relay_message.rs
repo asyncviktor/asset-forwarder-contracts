@@ -137,7 +137,7 @@ pub struct CompleteIRelayMessage<'info> {
         close = depositor
     )]
     pub i_relay_message_execution: AccountLoader<'info, IRelayMessageExecution>,
-    ///CHECK: _
+    /// CHECK: _
     #[account(
         mut, 
         seeds = [PACKET_SEED_PREFIX, &packet_seed], 
@@ -151,8 +151,9 @@ pub struct CompleteIRelayMessage<'info> {
     pub msg_hash_account: Box<Account<'info, EmptyAccount>>,
     #[account(mut)]
     pub depositor: Signer<'info>,
+    /// CHECK: can be system owened or program owned
     #[account(mut)]
-    pub recipient: SystemAccount<'info>,
+    pub recipient: UncheckedAccount<'info>,
     /// CHECK: Each dapp account can be different storage structure
     #[account(mut)]
     pub handler_account: UncheckedAccount<'info>,

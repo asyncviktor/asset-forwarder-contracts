@@ -32,6 +32,7 @@ import {
   Account,
   createMintToInstruction,
   createRevokeInstruction,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import type { TokenMetadata } from "@solana/spl-token-metadata";
 import { createInitializeInstruction, pack } from "@solana/spl-token-metadata";
@@ -799,6 +800,14 @@ export class Client extends ArgsClient {
     );
   }
 
+  getAssociatedTokenAccount(
+    mint: PublicKey,
+    owner: PublicKey,
+    programId: PublicKey = TOKEN_2022_PROGRAM_ID
+  ): PublicKey {
+    return getAssociatedTokenAddressSync(mint, owner, true, programId);
+  }
+
   async getEventByName(signature: string, program: Program, eventName: string) {
     const events = await readEvents(this.provider.connection, signature, [
       program,
@@ -1044,6 +1053,128 @@ export class Client extends ArgsClient {
     };
   }
 
+  async rescue(
+    srcToken: PublicKey,
+    amount: anchor.BN,
+    recipient: PublicKey,
+    programId: PublicKey = TOKEN_PROGRAM_ID,
+    decimals?: number | null
+  ): Promise<string> {
+    const isNative = new PublicKey(0).toString() == srcToken.toString();
+    return await sendAndConfirmTransaction(
+      this.provider.connection,
+      new Transaction().add(
+        await this.assetForwarderInstance.methods
+          .rescue(amount, decimals)
+          .accounts({
+            assetForwarderAccount:
+              this.assetForwarderPdas.assetForwarderAccount.account,
+            signer: this.deployer.publicKey,
+            recipient,
+            recipientAssociateToken: !isNative
+              ? this.getAssociatedTokenAccount(srcToken, recipient, programId)
+              : null,
+            assetForwarderAssociateToken: !isNative
+              ? (
+                  await this.getOrCreateAssociatedTokenAccount(
+                    srcToken,
+                    this.assetForwarderPdas.assetForwarderAccount.account
+                  )
+                ).address
+              : null,
+            mint: !isNative ? srcToken : null,
+            tokenProgram: !isNative ? TOKEN_2022_PROGRAM_ID : null,
+            defaultAdminAcc: this.defaultAdminRole,
+            associatedTokenProgram: !isNative
+              ? ASSOCIATED_TOKEN_PROGRAM_ID
+              : null,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction()
+      ),
+      [this.deployer],
+      {
+        "commitment": "confirmed",
+      }
+    );
+  }
+
+  async pauseOrUnpause(pause: boolean = true): Promise<string> {
+    let instruction: TransactionInstruction;
+    const [roleAdminAcc] = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode("PAUSER"),
+        ADMIN_SEED,
+        this.deployer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const [roleAcc] = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode("PAUSER"),
+        this.deployer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    let idx = 0;
+    // check if default role exist
+    try {
+      await this.provider.connection.getAccountInfo(this.defaultAdminRole, {
+        "commitment": "confirmed",
+      });
+    } catch (error) {
+      idx = 1;
+      try {
+        await this.provider.connection.getAccountInfo(roleAdminAcc, {
+          "commitment": "confirmed",
+        });
+      } catch (error) {
+        idx = 2;
+        try {
+          await this.provider.connection.getAccountInfo(roleAcc, {
+            "commitment": "confirmed",
+          });
+        } catch (error) {
+          throw new Error("Not Authorized");
+        }
+      }
+    }
+    if (pause)
+      instruction = await this.assetForwarderInstance.methods
+        .pause()
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          signer: this.deployer.publicKey,
+          pauserAcc: idx == 2 ? roleAcc : null,
+          pauserRoleAdminAcc: idx == 1 ? roleAdminAcc : null,
+          defaultAdminAcc: idx == 0 ? this.defaultAdminRole : null,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction();
+    else
+      instruction = await this.assetForwarderInstance.methods
+        .unpause()
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          signer: this.deployer.publicKey,
+          pauserAcc: null,
+          pauserRoleAdminAcc: null,
+          defaultAdminAcc: this.defaultAdminRole,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction();
+    return await sendAndConfirmTransaction(
+      this.provider.connection,
+      new Transaction().add(instruction),
+      [this.deployer],
+      {
+        "commitment": "confirmed",
+      }
+    );
+  }
+
   async iRelayMessage(
     relayData: any,
     remainingAccounts: any[],
@@ -1120,6 +1251,8 @@ export class Client extends ArgsClient {
               this.assetForwarderPdas.assetForwarderAccount.account,
             iRelayMessageExecution: iRelayMessageExecutionAccount,
             packetAccount,
+            signer: this.deployer.publicKey,
+            systemProgram: SystemProgram.programId,
           })
           .instruction()
       );
@@ -1145,6 +1278,14 @@ export class Client extends ArgsClient {
               ).address
             : null,
           recipient: relayData.recipient,
+          recipientAssociateToken: !isNative
+            ? (
+                await this.getOrCreateAssociatedTokenAccount(
+                  relayData.dstToken,
+                  relayData.recipient
+                )
+              ).address
+            : null,
           handlerProgram: this.messageHandlerInstance.programId,
           handlerAccount: this.messageHandlerPdas.messageHandlerAccount.account,
           mint: !isNative ? relayData.dstToken : null,
@@ -1184,24 +1325,6 @@ export class Client extends ArgsClient {
         }
       }
     }
-
-    await sendAndConfirmTransaction(
-      this.provider.connection,
-      new Transaction()
-        .add(
-          await this.deletePacketAccountInstruction(packetSeed, packetAccount)
-        )
-        .add(
-          await this.deleteIRelayMessageExecutionInstruction(
-            iRelayMessageExecutionSeed,
-            iRelayMessageExecutionAccount
-          )
-        ),
-      [this.deployer],
-      {
-        commitment: "confirmed",
-      }
-    );
 
     return {
       signature: sigs,

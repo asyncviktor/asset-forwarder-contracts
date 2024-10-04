@@ -115,7 +115,7 @@ export async function i_relay(client: Client) {
       )
     ),
     new PublicKey(args.dst_token),
-    args.forwarder_router_address
+    args.forwarder_evm_address
   );
   console.log("FundPaid Completed With Signature: ", signature);
   console.log("FundPaidEvent: ", iRelayEvent);
@@ -136,12 +136,7 @@ export async function i_relay_message(client: Client) {
   const relayMessageData = {
     handlerProgram: client.messageHandlerInstance.programId,
     handlerAccount: client.messageHandlerPdas.messageHandlerAccount.account,
-    recipient: (
-      await client.getOrCreateAssociatedTokenAccount(
-        new PublicKey(args.dst_token),
-        client.messageHandlerInstance.programId
-      )
-    ).address,
+    recipient: client.messageHandlerPdas.messageHandlerAccount.account,
     dstToken: new PublicKey(args.dst_token),
     amount: new anchor.BN(args.amount),
     srcChainId: Array.from(ethers.getBytes(args.src_chain_id)),
@@ -164,7 +159,7 @@ export async function i_relay_message(client: Client) {
   const { signature, fundsPaidWithMessageEvent } = await client.iRelayMessage(
     relayMessageData,
     remainingAccounts,
-    args.forwarder_router_address,
+    args.forwarder_evm_address,
     Array.from(ethers.getBytes(args.message))
   );
   console.log("FundPaidMessage Completed With Signature: ", signature);
@@ -194,6 +189,44 @@ export async function i_deposit_info(client: Client) {
     txReceipt.slot
   );
   console.log("DepositInfoUpdateEvent: ", depositInfoUpdateEvent);
+}
+
+export async function rescue(client: Client) {
+  let { program_id } = parseCommandLineArgs();
+  const args: any = afArgs["rescue"];
+  client = client.connect({
+    assetForwarderProgramId: program_id
+      ? new PublicKey(program_id)
+      : new PublicKey(afArgs.assetForwarder),
+  });
+  const signature = await client.rescue(
+    new PublicKey(args.token),
+    new anchor.BN(args.amount),
+    new PublicKey(args.recipient ? args.recipient : client.deployer.publicKey),
+    new PublicKey(args.programId),
+    args.decimals ? Number(args.decimals) : null
+  );
+  const txReceipt = await client.getTranactionReceipt(signature);
+  console.log("Rescued With: ", signature, ", Slot: ", txReceipt.slot);
+}
+
+export async function pauseOrUnpause(client: Client) {
+  let { program_id, pause } = parseCommandLineArgs();
+  const args: any = afArgs["rescue"];
+  client = client.connect({
+    assetForwarderProgramId: program_id
+      ? new PublicKey(program_id)
+      : new PublicKey(afArgs.assetForwarder),
+  });
+  const signature = await client.pauseOrUnpause(getBoolean(pause));
+  const txReceipt = await client.getTranactionReceipt(signature);
+  console.log(
+    `${getBoolean(pause) ? "Paused" : "UnPaused"}`,
+    " With: ",
+    signature,
+    ", Slot: ",
+    txReceipt.slot
+  );
 }
 
 export async function grantRole(client: Client) {

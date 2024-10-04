@@ -6,6 +6,8 @@ import {
   i_deposit_message,
   i_relay,
   i_relay_message,
+  pauseOrUnpause,
+  rescue,
   revokeRole,
 } from "./asset-forwarder.utils";
 import * as anchor from "@coral-xyz/anchor";
@@ -71,9 +73,16 @@ export async function ifn() {
         await grantRole(client);
         break;
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "revoke_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin true --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
-      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "revoke_role" --net solana-devnet --role "ACCOUNT_MANAGER" --admin false --grantee_pub_key AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N
       case "revoke_role":
         await revokeRole(client);
+        break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "rescue" --net solana-devnet
+      case "rescue":
+        await rescue(client);
+        break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "pause_or_unpause" --net solana-devnet --pause true
+      case "pause_or_unpause":
+        await pauseOrUnpause(client);
         break;
     }
     process.exit(1);
