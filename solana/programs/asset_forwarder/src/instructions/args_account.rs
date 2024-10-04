@@ -8,14 +8,12 @@ use anchor_lang::prelude::*;
 pub struct InitializePacketAccount<'info> {
     ///CHECK: don't load complete data
     #[account(
-        init, 
-        payer=signer, 
+        mut, 
         seeds=[
             PACKET_SEED_PREFIX,
             &seed
         ], 
         bump, 
-        space=PacketAccount::MIN_SIZE 
     )]
     pub packet_account: UncheckedAccount<'info>,
     #[account(mut)]
@@ -25,14 +23,19 @@ pub struct InitializePacketAccount<'info> {
 
 pub(crate) fn initialize_packet_account(
     ctx: Context<InitializePacketAccount>,
-    _seed: Vec<u8>,
+    seed: Vec<u8>,
     packet: Option<Vec<u8>>,
 ) -> Result<()> {
     let packet_account = &mut ctx.accounts.packet_account;
     let mut packet_data = PacketAccount {
         data: &mut packet_account.to_account_info()
     };
-    packet_data.init()?;
+    packet_data.init(
+        ctx.bumps.packet_account,
+        &seed,
+        ctx.accounts.signer.to_account_info(),
+        ctx.accounts.system_program.to_account_info()
+    )?;
     packet_data.set_creator(ctx.accounts.signer.key())?;
     if packet.is_some() {
         packet_data.append_packet(

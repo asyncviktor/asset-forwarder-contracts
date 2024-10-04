@@ -1,5 +1,6 @@
 use crate::{
     AssetForwarderError, IRelayMessageExecution, PacketAccount, _internal::_realloc_packet_account,
+    PACKET_SEED_PREFIX,
 };
 use anchor_lang::prelude::*;
 
@@ -71,7 +72,26 @@ impl<'a, 'info: 'a> PacketAccount<'a, 'info> {
     const DISCRIMINATOR: [u8; 8] = [119, 75, 138, 68, 18, 124, 83, 123];
     const PACKET_OFFSET: usize = 41;
 
-    pub(crate) fn init(&mut self) -> Result<()> {
+    pub(crate) fn init(
+        &mut self,
+        self_bump: u8,
+        packet_seed: &Vec<u8>,
+        payer: AccountInfo<'info>,
+        system_program: AccountInfo<'info>,
+    ) -> Result<()> {
+        anchor_lang::system_program::create_account(
+            CpiContext::<anchor_lang::system_program::CreateAccount>::new_with_signer(
+                system_program.to_account_info(),
+                anchor_lang::system_program::CreateAccount {
+                    from: payer.to_account_info(),
+                    to: self.data.to_account_info(),
+                },
+                &[&[PACKET_SEED_PREFIX, packet_seed, &[self_bump]]],
+            ),
+            Rent::get()?.minimum_balance(Self::MIN_SIZE),
+            Self::MIN_SIZE as u64,
+            &crate::ID,
+        )?;
         self.data.try_borrow_mut_data()?[0..8].copy_from_slice(&Self::DISCRIMINATOR);
         Ok(())
     }

@@ -66,14 +66,12 @@ pub struct IRelayMessageAttachPacket<'info> {
     pub i_relay_message_execution: AccountLoader<'info, IRelayMessageExecution>,
     /// CHECK: loading not required
     #[account(
-        init_if_needed, 
-        payer = signer, 
+        mut, 
         seeds = [
             PACKET_SEED_PREFIX,
             &packet_seed
         ], 
         bump, 
-        space = PacketAccount::MIN_SIZE
     )]
     pub packet_account: UncheckedAccount<'info>,
     #[account(mut)]
@@ -84,33 +82,30 @@ pub struct IRelayMessageAttachPacket<'info> {
 pub(crate) fn attach_i_relay_message(
     ctx: Context<IRelayMessageAttachPacket>,
     _i_relay_message_execution_seed: Vec<u8>,
-    _packet_seed: Vec<u8>,
+    packet_seed: Vec<u8>,
     packet: Vec<u8>,
 ) -> Result<()> {
     let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution.load_mut()?;
     let packet_account = &mut ctx.accounts.packet_account;
-    let sinit = if i_relay_message_execution.packet_pub_key == Pubkey::from([0; 32]) {
-        true
-    } else {
-        false
-    };
     let mut packet_data = PacketAccount {
         data: &mut packet_account.to_account_info()
     };
-
-    if sinit {
+    if i_relay_message_execution.packet_pub_key == Pubkey::from([0; 32]) {
         if i_relay_message_execution.creator != ctx.accounts.signer.key() {
             return Err(AssetForwarderError::OnlyCreator.into());
         }
         i_relay_message_execution.packet_pub_key = packet_account.key();
-    } else if i_relay_message_execution.packet_pub_key != packet_account.key() {
-        return Err(AssetForwarderError::WrongAccountInfo.into());
-    }
-    if sinit {
         // once blocked here can't modify the packet details from public update and append fn
-        packet_data.init()?;
+        packet_data.init(
+            ctx.bumps.packet_account,
+            &packet_seed,
+            ctx.accounts.signer.to_account_info(),
+            ctx.accounts.system_program.to_account_info()
+        )?;
         packet_data.set_creator(ctx.accounts.signer.key())?;
         packet_data.block(2)?;
+    } else if i_relay_message_execution.packet_pub_key != packet_account.key() {
+        return Err(AssetForwarderError::WrongAccountInfo.into());
     }
     let mut output = vec![0u8; 32 + packet.len()];
     output[0..32].copy_from_slice(&i_relay_message_execution.msg_hash);

@@ -76,7 +76,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       depositId: new anchor.BN(1),
       decimals: tokenInfo.decimal,
     };
-    const message = [1, 2, 3, 4];
+    const message = new Array(7000).fill(1);
     // const beforeRecipientBalance = await testClient.tokenBalance(
     //   recipientAssociateAccount.address
     // );
@@ -117,22 +117,27 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       }
     );
 
-    await testClient.asset_forwarder_program.methods
-      .attachIRelayMessage(
-        iRelayMessageExecutionSeed,
-        packetSeed,
-        Buffer.from(message)
-      )
-      .accounts({
-        assetForwarderAccount: testClient.assetForwarderAccount,
-        iRelayMessageExecution: iRelayMessageExecutionAccount,
-        packetAccount,
-      })
-      .signers([testClient.deployer])
-      .rpc({
-        commitment: "confirmed",
-      })
-      .catch(console.log);
+    const times = Math.ceil(message.length / 800);
+    for (let idx = 0; idx < times; idx++) {
+      await testClient.asset_forwarder_program.methods
+        .attachIRelayMessage(
+          iRelayMessageExecutionSeed,
+          packetSeed,
+          Buffer.from(
+            message.slice(idx * 800, Math.min((idx + 1) * 800, message.length))
+          )
+        )
+        .accounts({
+          assetForwarderAccount: testClient.assetForwarderAccount,
+          iRelayMessageExecution: iRelayMessageExecutionAccount,
+          packetAccount,
+        })
+        .signers([testClient.deployer])
+        .rpc({
+          commitment: "confirmed",
+        })
+        .catch(console.log);
+    }
 
     const msg_hash = getIRelayMessageMsgHash(
       relayDataMessage.amount.toNumber(),
