@@ -1,6 +1,6 @@
-use crate::constants::{ADMIN, PAUSER, RESOURCE_SETTER, ACCOUNT_MANAGER};
+use crate::constants::{ACCOUNT_MANAGER, ADMIN, PAUSER, RESOURCE_SETTER};
 use crate::state::EmptyAccount;
-use crate::{ AssetForwarderError, DEFAULT_ROLE_ADMIN};
+use crate::{AssetForwarderError, DEFAULT_ROLE_ADMIN};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]

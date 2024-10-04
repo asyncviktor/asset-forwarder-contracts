@@ -2,7 +2,6 @@ use anchor_lang::{
     prelude::*,
     solana_program::{instruction::Instruction, program::invoke},
 };
-use asset_forwarder::PacketAccount;
 
 declare_id!("MuLLdTqUdKztWJ1isGMV92W2QvmEmzs9WTJjhZe4QdK");
 
@@ -33,17 +32,15 @@ pub mod multicall {
         ctx: Context<MulticallWithPacket>,
         offset: Option<u32>,
     ) -> Result<()> {
+        let packet_account_info = &ctx.accounts.packet_account.to_account_info();
         let mut offset = if offset.is_some() {
             offset.unwrap() as usize
         } else {
             33
         };
-        let packet_account = &ctx.accounts.packet_account.load()?;
-        let _ = packet_account.packet_len();
-        offset += 4;
+        let start_offset = offset;
         let ninstructions = u32::from_le_bytes(
-            packet_account
-                .get_packet_slice(offset, offset + 4)
+            _get_packet_slice(packet_account_info, start_offset, offset, offset + 4)?
                 .try_into()
                 .unwrap(),
         ) as usize;
@@ -52,22 +49,19 @@ pub mod multicall {
         let mut current_account_index = 0;
         for _ in 0..ninstructions {
             let program_id = Pubkey::new_from_array(
-                packet_account
-                    .get_packet_slice(offset, offset + 32)
+                _get_packet_slice(packet_account_info, start_offset, offset, offset + 32)?
                     .try_into()
                     .unwrap(),
             );
             offset += 32;
             let to = u32::from_le_bytes(
-                packet_account
-                    .get_packet_slice(offset, offset + 4)
+                _get_packet_slice(packet_account_info, start_offset, offset, offset + 4)?
                     .try_into()
                     .unwrap(),
             ) as usize;
             offset += 4;
             let data_len = u32::from_le_bytes(
-                packet_account
-                    .get_packet_slice(offset, offset + 4)
+                _get_packet_slice(packet_account_info, start_offset, offset, offset + 4)?
                     .try_into()
                     .unwrap(),
             ) as usize;
@@ -76,8 +70,7 @@ pub mod multicall {
             _invoke(
                 &ctx.remaining_accounts[current_account_index..to],
                 program_id,
-                packet_account
-                    .get_packet_slice(offset, offset + data_len)
+                _get_packet_slice(packet_account_info, start_offset, offset, offset + data_len)?
                     .try_into()
                     .unwrap(),
             )?;
@@ -92,8 +85,9 @@ pub struct Multicall {}
 
 #[derive(Accounts)]
 pub struct MulticallWithPacket<'info> {
+    ///CHECK: loading not required
     #[account()]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize)]
@@ -128,4 +122,13 @@ fn _invoke<'info>(
         account_infos,
     )?;
     Ok(())
+}
+
+fn _get_packet_slice<'info>(
+    acc: &AccountInfo<'info>,
+    start_offset: usize,
+    from: usize,
+    to: usize,
+) -> Result<Vec<u8>> {
+    Ok(acc.try_borrow_data()?[start_offset + 4 + from..start_offset + 4 + to].to_vec())
 }

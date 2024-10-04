@@ -24,7 +24,7 @@ solana_security_txt::security_txt! {
     contacts: "",
     policy: "",
     preferred_languages: "en",
-    auditors: ""
+    auditors: "Oak Security"
 }
 
 pub use constants::*;

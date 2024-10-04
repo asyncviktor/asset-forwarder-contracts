@@ -656,22 +656,13 @@ export class TestClient {
       this.asset_forwarder_program.programId
     );
     await this.asset_forwarder_program.methods
-      .initializePacketAccount(packetSeed, null)
+      .initializePacketAccount(packetSeed, packet)
       .accounts({
         packetAccount: packetAccount,
         signer: signer.publicKey,
         systemProgram: SystemProgram.programId,
       })
       .signers([signer])
-      .postInstructions([
-        await this.asset_forwarder_program.methods
-          .appendPacketAccount(packetSeed, packet)
-          .accounts({
-            packetAccount: packetAccount,
-            signer: signer.publicKey,
-          })
-          .instruction(),
-      ])
       .rpc({
         commitment: "confirmed",
       });

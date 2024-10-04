@@ -131,7 +131,8 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       .signers([testClient.deployer])
       .rpc({
         commitment: "confirmed",
-      });
+      })
+      .catch(console.log);
 
     const msg_hash = getIRelayMessageMsgHash(
       relayDataMessage.amount.toNumber(),

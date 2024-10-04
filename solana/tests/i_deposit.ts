@@ -12,11 +12,6 @@ import {
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
 
-const CHAIN_ID = "CHAIN_ID";
-const ROUTER_MIDDLEWARE_ADDR = "ROUTER_MIDDLEWARE_ADDR";
-const MAX_APPROVAL = new anchor.BN("100000000000000000000000000000");
-const USDC_DATA_FEE = new anchor.BN(10000000);
-
 export const iDepositTests = async (testClient: TestClient) => {
   it("i_deposit_from_asset_forwarder", async () => {
     const tokenInfo = testClient.tokens["USDT"];
@@ -83,7 +78,6 @@ export const iDepositTests = async (testClient: TestClient) => {
       beforeBalance.sub(new anchor.BN(depositData.amount)).eq(afterBalance)
     );
   });
-
   it("i_deposit_native_from_asset_forwarder", async () => {
     const beforeBalance = await testClient.provider.connection.getBalance(
       testClient.assetForwarderAccount,

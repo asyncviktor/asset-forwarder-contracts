@@ -1,10 +1,9 @@
+use crate::_internal::{_is_in_limit, _keccak256, _transfer_native_from};
 use crate::{
     AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaidWithMessage,
-    IRelayMessageExecution, PacketAccount, RelayDataMessage, 
-    ASSET_FORWARDER, AUTHORITY, CLAIM_MSG_HASH_SEED_PREFIX,
-    I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX,
+    IRelayMessageExecution, PacketAccount, RelayDataMessage, ASSET_FORWARDER, AUTHORITY,
+    CLAIM_MSG_HASH_SEED_PREFIX, I_RELAY_EXECUTION_SEED_PREFIX, PACKET_SEED_PREFIX,
 };
-use crate::_internal::{_is_in_limit, _keccak256, _transfer_native_from};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_2022::transfer_checked;
@@ -42,12 +41,14 @@ pub(crate) fn i_relay_message<'info>(
     } else {
         0
     };
-    i_relay_message_execution.set_args(relay_data.src_chain_id, relay_data.amount, relay_data.deposit_id);
+    i_relay_message_execution.set_args(
+        relay_data.src_chain_id,
+        relay_data.amount,
+        relay_data.deposit_id,
+    );
     i_relay_message_execution.set_remaining_accounts(ctx.remaining_accounts);
-    i_relay_message_execution.msg_hash = relay_data.get_msg_hash(
-        ctx.program_id,
-        ctx.remaining_accounts,
-    )?;
+    i_relay_message_execution.msg_hash =
+        relay_data.get_msg_hash(ctx.program_id, ctx.remaining_accounts)?;
     i_relay_message_execution.forwarder_router_address = forwarder_evm_address;
     Ok(())
 }
@@ -63,6 +64,7 @@ pub struct IRelayMessageAttachPacket<'info> {
         bump,
     )]
     pub i_relay_message_execution: AccountLoader<'info, IRelayMessageExecution>,
+    /// CHECK: loading not required
     #[account(
         init_if_needed, 
         payer = signer, 
@@ -71,9 +73,9 @@ pub struct IRelayMessageAttachPacket<'info> {
             &packet_seed
         ], 
         bump, 
-        space = PacketAccount::SIZE
+        space = PacketAccount::MIN_SIZE
     )]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
     #[account(mut)]
     pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
@@ -83,34 +85,41 @@ pub(crate) fn attach_i_relay_message(
     ctx: Context<IRelayMessageAttachPacket>,
     _i_relay_message_execution_seed: Vec<u8>,
     _packet_seed: Vec<u8>,
-    packet: Vec<u8> 
+    packet: Vec<u8>,
 ) -> Result<()> {
     let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution.load_mut()?;
-    let packet_account_loader = &mut ctx.accounts.packet_account;
-    let sinit = if i_relay_message_execution.packet_pub_key == Pubkey::from([0;32])  { true } else { false };
-    let mut packet_account = if sinit {
+    let packet_account = &mut ctx.accounts.packet_account;
+    let sinit = if i_relay_message_execution.packet_pub_key == Pubkey::from([0; 32]) {
+        true
+    } else {
+        false
+    };
+    let mut packet_data = PacketAccount {
+        data: &mut packet_account.to_account_info()
+    };
+
+    if sinit {
         if i_relay_message_execution.creator != ctx.accounts.signer.key() {
             return Err(AssetForwarderError::OnlyCreator.into());
         }
-        i_relay_message_execution.packet_pub_key = packet_account_loader.key();
-        packet_account_loader.load_init()?
-    } else {
-        if i_relay_message_execution.packet_pub_key != packet_account_loader.key() {
-                return Err(AssetForwarderError::WrongAccountInfo.into());
-        }
-        packet_account_loader.load_mut()?
-    }; 
+        i_relay_message_execution.packet_pub_key = packet_account.key();
+    } else if i_relay_message_execution.packet_pub_key != packet_account.key() {
+        return Err(AssetForwarderError::WrongAccountInfo.into());
+    }
     if sinit {
-        // once blocked here can't modify the packet details from public update and append fn 
-        packet_account.block(2);
-        packet_account.set_creator(ctx.accounts.signer.key());
+        // once blocked here can't modify the packet details from public update and append fn
+        packet_data.init()?;
+        packet_data.set_creator(ctx.accounts.signer.key())?;
+        packet_data.block(2)?;
     }
     let mut output = vec![0u8; 32 + packet.len()];
     output[0..32].copy_from_slice(&i_relay_message_execution.msg_hash);
-    output[32..].copy_from_slice(
-        &packet,
-    );
-    packet_account.append_packet(packet);
+    output[32..].copy_from_slice(&packet);
+    packet_data.append_packet(
+        packet,
+        ctx.accounts.signer.to_account_info(),
+        ctx.accounts.system_program.to_account_info(),
+    )?;
     i_relay_message_execution.msg_hash = _keccak256(&output);
     Ok(())
 }
@@ -128,13 +137,14 @@ pub struct CompleteIRelayMessage<'info> {
         close = depositor
     )]
     pub i_relay_message_execution: AccountLoader<'info, IRelayMessageExecution>,
+    ///CHECK: _
     #[account(
         mut, 
         seeds = [PACKET_SEED_PREFIX, &packet_seed], 
         bump, 
-        close = depositor
+        // close = depositor
     )]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
     #[account(seeds=[AUTHORITY], bump)]
     pub authority: Box<Account<'info, EmptyAccount>>,
     #[account(init, seeds=[CLAIM_MSG_HASH_SEED_PREFIX, &claim_msg_hash], bump, payer = depositor, space = 8 + EmptyAccount::INIT_SPACE)]
@@ -176,10 +186,15 @@ pub(crate) fn complete_i_relay_message<'info>(
     claim_msg_hash: [u8; 32],
 ) -> Result<()> {
     let i_relay_message_execution = &mut ctx.accounts.i_relay_message_execution.load_mut()?;
+    let packet_account = &mut ctx.accounts.packet_account;
+    let mut packet_data = PacketAccount {
+        data: &mut packet_account.to_account_info()
+    };
+
     if i_relay_message_execution.recipient != ctx.accounts.recipient.key()
         || i_relay_message_execution.handler_account_pub_key != ctx.accounts.handler_account.key()
         || i_relay_message_execution.handler_program_pub_key != ctx.accounts.handler_program.key()
-        || i_relay_message_execution.packet_pub_key != ctx.accounts.packet_account.key()
+        || i_relay_message_execution.packet_pub_key != packet_account.key()
         || i_relay_message_execution.get_remaining_accounts_len() != ctx.remaining_accounts.len()
     {
         return Err(AssetForwarderError::WrongAccountInfo.into());
@@ -198,10 +213,10 @@ pub(crate) fn complete_i_relay_message<'info>(
             ctx.accounts.handler_program.to_account_info(),
             message_handler_interface::cpi::accounts::HandleMessage {
                 message_handler_account: ctx.accounts.handler_account.to_account_info(),
-                packet_account: ctx.accounts.packet_account.to_account_info(),
+                packet_account: packet_account.to_account_info(),
                 af_authority: ctx.accounts.authority.to_account_info(),
-                // mint: token_mint_info, 
-                // token_program: token_program_info, 
+                // mint: token_mint_info,
+                // token_program: token_program_info,
                 system_program: ctx.accounts.system_program.to_account_info(),
             },
             signer_seeds,
@@ -244,13 +259,14 @@ pub(crate) fn complete_i_relay_message<'info>(
             i_relay_message_execution.decimals,
         )?;
         reference = 2;
-        handle_message_ctx.remaining_accounts.extend_from_slice(&[
-            mint.to_account_info(),
-            token_program.to_account_info()
-        ]);
+        handle_message_ctx
+            .remaining_accounts
+            .extend_from_slice(&[mint.to_account_info(), token_program.to_account_info()]);
     }
     asset_forwarder_account.deposit_nonce = asset_forwarder_account.deposit_nonce + 1;
-    handle_message_ctx.remaining_accounts.extend_from_slice(ctx.remaining_accounts);
+    handle_message_ctx
+        .remaining_accounts
+        .extend_from_slice(ctx.remaining_accounts);
     // By Default All Remaining Acoounts Should Be Writable and Not Signer
     for idx in 0..ctx.remaining_accounts.len() {
         if ctx.remaining_accounts[idx].is_signer {
@@ -266,7 +282,7 @@ pub(crate) fn complete_i_relay_message<'info>(
     let res = message_handler_interface::cpi::handle_message(
         handle_message_ctx,
         i_relay_message_execution.amount(),
-        33 // creator[32] + block[1] = 33, [33..37] == packet_length, [37..37+packet_length] == packet_data
+        33, // creator[32] + block[1] = 33, [33..37] == packet_length, [37..37+packet_length] == packet_data
     );
     let mut exec_flag = true;
     let mut exec_data = vec![];
@@ -275,6 +291,7 @@ pub(crate) fn complete_i_relay_message<'info>(
     } else {
         exec_data = res.unwrap().get();
     }
+    packet_data.close(ctx.accounts.depositor.to_account_info())?;
     emit_cpi!(FundsPaidWithMessage {
         message_hash: i_relay_message_execution.msg_hash,
         forwarder: ctx.accounts.depositor.key(),

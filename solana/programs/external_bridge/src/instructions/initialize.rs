@@ -22,7 +22,7 @@ pub fn handler(
     ctx: Context<Initialize>,
     cctp_local_token: Pubkey,
     cctp_program: Pubkey,
-    owner: Pubkey
+    owner: Pubkey,
 ) -> Result<()> {
     if Pubkey::from_str(AUTHORIZED_DEPLOYER).unwrap_or_default() != ctx.accounts.signer.key() {
         return Err(ExternalBridgeError::UnAuthorizedDeployer.into());
