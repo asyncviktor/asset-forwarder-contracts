@@ -201,7 +201,7 @@ export async function rescue(client: Client) {
   });
   const signature = await client.rescue(
     new PublicKey(args.token),
-    new anchor.BN(args.amount),
+    new anchor.BN(args.amount ? args.amount : 0),
     new PublicKey(args.recipient ? args.recipient : client.deployer.publicKey),
     new PublicKey(args.programId),
     args.decimals ? Number(args.decimals) : null

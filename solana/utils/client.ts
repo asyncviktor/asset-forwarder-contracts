@@ -1061,6 +1061,15 @@ export class Client extends ArgsClient {
     decimals?: number | null
   ): Promise<string> {
     const isNative = new PublicKey(0).toString() == srcToken.toString();
+    if (amount.toString() == "0" && !isNative)
+      amount = await this.tokenBalance(
+        this.getAssociatedTokenAccount(
+          srcToken,
+          this.assetForwarderPdas.assetForwarderAccount.account,
+          programId
+        )
+      );
+
     return await sendAndConfirmTransaction(
       this.provider.connection,
       new Transaction().add(
@@ -1075,12 +1084,11 @@ export class Client extends ArgsClient {
               ? this.getAssociatedTokenAccount(srcToken, recipient, programId)
               : null,
             assetForwarderAssociateToken: !isNative
-              ? (
-                  await this.getOrCreateAssociatedTokenAccount(
-                    srcToken,
-                    this.assetForwarderPdas.assetForwarderAccount.account
-                  )
-                ).address
+              ? this.getAssociatedTokenAccount(
+                  srcToken,
+                  this.assetForwarderPdas.assetForwarderAccount.account,
+                  programId
+                )
               : null,
             mint: !isNative ? srcToken : null,
             tokenProgram: !isNative ? TOKEN_2022_PROGRAM_ID : null,
