@@ -9,7 +9,7 @@ import {
   SystemProgram,
   Transaction,
 } from "@solana/web3.js";
-import { parseCommandLineArgs } from "../../utils/utils";
+import { getSigner, parseCommandLineArgs } from "../../utils/utils";
 import { getClustorConfig } from "../../utils/network.config";
 import { getExternalBridgePda } from "./utils";
 import * as fse from "fs-extra";
@@ -18,21 +18,8 @@ require("dotenv").config();
 // export ANCHOR_WALLET="/Users/priyanshu/.config/solana/id.json"
 // ts-node ./scripts/external-bridge/init.ts --program_id 2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az --network "solana-devnet" --args "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU,CCTPiPYPc6AsJuwueEnWgSgucamXDZwBd53dQ11YiKX3,AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N"
 (async () => {
-  let privateKey = process.env.PRIVATE_KEY;
-  let { network, args, program_id, keypair, url } = parseCommandLineArgs();
-  if (keypair)
-    privateKey = ethers.hexlify(Uint8Array.from(await fse.readJson(keypair)));
-  if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
-  const signer = privateKey.startsWith("[")
-    ? Keypair.fromSecretKey(
-        Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
-      )
-    : Keypair.fromSecretKey(
-        ethers.getBytes(
-          privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
-        )
-      );
-
+  let { network, args, program_id, url } = parseCommandLineArgs();
+  const signer = await getSigner();
   const clustorConfig = getClustorConfig(network);
   const provider = anchor.AnchorProvider.local(url ? url : clustorConfig.url);
   anchor.setProvider(provider);

@@ -2,6 +2,7 @@ import * as anchor from "@coral-xyz/anchor";
 import { PublicKey } from "@metaplex-foundation/js";
 import {
   Connection,
+  Keypair,
   Signer,
   SystemProgram,
   Transaction,
@@ -12,6 +13,7 @@ import fs from "fs";
 import { ethers } from "ethers";
 import { AssetForwarder } from "../target/types/asset_forwarder";
 import { MessageHandler } from "../target/types/message_handler";
+require("dotenv").config();
 
 export type Environment = "alpha" | "testnet";
 
@@ -459,12 +461,15 @@ export class DeploymentStore {
   }
 }
 
-export const IRIS_API_URL =
-  process.env.IRIS_API_URL ?? "https://iris-api-sandbox.circle.com";
+export const IRIS_API_URL_DEVNET = "https://iris-api-sandbox.circle.com";
+export const IRIS_API_URL_BETA_MAINNET = "https://iris-api.circle.com/v1";
 export const SOLANA_SRC_DOMAIN_ID = 5;
 
 // Fetches attestation from attestation service given the txHash
-export const getDepositForBurnMessageInfo = async (txHash: string) => {
+export const getDepositForBurnMessageInfo = async (
+  txHash: string,
+  network: string = "solana-devnet"
+) => {
   console.log("Fetching messages for tx...", txHash);
   let attestationResponse: any = {};
   while (
@@ -473,7 +478,11 @@ export const getDepositForBurnMessageInfo = async (txHash: string) => {
     attestationResponse.messages?.[0]?.attestation === "PENDING"
   ) {
     const response = await fetch(
-      `${IRIS_API_URL}/messages/${SOLANA_SRC_DOMAIN_ID}/${txHash}`
+      `${
+        network == "solana-devnet" || network == "solana-testnet"
+          ? IRIS_API_URL_DEVNET
+          : IRIS_API_URL_BETA_MAINNET
+      }/messages/${SOLANA_SRC_DOMAIN_ID}/${txHash}`
     );
     attestationResponse = await response.json();
     // Wait 2 seconds to avoid getting rate limited
@@ -672,3 +681,20 @@ export type MulticallInstruction = {
   to: number;
   data: Buffer;
 };
+
+export async function getSigner(): Promise<Keypair> {
+  let privateKey = process.env.PRIVATE_KEY;
+  let { keypair } = parseCommandLineArgs();
+  if (keypair)
+    privateKey = ethers.hexlify(Uint8Array.from(await fse.readJson(keypair)));
+  if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
+  return privateKey.startsWith("[")
+    ? Keypair.fromSecretKey(
+        Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
+      )
+    : Keypair.fromSecretKey(
+        ethers.getBytes(
+          privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
+        )
+      );
+}
