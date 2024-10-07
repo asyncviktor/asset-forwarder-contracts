@@ -70,43 +70,44 @@ contract CCTPBridge is AccessControl, ReentrancyGuard, Pausable, ICCTPBridge {
     }
 
     function iDepositUSDC(
+        uint8 txType, // 0: not to solana, 1: to solana but ata exist 2: to solana but ata not exist
         uint256 partnerId,
         bytes32 destChainIdBytes,
         uint256 amount,
         bytes32 recipient,
-        bytes32 recipientTokenAccount,
-        bool recipientTokenAccountExist
+        bytes memory data
     )
         external
         payable
         nonReentrant
         whenNotPaused
-        isValidRequest(destChainIdBytes, recipientTokenAccountExist)
+        isValidRequest(destChainIdBytes, txType)
     {
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
         _depositForBurn(
+            txType,
             partnerId,
             destChainIdBytes,
             recipient,
-            recipientTokenAccount,
-            amount
+            amount,
+            data
         );
     }
 
     function swapAndIDepositUSDC(
+        uint8 txType,
         uint256 partnerId,
         bytes32 destChainIdBytes,
         uint256 amount,
         bytes32 recipient,
-        bytes32 recipientTokenAccount,
-        bool recipientTokenAccountExist,
+        bytes memory data,
         IDexSpan.SwapPayload memory swapPayload
     )
         external
         payable
         nonReentrant
         whenNotPaused
-        isValidRequest(destChainIdBytes, recipientTokenAccountExist)
+        isValidRequest(destChainIdBytes, txType)
     {
         // return token should be usdc token
         if (swapPayload.tokens[swapPayload.tokens.length - 1] != usdc)
@@ -116,7 +117,7 @@ contract CCTPBridge is AccessControl, ReentrancyGuard, Pausable, ICCTPBridge {
         if (isNative(swapPayload.tokens[0])) {
             // left native after fee deduction
             uint256 lvalue = msg.value - destDetails[destChainIdBytes].baseFee;
-            if (!recipientTokenAccountExist)
+            if (txType >= 2)
                 lvalue -= destDetails[destChainIdBytes].ataCreationFee;
             if (lvalue < amount) revert ICCTPBridge.InvalidAmount();
             value = amount;
@@ -138,23 +139,21 @@ contract CCTPBridge is AccessControl, ReentrancyGuard, Pausable, ICCTPBridge {
             address(this)
         );
         _depositForBurn(
+            txType,
             partnerId,
             destChainIdBytes,
             recipient,
-            recipientTokenAccount,
-            returnAmount
+            returnAmount,
+            data
         );
     }
 
     /// Modifiers
 
-    modifier isValidRequest(
-        bytes32 destChainIdBytes,
-        bool recipientTokenAccountExist
-    ) {
+    modifier isValidRequest(bytes32 destChainIdBytes, uint8 txType) {
         if (!destDetails[destChainIdBytes].isSet)
             revert ICCTPBridge.CCTPNotSupported();
-        if (recipientTokenAccountExist) {
+        if (txType == 0 || txType == 1) {
             if (
                 destDetails[destChainIdBytes].baseFee != 0 &&
                 msg.value < destDetails[destChainIdBytes].baseFee
@@ -169,28 +168,30 @@ contract CCTPBridge is AccessControl, ReentrancyGuard, Pausable, ICCTPBridge {
 
     /// Internals
     function _depositForBurn(
+        uint8 txType,
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes32 recipient,
-        bytes32 recipientTokenAccount,
-        uint256 amount
+        uint256 amount,
+        bytes memory data
     ) internal {
         IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
         uint64 nonce = tokenMessenger.depositForBurn(
             amount,
             destDetails[destChainIdBytes].domainId,
-            recipientTokenAccount,
+            recipient,
             usdc
         ); // it will emit event DepositForBurn, returns nonce
         emit iUSDCDeposited(
+            txType,
             partnerId,
             amount,
             destChainIdBytes,
             nonce,
             usdc,
             recipient,
-            recipientTokenAccount,
-            msg.sender
+            msg.sender,
+            data
         );
     }
 
