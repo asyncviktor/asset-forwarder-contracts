@@ -160,6 +160,9 @@ pub(crate) fn delete_packet_account(
     let mut packet_data = PacketAccount {
         data: &mut packet_account.to_account_info()
     };
+    if ctx.accounts.creator.key() != packet_data.get_creator()? {
+        return Err(AssetForwarderError::OnlyCreator.into());
+    }
     if packet_data.block_type()? == 1  {
         if ctx.accounts.account_manager.is_none() {
             return Err(AssetForwarderError::OnlyAccountManager.into());
@@ -167,7 +170,7 @@ pub(crate) fn delete_packet_account(
         packet_data.close(ctx.accounts.creator.to_account_info())?;
        return Ok(());
     }
-    if ctx.accounts.creator.key() != packet_data.get_creator()? {
+    if ctx.accounts.creator.key() != ctx.accounts.signer.key() {
         return Err(AssetForwarderError::OnlyCreator.into());
     }
     packet_data.close(ctx.accounts.creator.to_account_info())?;

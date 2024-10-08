@@ -205,7 +205,7 @@ export const iDepositMessageTests = async (testClient: TestClient) => {
       .accounts({
         accountManager: deployerAccountManagerRolePubKey,
         packetAccount,
-        creator: testClient.deployer.publicKey,
+        creator: depositor.publicKey,
         signer: testClient.deployer.publicKey,
       })
       .signers([testClient.deployer])
