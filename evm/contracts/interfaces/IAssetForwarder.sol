@@ -16,16 +16,6 @@ interface IAssetForwarder {
         bytes destToken
     );
 
-    event iUSDCDeposited(
-        uint256 partnerId,
-        uint256 amount,
-        bytes32 destChainIdBytes,
-        uint256 usdcNonce,
-        address srcToken,
-        bytes32 recipient,
-        address depositor
-    );
-
     event FundsDepositedWithMessage(
         uint256 partnerId,
         uint256 amount,
@@ -57,12 +47,6 @@ interface IAssetForwarder {
         bytes execData
     );
 
-    struct DestDetails {
-        uint32 domainId;
-        uint256 fee;
-        bool isSet;
-    }
-
     struct RelayData {
         uint256 amount;
         bytes32 srcChainId;
@@ -88,13 +72,6 @@ interface IAssetForwarder {
         address refundRecipient;
         bytes32 destChainIdBytes;
     }
-
-    function iDepositUSDC(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes32 recipient,
-        uint256 amount
-    ) external payable;
 
     function iDeposit(
         DepositData memory depositData,
