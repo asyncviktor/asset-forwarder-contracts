@@ -1,4 +1,4 @@
-pub mod utils {
+mod utils {
     use crate::types::types::{Bytes, Error, RelayData, RelayDataMessage, Result};
     use ethabi::ethereum_types::U256;
     use ethabi::{decode, encode, ParamType, Token};
@@ -13,14 +13,22 @@ pub mod utils {
     use ink::prelude::vec::Vec as InkVec;
     use ink::primitives::AccountId;
 
+    pub fn _checked_add(a: u128, b: u128) -> Result<u128> {
+        let result = a.checked_add(b);
+        if result.is_none() {
+            return Err(Error::Overflow);
+        }
+        Ok(result.unwrap())
+    }
+
     // get bytes to string
     pub fn _get_utf8_bytes_to_string(bytes_string: &Bytes) -> String {
-        String::from_utf8_lossy(&bytes_string.as_slice()).into()
+        String::from_utf8_lossy(bytes_string.as_slice()).into()
     }
 
     pub fn keccak256(input: &InkVec<u8>) -> Bytes32 {
         let mut checkpoint = <Keccak256 as HashOutput>::Type::default(); // 256-bit buffer
-        ink::env::hash_bytes::<Keccak256>(&input, &mut checkpoint);
+        ink::env::hash_bytes::<Keccak256>(input, &mut checkpoint);
         checkpoint
     }
 
@@ -30,8 +38,7 @@ pub mod utils {
         }
         let bytes: InkVec<u8> = hex::decode(str_account).unwrap();
         let array_data: [u8; 32] = bytes.try_into().unwrap();
-        let account = AccountId::try_from(array_data).expect("You should handle this properly.");
-        Ok(account)
+        Ok(AccountId::from(array_data))
     }
 
     pub fn get_hex_str_from_account_id(account_id: &AccountId) -> String {
@@ -45,8 +52,7 @@ pub mod utils {
 
     pub fn get_account_id_from_vec(account_id: InkVec<u8>) -> Result<AccountId> {
         let array_data: [u8; 32] = account_id.try_into().unwrap();
-        let account = AccountId::try_from(array_data).expect("You should handle this properly.");
-        Ok(account)
+        Ok(AccountId::from(array_data))
     }
 
     pub(crate) fn decode_ireceive_packet(
@@ -58,24 +64,18 @@ pub mod utils {
                 ParamType::Array(InkBox::new(ParamType::String)),
                 ParamType::Array(InkBox::new(ParamType::Uint(128))),
             ],
-            &payload,
-        );
-
-        if decoded_data.is_err() {
-            let format_str: String = InkFormat!("deposit: could not decode payload into recipient,tokens and amounts. Error in decoding: {:?}", decoded_data.unwrap_err());
-            panic!("{}", &format_str);
-        }
-        let decoded = decoded_data.unwrap();
+            payload,
+        ).unwrap_or_else(|err| panic!("{}", &InkFormat!("deposit: could not decode payload into recipient,tokens and amounts. Error in decoding: {:?}", err)));
 
         let recipient: AccountId = get_account_id_from_str(
-            &decoded[0]
+            &decoded_data[0]
                 .clone()
                 .into_string()
                 .expect("refund_forwarder: could not decode recipient address into string"),
         )
         .expect("refund_forwarder: could not convert recipient into AccountId");
 
-        let tokens_array_token: InkVec<Token> = decoded[1]
+        let tokens_array_token: InkVec<Token> = decoded_data[1]
             .clone()
             .into_array()
             .expect("refund_forwarder: could not decode token addresses array from payload");
@@ -91,7 +91,7 @@ pub mod utils {
             );
         }
 
-        let amounts_token: InkVec<Token> = decoded[2]
+        let amounts_token: InkVec<Token> = decoded_data[2]
             .clone()
             .into_array()
             .expect("refund_forwarder: could not decode amounts array from payload");
@@ -109,19 +109,17 @@ pub mod utils {
         if tokens_array.len() != amounts_array.len() {
             panic!("{}", "refund_forwarder: array length mismatch");
         }
-
-        return (recipient, tokens_array, amounts_array);
+        (recipient, tokens_array, amounts_array)
     }
 
     pub(crate) fn get_i_relay_msg_hash(
         relay_data: &RelayData,
         self_account_id: &AccountId,
     ) -> Result<Bytes32> {
-        let amount_token: Token = Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
+        let amount_token: Token = Token::Uint(U256::from(relay_data.amount));
         let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
         let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
-        let dest_token: Token =
-            Token::String(get_hex_str_from_account_id(&relay_data.dest_token.clone()));
+        let dest_token: Token = Token::String(get_hex_str_from_account_id(&relay_data.dest_token));
         let recipient_token: Token = Token::String(get_hex_str_from_account_id(
             &get_account_id_from_vec(relay_data.recipient.clone())?,
         ));
@@ -135,20 +133,16 @@ pub mod utils {
             recipient_token,
             contract_address_token,
         ]);
-        let msg_hash = keccak256(&encoded_data).try_into();
-        if msg_hash.is_err() {
-            return Err(Error::MessageHashCalculateError());
-        }
-        Ok(msg_hash.unwrap())
+        Ok(keccak256(&encoded_data))
     }
 
     pub(crate) fn get_i_relay_message_msg_hash(
         relay_data: &RelayDataMessage,
         self_account_id: &AccountId,
     ) -> Result<Bytes32> {
-        let amount_token: Token = Token::Uint(U256::from(u128::from(relay_data.amount.clone())));
+        let amount_token: Token = Token::Uint(U256::from(relay_data.amount));
         let src_chain_id_token: Token = Token::FixedBytes(relay_data.src_chain_id.to_vec());
-        let deposit_id_token: Token = Token::Uint(U256::from(u128::from(relay_data.deposit_id)));
+        let deposit_id_token: Token = Token::Uint(U256::from(relay_data.deposit_id));
         let dest_token: Token =
             Token::String(get_hex_str_from_account_id(&relay_data.dest_token.clone()));
         let recipient_token: Token = Token::String(get_hex_str_from_account_id(
@@ -167,13 +161,8 @@ pub mod utils {
             contract_address_token,
             message_token,
         ]);
-
-        let msg_hash = keccak256(&encoded_data).try_into();
-        if msg_hash.is_err() {
-            return Err(Error::MessageHashCalculateError());
-        }
-        Ok(msg_hash.unwrap())
+        Ok(keccak256(&encoded_data))
     }
 }
 
-pub use utils::*;
+pub(crate) use utils::*;

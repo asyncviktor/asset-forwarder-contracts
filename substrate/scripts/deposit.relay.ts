@@ -41,23 +41,23 @@ export async function ifn() {
     const deployer = keyring.addFromMnemonic(process.env.MNEMONIC);
 
     switch (type) {
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "isend" --net aleph-testnet
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5D9tVvJaC31CWUxUMeHSjmYCugPeqB3M6UsU69H1Rq3RzjZB" --type "isend" --net aleph-testnet
       case "isend":
         await isend(deployer, api, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "isend_with_message" --net aleph-testnet
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5D9tVvJaC31CWUxUMeHSjmYCugPeqB3M6UsU69H1Rq3RzjZB" --type "isend_with_message" --net aleph-testnet
       case "isend_with_message":
         await isend_with_message(deployer, api, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "isend_info_update" --net aleph-testnet
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5D9tVvJaC31CWUxUMeHSjmYCugPeqB3M6UsU69H1Rq3RzjZB" --type "isend_info_update" --net aleph-testnet
       case "isend_info_update":
         await isend_info_update(deployer, api, contract, token);
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "irelay" --net aleph-testnet
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5D9tVvJaC31CWUxUMeHSjmYCugPeqB3M6UsU69H1Rq3RzjZB" --type "irelay" --net aleph-testnet
       case "irelay":
         await irelay(deployer, api, contract, token);
         break;
-      // NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --message_handler "5EJQJFYJK6WxixZdRSMgYkxTqgEwdbpUNDc4uZXeGKzTuMWG" --type "irelay_with_message" --net aleph-testnet
+      // NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5D9tVvJaC31CWUxUMeHSjmYCugPeqB3M6UsU69H1Rq3RzjZB" --message_handler "5EJQJFYJK6WxixZdRSMgYkxTqgEwdbpUNDc4uZXeGKzTuMWG" --type "irelay_with_message" --net aleph-testnet
       case "irelay_with_message":
         if (!message_handler)
           throw new Error(
@@ -71,7 +71,7 @@ export async function ifn() {
           message_handler
         );
         break;
-      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DSkat1TQZyWzBd5C6p3cu6Ki7VNTJZKWvb3sHAWw4VvRmmx" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G"  --balance_of "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "fetch_balance" --net aleph-testnet
+      //NOTE: ts-node ./scripts/deposit.relay.ts --contract "5DbYT33TBBcToiqFVWnNFY6LuVLoorvWJvBeSPGofJNm1qaG" --token "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G"  --balance_of "5FuMVESejSt1qrTLmhNJWa5r3PZroDkgKcQoPbHL9tRVcA7G" --type "fetch_balance" --net aleph-testnet
       case "fetch_balance":
         await fetch_balance(
           deployer,
