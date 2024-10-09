@@ -101,6 +101,37 @@ pub(crate) fn _transfer_native_from<'info>(
     }
 }
 
+pub(crate) fn _realloc_packet_account<'info>(
+    new_len: usize,
+    packet_account: AccountInfo<'info>,
+    payer: AccountInfo<'info>,
+    system_program: AccountInfo<'info>,
+) -> Result<(), Error> {
+    // Calculate the minimum balance required for the new size
+    let rent = Rent::get()?;
+    let required_size = new_len as usize; // the size you want to allocate
+    let minimum_balance = rent.minimum_balance(required_size);
+    // Check if the account has enough balance for rent
+    if packet_account.lamports() < minimum_balance {
+        // transfer funds from the signer to the packet account
+        let amount_to_transfer = minimum_balance - packet_account.lamports();
+        _transfer_native_from(
+            system_program,
+            payer,
+            packet_account.clone(),
+            amount_to_transfer,
+            false,
+        )?;
+    } else if packet_account.lamports() > minimum_balance {
+        // transfer excess funs from the account to signer
+        let amount_to_transfer = packet_account.lamports() - minimum_balance;
+        **packet_account.try_borrow_mut_lamports()? -= amount_to_transfer;
+        **payer.try_borrow_mut_lamports()? += amount_to_transfer;
+    }
+    packet_account.realloc(new_len, true)?;
+    Ok(())
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////
 /// Pausable
 ////////////////////////////////////////////////////////////////////////////////////////

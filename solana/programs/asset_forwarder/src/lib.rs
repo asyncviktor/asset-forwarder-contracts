@@ -24,7 +24,7 @@ solana_security_txt::security_txt! {
     contacts: "",
     policy: "",
     preferred_languages: "en",
-    auditors: ""
+    auditors: "Oak Security"
 }
 
 pub use constants::*;
@@ -277,8 +277,8 @@ pub mod asset_forwarder {
         args_account::update_packet_creator(ctx, seed, new_owner)
     }
 
-    pub fn delete_packet_account(_ctx: Context<DeletePacketAccount>, _seed: Vec<u8>) -> Result<()> {
-        Ok(())
+    pub fn delete_packet_account(ctx: Context<DeletePacketAccount>, seed: Vec<u8>) -> Result<()> {
+        args_account::delete_packet_account(ctx, seed)
     }
 
     pub fn delete_i_relay_message_execution(

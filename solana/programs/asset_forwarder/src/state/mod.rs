@@ -22,14 +22,8 @@ pub struct AssetForwarderAccount {
 #[derive(InitSpace)]
 pub struct EmptyAccount {}
 
-#[account(zero_copy)]
-#[repr(C)]
-pub struct PacketAccount {
-    // 10232 = 10240 - 8 (account desciminator)
-    pub data: [u8; 10232],
-    // stored in-order in data
-    // pub creator: PubKey,
-    // pub packet: Vec<u8>,
+pub struct PacketAccount<'a, 'info: 'a> {
+    pub data: &'a mut AccountInfo<'info>, // RefMut<'a, &'info mut [u8]>,
 }
 
 #[account(zero_copy)]

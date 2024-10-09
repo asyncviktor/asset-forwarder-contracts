@@ -6,7 +6,6 @@ import {
   TOKEN_2022_PROGRAM_ID,
   createAssociatedTokenAccountInstruction,
 } from "@solana/spl-token";
-import { ethers } from "ethers";
 
 export const initializeTests = async (
   testClient: TestClient,
@@ -66,5 +65,17 @@ export const initializeTests = async (
 
   it("initialize asset-forwarder", async () => {
     await testClient.initAssetForwarder(chainId, routerMiddlewareBase);
+  });
+
+  it("grant account manager role", async () => {
+    await testClient.grantAdminRole(
+      "ACCOUNT_MANAGER",
+      testClient.deployer.publicKey
+    );
+
+    await testClient.grantRole(
+      "ACCOUNT_MANAGER",
+      testClient.deployer.publicKey
+    );
   });
 };

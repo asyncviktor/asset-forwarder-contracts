@@ -12,8 +12,8 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 
-pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
-declare_id!("2AYHJNvc6gwpwJt4i3YQ6gEBrmvJuazCg3L2ZYo2B6Az");
+pub const AUTHORIZED_DEPLOYER: &str = "ooxDcn297iePuL5pHEaw8Mu35jABhLUF9i6jgHXkpL4";
+declare_id!("8e3K8Bn44gvGVGakA9pHWFpaQqvAh3EsXykZqXY3zLTT");
 
 pub use _internal::*;
 pub use constants::*;

@@ -115,7 +115,7 @@ export async function i_relay(client: Client) {
       )
     ),
     new PublicKey(args.dst_token),
-    args.forwarder_router_address
+    args.forwarder_evm_address
   );
   console.log("FundPaid Completed With Signature: ", signature);
   console.log("FundPaidEvent: ", iRelayEvent);
@@ -136,12 +136,7 @@ export async function i_relay_message(client: Client) {
   const relayMessageData = {
     handlerProgram: client.messageHandlerInstance.programId,
     handlerAccount: client.messageHandlerPdas.messageHandlerAccount.account,
-    recipient: (
-      await client.getOrCreateAssociatedTokenAccount(
-        new PublicKey(args.dst_token),
-        client.messageHandlerInstance.programId
-      )
-    ).address,
+    recipient: client.messageHandlerPdas.messageHandlerAccount.account,
     dstToken: new PublicKey(args.dst_token),
     amount: new anchor.BN(args.amount),
     srcChainId: Array.from(ethers.getBytes(args.src_chain_id)),
@@ -164,7 +159,7 @@ export async function i_relay_message(client: Client) {
   const { signature, fundsPaidWithMessageEvent } = await client.iRelayMessage(
     relayMessageData,
     remainingAccounts,
-    args.forwarder_router_address,
+    args.forwarder_evm_address,
     Array.from(ethers.getBytes(args.message))
   );
   console.log("FundPaidMessage Completed With Signature: ", signature);
@@ -196,66 +191,99 @@ export async function i_deposit_info(client: Client) {
   console.log("DepositInfoUpdateEvent: ", depositInfoUpdateEvent);
 }
 
+export async function rescue(client: Client) {
+  let { program_id } = parseCommandLineArgs();
+  const args: any = afArgs["rescue"];
+  client = client.connect({
+    assetForwarderProgramId: program_id
+      ? new PublicKey(program_id)
+      : new PublicKey(afArgs.assetForwarder),
+  });
+  const signature = await client.rescue(
+    new PublicKey(args.token),
+    new anchor.BN(args.amount ? args.amount : 0),
+    new PublicKey(args.recipient ? args.recipient : client.deployer.publicKey),
+    new PublicKey(args.programId),
+    args.decimals ? Number(args.decimals) : null
+  );
+  const txReceipt = await client.getTranactionReceipt(signature);
+  console.log("Rescued With: ", signature, ", Slot: ", txReceipt.slot);
+}
+
+export async function pauseOrUnpause(client: Client) {
+  let { program_id, pause } = parseCommandLineArgs();
+  const args: any = afArgs["rescue"];
+  client = client.connect({
+    assetForwarderProgramId: program_id
+      ? new PublicKey(program_id)
+      : new PublicKey(afArgs.assetForwarder),
+  });
+  const signature = await client.pauseOrUnpause(getBoolean(pause));
+  const txReceipt = await client.getTranactionReceipt(signature);
+  console.log(
+    `${getBoolean(pause) ? "Paused" : "UnPaused"}`,
+    " With: ",
+    signature,
+    ", Slot: ",
+    txReceipt.slot
+  );
+}
+
 export async function grantRole(client: Client) {
-  let { grantee_role_pub_key, role, program_id } = parseCommandLineArgs();
+  let { role, program_id, admin, grantee_pub_key } = parseCommandLineArgs();
   client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
   });
-
-  //   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
-  //   const [adminPdaPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
-  //     [anchor.utils.bytes.utf8.encode(ADMIN), signer.publicKey.toBuffer()],
-  //     af_program.programId
-  //   );
-  //   const [resourceSetterAccountPDA] =
-  //     anchor.web3.PublicKey.findProgramAddressSync(
-  //       [anchor.utils.bytes.utf8.encode(role), granteeRolePubKey.toBuffer()],
-  //       af_program.programId
-  //     );
-  //   return await af_program.methods
-  //     .grantRole(role, signer.publicKey)
-  //     .accounts({
-  //       signer: signer.publicKey,
-  //       adminPdaAccount: adminPdaPubKey,
-  //       granteeRoleAccount: resourceSetterAccountPDA,
-  //       systemProgram: SystemProgram.programId,
-  //     })
-  //     .signers([signer])
-  //     .rpc({
-  //       commitment: "confirmed",
-  // });
+  let data: any;
+  if (getBoolean(admin))
+    data = await client.grantAdminRole(
+      role,
+      grantee_pub_key
+        ? new PublicKey(grantee_pub_key)
+        : client.deployer.publicKey
+    );
+  else
+    data = await client.grantRole(
+      role,
+      grantee_pub_key
+        ? new PublicKey(grantee_pub_key)
+        : client.deployer.publicKey
+    );
+  console.log("Role Granted: ", data.sig);
 }
 
 export async function revokeRole(client: Client) {
-  let { revokee_role_pub_key, role, program_id } = parseCommandLineArgs();
+  let { revokee_role_pub_key, role, program_id, admin } =
+    parseCommandLineArgs();
   client.connect({
     assetForwarderProgramId: program_id
       ? new PublicKey(program_id)
       : new PublicKey(afArgs.assetForwarder),
   });
+  let data: any;
+  if (getBoolean(admin))
+    data = await client.revokeAdminRole(
+      role,
+      revokee_role_pub_key
+        ? new PublicKey(revokee_role_pub_key)
+        : client.deployer.publicKey
+    );
+  else
+    data = await client.revokeRole(
+      role,
+      revokee_role_pub_key
+        ? new PublicKey(revokee_role_pub_key)
+        : client.deployer.publicKey
+    );
+  console.log("Role Revoked: ", data.sig);
+}
 
-  //   const af_program = anchor.workspace.AssetForwarder as Program<AssetForwarder>;
-  //   const [adminPdaPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
-  //     [anchor.utils.bytes.utf8.encode(ADMIN), signer.publicKey.toBuffer()],
-  //     af_program.programId
-  //   );
-  //   const [revokeeRolePDAPubKey] = anchor.web3.PublicKey.findProgramAddressSync(
-  //     [anchor.utils.bytes.utf8.encode(role), revokeeRolePubKey.toBuffer()],
-  //     af_program.programId
-  //   );
-  //   return await af_program.methods
-  //     .revokeRole(role, signer.publicKey)
-  //     .accounts({
-  //       recipient: signer.publicKey,
-  //       signer: signer.publicKey,
-  //       adminPdaAccount: adminPdaPubKey,
-  //       revokeeRoleAccount: revokeeRolePDAPubKey,
-  //       systemProgram: SystemProgram.programId,
-  //     })
-  //     .signers([signer])
-  //     .rpc({
-  //       commitment: "confirmed",
-  //     });
+function getBoolean(is: string): boolean {
+  if (!is) return false;
+  if (is.toLowerCase() == "true") return true;
+  if (is.toLowerCase() == "false") return false;
+  if (Number(is) != 0) return true;
+  return false;
 }

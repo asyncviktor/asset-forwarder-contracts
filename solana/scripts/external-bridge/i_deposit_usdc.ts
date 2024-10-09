@@ -1,67 +1,72 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { ethers } from "ethers";
-import { Keypair, SystemProgram, PublicKey } from "@solana/web3.js";
+import {
+  Keypair,
+  SystemProgram,
+  PublicKey,
+  sendAndConfirmTransaction,
+  Transaction,
+  TransactionInstruction,
+} from "@solana/web3.js";
 import {
   getOrCreateAssociatedTokenAccount,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   transfer,
+  getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
 import { BN } from "bn.js";
-import { getDepositForBurnPdas, parseCommandLineArgs } from "../../utils/utils";
+import {
+  getDepositForBurnPdas,
+  getSigner,
+  parseCommandLineArgs,
+  toLeBytes,
+} from "../../utils/utils";
 import { getClustorConfig } from "../../utils/network.config";
 import { getDepositForBurnMessageInfo } from "../../utils/utils";
-import { MessageTransmitter } from "../../target/types/message_transmitter";
 import { getExternalBridgePda } from "./utils";
-import { ExternalBridge } from "../../target/types/external_bridge";
+import { IDL } from "../../target/types/external_bridge";
 import { getEvent, readEvents } from "../../tests/test-utils/utils";
+import { discriminator } from "@coral-xyz/anchor/dist/cjs/coder/borsh/discriminator";
 
 require("dotenv").config();
 
-// ts-node ./scripts/external-bridge/i_deposit_usdc.ts --network "solana-devnet"
+// ts-node ./scripts/external-bridge/i_deposit_usdc.ts --network "solana" --program_id 8e3K8Bn44gvGVGakA9pHWFpaQqvAh3EsXykZqXY3zLTT --dst_domain 7 --dst_chain_id_bytes --mint_recipient 0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639 --src_amount 100
 (async () => {
-  const privateKey = process.env.PRIVATE_KEY;
-  if (!privateKey) throw new Error("provide PRIVATE_KEY in .env");
-  const signer = process.env.PRIVATE_KEY.startsWith("[")
-    ? Keypair.fromSecretKey(
-        Uint8Array.from(JSON.parse(privateKey.replace(/\s+/g, "")))
-      )
-    : Keypair.fromSecretKey(
-        ethers.getBytes(
-          privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`
-        )
-      );
-  let { network } = parseCommandLineArgs();
+  const signer = await getSigner();
+  let {
+    network,
+    url,
+    dst_domain,
+    program_id,
+    dst_chain_id_bytes,
+    mint_recipient,
+    src_amount,
+  } = parseCommandLineArgs();
   const clustorConfig = getClustorConfig(network);
-  const provider = anchor.AnchorProvider.local(clustorConfig.url);
+  const provider = anchor.AnchorProvider.local(url ? url : clustorConfig.url);
   anchor.setProvider(provider);
 
   const partner_id = new anchor.BN(1);
   const mintRecipient = new PublicKey(
-    Array.from(
-      ethers.getBytes(
-        ethers.zeroPadValue("0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639", 32)
-      )
-    )
+    Array.from(ethers.getBytes(ethers.zeroPadValue(mint_recipient, 32)))
   );
 
-  const src_amount = new BN(100);
-  const dstChainIdBytes = Array.from(
-    ethers.getBytes(
-      "0x3433313133000000000000000000000000000000000000000000000000000000"
-    )
+  const srcAmount = new BN(src_amount);
+  const dstChainIdBytes = Array.from(ethers.getBytes(dst_chain_id_bytes));
+  const externalBridgeProgram = new Program(
+    IDL,
+    new PublicKey(program_id),
+    provider
   );
-  const dstDomainId = 1; // corresponding to dst chain id bytes
-  const USDC_Decimals = 6;
-  const external_bridge_program = anchor.workspace
-    .ExternalBridge as Program<ExternalBridge>;
+
   const eventAuthority = new PublicKey(
     "CNfZLeeL4RUxwfPnjA3tLiQt4y43jp4V7bMpga673jf9"
   );
   const externalBridgeAccount = getExternalBridgePda(
-    external_bridge_program.programId
+    externalBridgeProgram.programId
   );
   const messageTransmitterProgramId = new PublicKey(
     "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd"
@@ -71,41 +76,37 @@ require("dotenv").config();
   );
   const [dstDetails] = anchor.web3.PublicKey.findProgramAddressSync(
     [Uint8Array.from(dstChainIdBytes)],
-    external_bridge_program.programId
+    externalBridgeProgram.programId
   );
 
   const mintPubKey = new PublicKey(
-    "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+    network == "solana-devnet"
+      ? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+      : network == "solana-testnet"
+      ? ""
+      : "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
   );
   const pdas = getDepositForBurnPdas(
     new PublicKey(messageTransmitterProgramId),
     new PublicKey(tokenMessengerMinterProgramId),
     new PublicKey(mintPubKey),
-    dstDomainId
+    Number(dst_domain)
   );
 
-  let signerATA = await getOrCreateAssociatedTokenAccount(
-    provider.connection,
-    signer,
+  const signerATAPubKey = getAssociatedTokenAddressSync(
     mintPubKey,
     signer.publicKey,
     false,
-    "confirmed",
-    {
-      commitment: "confirmed",
-    },
     TOKEN_PROGRAM_ID
   );
-
-  const signerATAPubKey = signerATA.address;
   const messageSentEventAccountKeypair = Keypair.generate();
 
-  const sig = await external_bridge_program.methods
+  const ix = await externalBridgeProgram.methods
     .iDepositUsdc(
       partner_id,
       new PublicKey(dstChainIdBytes),
       mintRecipient,
-      src_amount
+      srcAmount
     )
     .accounts({
       externalBridgeAccount: externalBridgeAccount,
@@ -132,32 +133,36 @@ require("dotenv").config();
       associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
       systemProgram: SystemProgram.programId,
     })
-    .signers([signer, messageSentEventAccountKeypair])
-    .rpc({
-      commitment: "confirmed",
-      skipPreflight: true,
-    });
-  console.log("iDepositUSDC: ", sig);
-  const txReceipt = await provider.connection.getTransaction(sig, {
-    commitment: "confirmed",
-  });
-  const eventParser = new EventParser(
-    external_bridge_program.programId,
-    new BorshCoder(external_bridge_program.idl)
-  );
+    .instruction();
 
+  const sig = await sendAndConfirmTransaction(
+    provider.connection,
+    new Transaction().add(ix),
+    [signer, messageSentEventAccountKeypair],
+    {
+      "commitment": "confirmed",
+    }
+  );
+  console.log("iDepositUSDC: ", sig);
+  // const txReceipt = await provider.connection.getTransaction(sig, {
+  //   commitment: "confirmed",
+  // });
+  // const eventParser = new EventParser(
+  //   external_bridge_program.programId,
+  //   new BorshCoder(external_bridge_program.idl)
+  // );
   const events = await readEvents(provider.connection, sig, [
-    external_bridge_program,
+    externalBridgeProgram,
   ]);
   const usdcEvent = getEvent(
     events,
-    external_bridge_program.programId,
+    externalBridgeProgram.programId,
     "FundsDepositedUSDC"
   );
   console.log("FundsDepositedUSDC: ", usdcEvent);
 
   // Fetch message and attestation
-  const response = await getDepositForBurnMessageInfo(sig);
+  const response = await getDepositForBurnMessageInfo(sig, network);
   console.log("depositForBurn message information:", response.messages[0]);
   console.log(
     "message and attestation can be used to receive the message on destination chain with domain",
@@ -170,19 +175,43 @@ require("dotenv").config();
   // https://developers.circle.com/stablecoin/docs/cctp-usdc-transfer-quickstart
 
   // Example of reclaiming the rent from the MessageSent event account:
-  const messageTransmitterProgram = anchor.workspace
-    .MessageTransmitter as anchor.Program<MessageTransmitter>;
-  const reclaimEventAccountTx = await messageTransmitterProgram.methods
-    .reclaimEventAccount({
-      attestation: Buffer.from(attestationHex.replace("0x", ""), "hex"),
-    })
-    .accounts({
-      payee: signer.publicKey,
-      messageTransmitter: pdas.messageTransmitterAccount.publicKey,
-      messageSentEventData: messageSentEventAccountKeypair.publicKey,
-    })
-    .signers([signer])
-    .rpc();
+  const attestationBytes = ethers.getBytes(attestationHex);
+  const data = new Uint8Array(8 + 4 + attestationBytes.length);
+  // descriminator
+  data.set(Uint8Array.from(discriminator("global:reclaim_event_account")), 0);
+  data.set(toLeBytes(attestationBytes.length, 4), 8);
+  data.set(attestationBytes, 12);
+
+  const reclaimEventAccountIx = new TransactionInstruction({
+    programId: messageTransmitterProgramId,
+    keys: [
+      // payee
+      {
+        pubkey: signer.publicKey,
+        isSigner: true,
+        isWritable: true,
+      },
+      // message_transmitter
+      {
+        pubkey: pdas.messageTransmitterAccount.publicKey,
+        isSigner: false,
+        isWritable: true,
+      },
+      // message_sent_event_data
+      {
+        pubkey: messageSentEventAccountKeypair.publicKey,
+        isSigner: false,
+        isWritable: true,
+      },
+    ],
+    data: Buffer.from(data),
+  });
+  const reclaimEventAccountTx = await sendAndConfirmTransaction(
+    provider.connection,
+    new Transaction().add(reclaimEventAccountIx),
+    [signer],
+    { "commitment": "confirmed" }
+  );
   console.log("\n\nreclaimEventAccount txHash: ", reclaimEventAccountTx);
   console.log(
     "Event account has been reclaimed and SOL paid for rent returned to payee."

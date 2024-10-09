@@ -32,6 +32,7 @@ import {
   Account,
   createMintToInstruction,
   createRevokeInstruction,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import type { TokenMetadata } from "@solana/spl-token-metadata";
 import { createInitializeInstruction, pack } from "@solana/spl-token-metadata";
@@ -39,8 +40,11 @@ import { assert } from "chai";
 import { ethers } from "ethers";
 import { getEvent, readEvents } from "../tests/test-utils/utils";
 import {
+  ADMIN_SEED,
   AssetForwarderPdas,
   CLAIM_MSG_HASH_SEED_PREFIX,
+  DEFAULT_ROLE_ADMIN,
+  DEFAULT_ROLE_ADMIN_SEED,
   I_RELAY_EXECUTION_SEED_PREFIX,
   MessageHandlerPdas,
   MulticallInstruction,
@@ -76,6 +80,7 @@ export class ArgsClient {
   messageHandlerDeployerRoleAccount: RoleAccountPdas;
   assetForwarderDeployerRoleAccount: RoleAccountPdas;
   deployer: Signer;
+  defaultAdminRole: PublicKey;
 
   constructor(
     provider: anchor.Provider,
@@ -86,6 +91,11 @@ export class ArgsClient {
   ) {
     this.deployer = deployer;
     this.provider = provider;
+    [this.defaultAdminRole] = anchor.web3.PublicKey.findProgramAddressSync(
+      [DEFAULT_ROLE_ADMIN_SEED, this.deployer.publicKey.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+
     if (assetForwarderProgramId) {
       this.assetForwarderInstance = new anchor.Program(
         this.asset_forwarder_program.idl,
@@ -550,6 +560,176 @@ export class Client extends ArgsClient {
     return new anchor.BN(associateAccount.amount.toString());
   }
 
+  async grantAdminRole(
+    role: string,
+    granteeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    roleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        granteeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantAdminRole(role, granteeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.defaultAdminRole,
+          granteeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      roleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
+
+  async revokeAdminRole(
+    role: string,
+    revokeeRole: PublicKey
+  ): Promise<{
+    sig: string;
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const roleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        revokeeRole.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeAdminRole(role, revokeeRole)
+        .accounts({
+          signer: this.deployer.publicKey,
+          defaultAdminRole: this.defaultAdminRole,
+          revokeeRoleAccount: roleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([this.deployer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: roleAccount[0],
+        bump: roleAccount[1],
+      },
+    };
+  }
+
+  async grantRole(
+    role: string,
+    granteeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    granteeRoleAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const granteeRoleAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), granteeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .grantRole(role, granteeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          granteeRoleAccount: granteeRoleAcc[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      granteeRoleAcc: {
+        account: granteeRoleAcc[0],
+        bump: granteeRoleAcc[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
+  }
+
+  async revokeRole(
+    role: string,
+    revokeeAcc: PublicKey,
+    signer: Signer = this.deployer
+  ): Promise<{
+    sig: string;
+    signerRoleAdminAcc: {
+      account: PublicKey;
+      bump: number;
+    };
+    revokeeRoleAccount: {
+      account: PublicKey;
+      bump: number;
+    };
+  }> {
+    const signerRoleAdminAcc = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode(role),
+        ADMIN_SEED,
+        signer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const revokeeRoleAccount = anchor.web3.PublicKey.findProgramAddressSync(
+      [anchor.utils.bytes.utf8.encode(role), revokeeAcc.toBuffer()],
+      this.asset_forwarder_program.programId
+    );
+    return {
+      sig: await this.asset_forwarder_program.methods
+        .revokeRole(role, revokeeAcc)
+        .accounts({
+          signer: signer.publicKey,
+          roleAdminAcc: signerRoleAdminAcc[0],
+          revokeeRoleAccount: revokeeRoleAccount[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc({ "commitment": "confirmed" }),
+      revokeeRoleAccount: {
+        account: revokeeRoleAccount[0],
+        bump: revokeeRoleAccount[1],
+      },
+      signerRoleAdminAcc: {
+        account: signerRoleAdminAcc[0],
+        bump: signerRoleAdminAcc[1],
+      },
+    };
+  }
+
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   /// Utils
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -618,6 +798,14 @@ export class Client extends ArgsClient {
       },
       TOKEN_2022_PROGRAM_ID
     );
+  }
+
+  getAssociatedTokenAccount(
+    mint: PublicKey,
+    owner: PublicKey,
+    programId: PublicKey = TOKEN_2022_PROGRAM_ID
+  ): PublicKey {
+    return getAssociatedTokenAddressSync(mint, owner, true, programId);
   }
 
   async getEventByName(signature: string, program: Program, eventName: string) {
@@ -865,6 +1053,136 @@ export class Client extends ArgsClient {
     };
   }
 
+  async rescue(
+    srcToken: PublicKey,
+    amount: anchor.BN,
+    recipient: PublicKey,
+    programId: PublicKey = TOKEN_PROGRAM_ID,
+    decimals?: number | null
+  ): Promise<string> {
+    const isNative = new PublicKey(0).toString() == srcToken.toString();
+    if (amount.toString() == "0" && !isNative)
+      amount = await this.tokenBalance(
+        this.getAssociatedTokenAccount(
+          srcToken,
+          this.assetForwarderPdas.assetForwarderAccount.account,
+          programId
+        )
+      );
+
+    return await sendAndConfirmTransaction(
+      this.provider.connection,
+      new Transaction().add(
+        await this.assetForwarderInstance.methods
+          .rescue(amount, decimals)
+          .accounts({
+            assetForwarderAccount:
+              this.assetForwarderPdas.assetForwarderAccount.account,
+            signer: this.deployer.publicKey,
+            recipient,
+            recipientAssociateToken: !isNative
+              ? this.getAssociatedTokenAccount(srcToken, recipient, programId)
+              : null,
+            assetForwarderAssociateToken: !isNative
+              ? this.getAssociatedTokenAccount(
+                  srcToken,
+                  this.assetForwarderPdas.assetForwarderAccount.account,
+                  programId
+                )
+              : null,
+            mint: !isNative ? srcToken : null,
+            tokenProgram: !isNative ? TOKEN_2022_PROGRAM_ID : null,
+            defaultAdminAcc: this.defaultAdminRole,
+            associatedTokenProgram: !isNative
+              ? ASSOCIATED_TOKEN_PROGRAM_ID
+              : null,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction()
+      ),
+      [this.deployer],
+      {
+        "commitment": "confirmed",
+      }
+    );
+  }
+
+  async pauseOrUnpause(pause: boolean = true): Promise<string> {
+    let instruction: TransactionInstruction;
+    const [roleAdminAcc] = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode("PAUSER"),
+        ADMIN_SEED,
+        this.deployer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    const [roleAcc] = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        anchor.utils.bytes.utf8.encode("PAUSER"),
+        this.deployer.publicKey.toBuffer(),
+      ],
+      this.asset_forwarder_program.programId
+    );
+    let idx = 0;
+    // check if default role exist
+    try {
+      await this.provider.connection.getAccountInfo(this.defaultAdminRole, {
+        "commitment": "confirmed",
+      });
+    } catch (error) {
+      idx = 1;
+      try {
+        await this.provider.connection.getAccountInfo(roleAdminAcc, {
+          "commitment": "confirmed",
+        });
+      } catch (error) {
+        idx = 2;
+        try {
+          await this.provider.connection.getAccountInfo(roleAcc, {
+            "commitment": "confirmed",
+          });
+        } catch (error) {
+          throw new Error("Not Authorized");
+        }
+      }
+    }
+    if (pause)
+      instruction = await this.assetForwarderInstance.methods
+        .pause()
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          signer: this.deployer.publicKey,
+          pauserAcc: idx == 2 ? roleAcc : null,
+          pauserRoleAdminAcc: idx == 1 ? roleAdminAcc : null,
+          defaultAdminAcc: idx == 0 ? this.defaultAdminRole : null,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction();
+    else
+      instruction = await this.assetForwarderInstance.methods
+        .unpause()
+        .accounts({
+          assetForwarderAccount:
+            this.assetForwarderPdas.assetForwarderAccount.account,
+          signer: this.deployer.publicKey,
+          pauserAcc: null,
+          pauserRoleAdminAcc: null,
+          defaultAdminAcc: this.defaultAdminRole,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction();
+    return await sendAndConfirmTransaction(
+      this.provider.connection,
+      new Transaction().add(instruction),
+      [this.deployer],
+      {
+        "commitment": "confirmed",
+      }
+    );
+  }
+
   async iRelayMessage(
     relayData: any,
     remainingAccounts: any[],
@@ -941,6 +1259,8 @@ export class Client extends ArgsClient {
               this.assetForwarderPdas.assetForwarderAccount.account,
             iRelayMessageExecution: iRelayMessageExecutionAccount,
             packetAccount,
+            signer: this.deployer.publicKey,
+            systemProgram: SystemProgram.programId,
           })
           .instruction()
       );
@@ -966,6 +1286,14 @@ export class Client extends ArgsClient {
               ).address
             : null,
           recipient: relayData.recipient,
+          recipientAssociateToken: !isNative
+            ? (
+                await this.getOrCreateAssociatedTokenAccount(
+                  relayData.dstToken,
+                  relayData.recipient
+                )
+              ).address
+            : null,
           handlerProgram: this.messageHandlerInstance.programId,
           handlerAccount: this.messageHandlerPdas.messageHandlerAccount.account,
           mint: !isNative ? relayData.dstToken : null,
@@ -1005,24 +1333,6 @@ export class Client extends ArgsClient {
         }
       }
     }
-
-    await sendAndConfirmTransaction(
-      this.provider.connection,
-      new Transaction()
-        .add(
-          await this.deletePacketAccountInstruction(packetSeed, packetAccount)
-        )
-        .add(
-          await this.deleteIRelayMessageExecutionInstruction(
-            iRelayMessageExecutionSeed,
-            iRelayMessageExecutionAccount
-          )
-        ),
-      [this.deployer],
-      {
-        commitment: "confirmed",
-      }
-    );
 
     return {
       signature: sigs,

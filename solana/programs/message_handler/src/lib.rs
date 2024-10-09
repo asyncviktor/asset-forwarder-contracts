@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use asset_forwarder::PacketAccount;
 
 declare_id!("jUrwVFEidbgE9kswaGhAiR9eut5eTTDyT8aaAozGx8h");
 
@@ -36,8 +35,9 @@ pub struct HandleMessage<'info> {
     //CHECK: message_handler can have different storage structure, message_handler have to validate account
     #[account(mut, seeds = [MESSAGE_HANDLER_ACCOUNT], bump)]
     pub message_handler_account: Box<Account<'info, MessageHandlerAccount>>,
+    ///CHECK: loading not required
     #[account()]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,

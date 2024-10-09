@@ -1,5 +1,6 @@
 import * as anchor from "@coral-xyz/anchor";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
+import { ethers } from "ethers";
 
 export const IRIS_API_URL =
   process.env.IRIS_API_URL ?? "https://iris-api-sandbox.circle.com";
@@ -40,4 +41,16 @@ export const getExternalBridgePda = (
       externalBridgeProgramId
     );
   return assetForwarderPdaPubKey;
+};
+
+export const decodeEventNonceFromMessage = (messageHex: string): string => {
+  const nonceIndex = 12;
+  const nonceBytesLength = 8;
+  const message = ethers.getBytes(messageHex);
+  const eventNonceBytes = message.subarray(
+    nonceIndex,
+    nonceIndex + nonceBytesLength
+  );
+  const eventNonceHex = ethers.hexlify(eventNonceBytes);
+  return BigInt(eventNonceHex).toString();
 };

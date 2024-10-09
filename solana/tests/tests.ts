@@ -8,6 +8,7 @@ import { iReceiveTests } from "./i_receive";
 import { iRelayMessageTests } from "./i_relay_message";
 import { rescueTests } from "./rescue";
 import { multiCallTests } from "./multicall";
+import { packetAccountTest } from "./packet_account";
 
 describe("test", () => {
   const testClient = new TestClient(5);
@@ -18,6 +19,10 @@ describe("test", () => {
       "solana-localnet",
       "router12fykm2xhg5ces2vmf4q2aem8c958exv3v0wmvrspa8zucrdwjedsjnnxzt"
     );
+  });
+
+  describe("packet_Account", async () => {
+    await packetAccountTest(testClient);
   });
 
   describe("i_deposit", async () => {
@@ -48,7 +53,7 @@ describe("test", () => {
     await multiCallTests(testClient);
   });
 
-  // describe("i_receive", async () => {
-  //   await iReceiveTests(testClient);
-  // });
+  describe("i_receive", async () => {
+    await iReceiveTests(testClient);
+  });
 });

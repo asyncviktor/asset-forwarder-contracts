@@ -1,6 +1,6 @@
-use crate::constants::{ADMIN, PAUSER, RESOURCE_SETTER};
+use crate::constants::{ACCOUNT_MANAGER, ADMIN, PAUSER, RESOURCE_SETTER};
 use crate::state::EmptyAccount;
-use crate::{ AssetForwarderError, DEFAULT_ROLE_ADMIN};
+use crate::{AssetForwarderError, DEFAULT_ROLE_ADMIN};
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -87,7 +87,7 @@ pub struct GrantAdminRole<'info> {
             grantee_pub_key.as_ref()
         ],
         bump,
-        constraint = role.as_bytes() == RESOURCE_SETTER || role.as_bytes() == PAUSER @AssetForwarderError::WrongRole
+        constraint = role.as_bytes() == RESOURCE_SETTER || role.as_bytes() == PAUSER || role.as_bytes() == ACCOUNT_MANAGER @AssetForwarderError::WrongRole
     )]
     pub grantee_role_account: Account<'info, EmptyAccount>,
     pub system_program: Program<'info, System>,

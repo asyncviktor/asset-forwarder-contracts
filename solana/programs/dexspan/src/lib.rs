@@ -8,7 +8,6 @@ use anchor_spl::token::TokenAccount;
 use anchor_spl::token_interface::{Mint, TokenInterface};
 
 use anchor_lang::system_program;
-use asset_forwarder::PacketAccount;
 
 pub const AUTHORITY_SEED: &[u8] = b"authority";
 
@@ -126,9 +125,9 @@ pub struct HandleMessage<'info> {
     /// CHECK: message_handler can have different storage structure, message_handler have to validate account
     #[account(mut)]
     pub message_handler_account: UncheckedAccount<'info>,
-    // CHECK: _
+    /// CHECK: _
     #[account()]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
     // it is passed so that message_handler contract can validate if it is signed by authorised program id, asset forwarder
     #[account()]
     pub af_authority: Signer<'info>,

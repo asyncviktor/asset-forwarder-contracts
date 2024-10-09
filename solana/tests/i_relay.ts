@@ -383,8 +383,6 @@ export const iRelayTests = async (testClient: TestClient) => {
       depositorAssociateToken,
       TOKEN_PROGRAM_ID
     );
-    console.log(beforeDepositorBalance);
-
     const relayData = {
       amount: new anchor.BN(10),
       srcChainId: Array.from(
@@ -443,12 +441,6 @@ export const iRelayTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
-    console.log(
-      await testClient.provider.connection.getTransaction(signature, {
-        "commitment": "confirmed",
-      })
-    );
-
     const iRelayEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],

@@ -25,8 +25,9 @@ pub struct IDepositMessage<'info> {
         payer = depositor
     )]
     pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    ///CHECK: loading not required
     #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
-    pub packet_account: AccountLoader<'info, PacketAccount>,
+    pub packet_account: UncheckedAccount<'info>,
     #[account(mut)]
     pub mint: Option<InterfaceAccount<'info, Mint>>,
     pub token_program: Option<Interface<'info, TokenInterface>>,
@@ -43,10 +44,17 @@ pub(crate) fn handle(
 ) -> Result<u128> {
     _is_in_limit(deposit_data.amount)?;
     let af_account = &mut ctx.accounts.asset_forwarder_account;
-    let packet_account = &ctx.accounts.packet_account.load()?;
-    if packet_account.get_creator() != ctx.accounts.depositor.key() {
+    let packet_account = &mut ctx.accounts.packet_account;
+    let mut packet_data = PacketAccount {
+        data: &mut packet_account.to_account_info()
+    };
+    if packet_data.get_creator()? != ctx.accounts.depositor.key() {
         return Err(AssetForwarderError::OnlyCreator.into());
     }
+    if packet_data.is_block()? {
+        return Err(AssetForwarderError::AlreadyBlocked.into());
+    }
+    packet_data.block(1)?;
     let mint = &ctx.accounts.mint;
     let mut src_token: [u8; 64] = [0; 64];
     if mint.is_none() {
@@ -94,7 +102,7 @@ pub(crate) fn handle(
         recipient,
         depositor: deposit_data.refund_recipient,
         dest_token: dst_token,
-        packet: ctx.accounts.packet_account.key()
+        packet: packet_account.key()
     });
     Ok(af_account.deposit_nonce)
 }
