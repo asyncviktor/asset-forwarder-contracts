@@ -85,7 +85,7 @@ module asset_forwarder::asset_forwarder {
         initialized: bool,
         // to store balances
         balances: ObjectBag,
-        users_balance: Table<String, u64>, // address + token_type => amount 
+        users_balance: Table<vector<u8>, u64>, // address + token_type => amount 
     }
 
     fun init(ctx: &mut TxContext) {
@@ -597,10 +597,10 @@ module asset_forwarder::asset_forwarder {
     ///  Internals
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    fun get_user_balances_key(user: address, coin_type: &String): String {
-        let mut str = string::utf8(*string::as_bytes(coin_type));
-        string::append_utf8(&mut str, sui::address::to_bytes(user));
-        str
+    fun get_user_balances_key(user: address, coin_type: &String): vector<u8> {
+        let mut str = *string::as_bytes(coin_type);
+        vector::append(&mut str,  sui::address::to_bytes(user));
+        sui::hash::keccak256(&str)
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -1,4 +1,6 @@
-const ethers = require("ethers");
+// const ethers = require("ethers");
+import { ethers } from "ethers";
+import assert from "assert";
 const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
 import { CoinStruct, SuiClient } from "@mysten/sui.js/client";
 import afArgs from "./config/asset-forwarder.json";
@@ -45,8 +47,8 @@ export async function i_deposit(
   if (coin.coinObjectId) coin = coin.coinObjectId;
   txb.moveCall({
     target: `${
-      mh_module_address ? mh_module_address : afArgs.mh_module_address
-    }::message_handler::i_deposit`,
+      af_module_address ? af_module_address : afArgs.af_module_address
+    }::asset_forwarder::i_deposit`,
     arguments: [
       txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
       txb.object(coin),
@@ -266,20 +268,6 @@ export async function i_receive(
   client: SuiClient
 ) {}
 
-// UTILS
-function getHandlerInfo(hex64Str: string): {
-  module_address: string;
-  module_object: string;
-} {
-  const bytes = ethers.getBytes(
-    hex64Str.startsWith("0x") ? hex64Str : `0x${hex64Str}`
-  );
-  return {
-    module_address: ethers.toQuantity(bytes.slice(0, 32)),
-    module_object: ethers.toQuantity(bytes.slice(32)),
-  };
-}
-
 export async function i_deposit_info(
   signer: typeof Ed25519Keypair,
   client: SuiClient
@@ -341,4 +329,154 @@ export async function i_deposit_info(
   let result = await signAndSendTx(client, txb, signer);
   console.log("IDepositInfo Completed With Digest: ", result.digest);
   console.log("IDepositInfoEvent: ", result.events[0].parsedJson);
+}
+
+export async function withdraw_funds(
+  signer: typeof Ed25519Keypair,
+  client: SuiClient
+) {
+  let { af_module_address, af_object_id, coin_types, amounts } =
+    parseCommandLineArgs();
+  const args: any = afArgs["withdraw_funds"];
+  const ucoin_types = coin_types ? coin_types.split(",") : args.coin_types;
+  const uamounts = coin_types ? amounts.split(",") : args.amounts;
+  const txb = new TransactionBlock();
+  for (let idx = 0; idx < ucoin_types.length; idx++) {
+    const balance = await lockedUserBalance(
+      client,
+      af_object_id ? af_object_id : afArgs.af_object_id,
+      ucoin_types[idx],
+      signer.getPublicKey().toSuiAddress().toString()
+    );
+    const withdrawAmount = Number(uamounts[idx]) == 0 ? balance : uamounts[idx];
+    assert(Number(uamounts[idx]) <= Number(balance), "Insufficient Fund");
+    txb.moveCall({
+      target: `${
+        af_module_address ? af_module_address : afArgs.af_module_address
+      }::asset_forwarder::withdraw_funds`,
+      arguments: [
+        txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
+        txb.pure.u64(withdrawAmount),
+      ],
+      typeArguments: [ucoin_types[idx]],
+    });
+  }
+  const result = await signAndSendTx(client, txb, signer);
+  console.log("WithdrawFunds Completed With Digest: ", result.digest);
+}
+
+export async function rescue(signer: typeof Ed25519Keypair, client: SuiClient) {
+  let { af_module_address, af_object_id, coin_types, amounts, admin_cap } =
+    parseCommandLineArgs();
+  const args: any = afArgs["rescue"];
+  const ucoin_types = coin_types ? coin_types.split(",") : args.coin_types;
+  const uamounts = coin_types ? amounts.split(",") : args.amounts;
+
+  const txb = new TransactionBlock();
+  for (let idx = 0; idx < ucoin_types.length; idx++) {
+    const balance = await assetForwarderFund(
+      client,
+      af_object_id ? af_object_id : afArgs.af_object_id,
+      ucoin_types[idx]
+    );
+    const withdrawAmount = Number(uamounts[idx]) == 0 ? balance : uamounts[idx];
+    assert(Number(uamounts[idx]) <= Number(balance), "Insufficient Fund");
+    txb.moveCall({
+      target: `${
+        af_module_address ? af_module_address : afArgs.af_module_address
+      }::asset_forwarder::rescue`,
+      arguments: [
+        txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
+        txb.object(admin_cap ? admin_cap : args.admin_cap),
+        txb.pure.u64(withdrawAmount),
+      ],
+      typeArguments: [ucoin_types[idx]],
+    });
+  }
+  const result = await signAndSendTx(client, txb, signer);
+  console.log("Rescue Completed With Digest: ", result.digest);
+}
+
+// UTILS
+function getHandlerInfo(hex64Str: string): {
+  module_address: string;
+  module_object: string;
+} {
+  const bytes = ethers.getBytes(
+    hex64Str.startsWith("0x") ? hex64Str : `0x${hex64Str}`
+  );
+  return {
+    module_address: ethers.toQuantity(bytes.slice(0, 32)),
+    module_object: ethers.toQuantity(bytes.slice(32)),
+  };
+}
+
+export async function lockedUserBalance(
+  client: SuiClient,
+  afObjec: string,
+  coinType: string,
+  user: string
+) {
+  const obj = await client.getObject({
+    id: afObjec,
+    options: {
+      showContent: true,
+    },
+  });
+  //@ts-ignore
+  const userBalance = obj.data.content.fields.users_balance;
+  const object = await client.getDynamicFieldObject({
+    parentId: userBalance.fields.id.id,
+    name: {
+      type: "vector\u003cu8\u003e",
+      value: userKey(coinType, user),
+    },
+  });
+  if (object.error) {
+    if (object.error.code == "dynamicFieldNotFound") return "0";
+    throw new Error(`${obj.error}`);
+  }
+  //@ts-ignore
+  return object.data.content.fields.value;
+}
+
+export async function assetForwarderFund(
+  client: SuiClient,
+  afObjec: string,
+  coinType: string
+) {
+  const obj = await client.getObject({
+    id: afObjec,
+    options: {
+      showContent: true,
+    },
+  });
+  //@ts-ignore
+  const balances = obj.data.content.fields.balances;
+  const object = await client.getDynamicFieldObject({
+    parentId: balances.fields.id.id,
+    name: {
+      type: "0x1::string::String",
+      value: coinType.replace("0x", ""),
+    },
+  });
+  if (object.error) {
+    if (object.error.code == "dynamicFieldNotFound") return "0";
+    throw new Error(`${obj.error}`);
+  }
+  //@ts-ignore
+  return object.data.content.fields.balance;
+}
+
+export function userKey(coinType: string, user: string) {
+  return [
+    ...ethers.getBytes(
+      ethers.keccak256(
+        Uint8Array.from([
+          ...ethers.toUtf8Bytes(coinType.replace("0x", "")),
+          ...ethers.getBytes(user),
+        ])
+      )
+    ),
+  ].map((v) => Number(v));
 }

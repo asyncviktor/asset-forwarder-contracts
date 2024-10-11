@@ -7,6 +7,8 @@ import {
   i_receive,
   i_relay,
   i_relay_message,
+  rescue,
+  withdraw_funds,
 } from "./asset-forwarder.utils";
 const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
 import { getFullnodeUrl, SuiClient } from "@mysten/sui.js/client";
@@ -69,6 +71,13 @@ export async function ifn() {
       case "i_deposit_info":
         await i_deposit_info(keypair, client);
         break;
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "withdraw_funds" --net testnet --coin_types "0xaac436889102934ce0f8b6477d2c9f3dfec295824fbf0a9a344a5e50f6eb2061::usdt::USDT" --amounts "10"
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "withdraw_funds" --net testnet
+      case "withdraw_funds":
+        await withdraw_funds(keypair, client);
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "rescue" --net testnet
+      case "rescue":
+        await rescue(keypair, client);
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_receive" --net testnet
       case "i_receive":
         await i_receive(keypair, client);

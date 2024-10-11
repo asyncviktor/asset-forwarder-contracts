@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2024.beta"                                         # To use the Move 2024 edition, currently in alpha
 license = "MIT"                                               # e.g., "MIT", "GPL", "Apache 2.0"
 authors = ["Priyanshu Mishra (priyanshu@routerprotocol.com)"]
-published-at = "0x6a5be1d32df83eb29a05245c70b2908ac98a165684d1a268b3e45e00139ccb5e"
+published-at = "0x0"
 
 [dependencies]
 Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "framework/testnet" }
@@ -12,4 +12,4 @@ gateway = { git = "https://github.com/router-protocol/router-gateway-contracts.g
 router_protocol = { git = "https://github.com/router-protocol/router-gateway-contracts.git", subdir = "sui/contracts/router-protocol", rev = "feat/sui" }
 
 [addresses]
-asset_forwarder = "0x6a5be1d32df83eb29a05245c70b2908ac98a165684d1a268b3e45e00139ccb5e"
+asset_forwarder = "0x0"
