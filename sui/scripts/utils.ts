@@ -5,7 +5,7 @@ export function toPure(hexString: string) {
   return String.fromCharCode(...ethers.getBytes(hexString));
 }
 
-export async function sleep(ms?: 5000): Promise<void> {
+export async function sleep(ms: number = 5000): Promise<void> {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       resolve();
@@ -183,7 +183,8 @@ export async function upgradePackage(
 export async function publishPackage(
   packagePath: string,
   client: SuiClient,
-  keypair: typeof Ed25519Keypair
+  keypair: typeof Ed25519Keypair,
+  withUnPublishedDependencies: boolean = false
 ) {
   // remove all controlled temporary objects on process exit
   const address = keypair.getPublicKey().toSuiAddress();
@@ -193,7 +194,11 @@ export async function publishPackage(
 
   const { modules, dependencies } = JSON.parse(
     execSync(
-      `sui move build --dump-bytecode-as-base64 --path ${packagePath} --install-dir ${tmpobj.name}`,
+      `sui move build --dump-bytecode-as-base64 --path ${packagePath} --install-dir ${
+        tmpobj.name
+      } ${
+        withUnPublishedDependencies ? "--with-unpublished-dependencies" : ""
+      }`,
       {
         encoding: "utf-8",
         stdio: "pipe", // silent the output
@@ -306,4 +311,11 @@ export function findObjectId(
   return objectChanges.find(
     (obj) => obj.type == type && obj.objectType == objectType
   ).objectId;
+}
+
+export function getBoolean(str: string): boolean {
+  const s = str.trim().toLowerCase();
+  if (s === "false" || s === "0" || s === "no" || s === "n" || s === "f")
+    return false;
+  return true;
 }

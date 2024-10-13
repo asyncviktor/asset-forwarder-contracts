@@ -16,6 +16,7 @@ import {
   findObjectId,
   Environment,
   sleep,
+  getBoolean,
 } from "./utils";
 
 // ts-node ./scripts/publish --network testnet --env alpha --type token
@@ -204,7 +205,7 @@ async function deployAssetForwarder(
   deployer: typeof Ed25519Keypair,
   store: DeploymentStore
 ) {
-  let { args, network } = parseCommandLineArgs();
+  let { args, network, with_route } = parseCommandLineArgs();
   const cargs = args ? args.split(",").map((a: any) => a.trim()) : [];
   if (cargs.length < 2)
     throw new Error(
@@ -215,7 +216,8 @@ async function deployAssetForwarder(
   const { packageId, publishTxn } = await publishPackage(
     `${__dirname}/../contracts/asset-forwarder`,
     client,
-    deployer
+    deployer,
+    !getBoolean(with_route)
   );
   console.log(
     `[Asset Forwarder Published] Digest: ${publishTxn.digest}, Package Id: `,
@@ -254,8 +256,15 @@ async function deployAssetForwarder(
     "pause_cap_id": pauseCapId,
     "upgrade_cap_id": upgradeCapId,
   });
+  await sleep(10000);
+  const block = await client.getTransactionBlock({ digest: publishTxn.digest });
+  console.log(
+    "[For LCD] Contract Address: ",
+    packageId + assetForwarderObjectId.replace("0x", ""),
+    " BlockHeight: ",
+    block.timestampMs
+  );
 
-  await sleep();
   // Initialize
   console.log("Initializing Asset Forwarder, Pls Wait!!");
   const txb = new TransactionBlock();
