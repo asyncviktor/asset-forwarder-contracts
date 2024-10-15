@@ -1,12 +1,8 @@
-use casper_types::U128;
-
-use crate::types::Bytes32;
-
 pub mod contract {
-    pub const PACKAGE_NAME: &str = "asset_forwarder_package_name";
-    pub const ACCESS_UREF: &str = "access_forwarder_access_uref";
-    pub const VERSION_KEY: &str = "asset_forwarder_contract_version";
-    pub const KEY: &str = "asset_forwarder_contract_hash";
+    pub const PACKAGE_NAME: &str = "package_name_asset_forwarder";
+    pub const ACCESS_UREF: &str = "access_uref_asset_forwarder";
+    pub const VERSION_KEY: &str = "contract_version_asset_forwarder";
+    pub const CONTRACT_NAME: &str = "contract_hash_asset_forwarder";
 }
 
 pub mod init {

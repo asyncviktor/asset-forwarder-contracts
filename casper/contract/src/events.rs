@@ -50,12 +50,12 @@ pub struct FundsDepositedWithMessageEventLog {
 
 #[derive(Event, Serialize, Deserialize, Debug)]
 pub struct FundsPaidEventLog {
-    pub message_hash: Bytes,
+    pub message_hash: String,
     pub forwarder: String,
     pub nonce: U128,
     pub deposit_id: U128,
     pub src_chain_id: Bytes32,
-    pub dest_token: Bytes,
+    pub dest_token: String,
     pub dest_amount: U128,
     pub forwarder_router_address: String,
 }

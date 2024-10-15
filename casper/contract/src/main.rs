@@ -16,10 +16,6 @@ use alloc::{
     vec::Vec,
 };
 
-use casper_contract::{
-    contract_api::{account as casper_account, runtime::get_immediate_caller, system},
-    ext_ffi,
-};
 #[allow(unused_imports, clippy::single_component_path_imports)]
 use casper_contract::{
     contract_api::{runtime, storage},
@@ -28,20 +24,20 @@ use casper_contract::{
 use casper_types::{
     account::{self, AccountHash},
     addressable_entity::{EntityKindTag, NamedKeys},
-    api_error,
     bytesrepr::{self, Bytes, FromBytes, ToBytes},
-    contract_messages::MessageTopicOperation,
     contracts::ContractHash,
-    runtime_args,
-    system::CallStackElement,
-    Account, AddressableEntity, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key,
-    Motes, RuntimeArgs, URef, U128, U256, U512,
+    runtime_args, AddressableEntityHash, ApiError, CLTyped, EntityAddr, Key, PackageHash, URef,
+    U128, U256, U512,
 };
 use contract::{
-    constants::{self, EVENTS, MAX_TRANSFER_SIZE, TRANSFER_FROM_ENTRYPOINT},
+    constants::{
+        self,
+        contract::{ACCESS_UREF, CONTRACT_NAME, PACKAGE_NAME, VERSION_KEY},
+        MAX_TRANSFER_SIZE, TRANSFER_FROM_ENTRYPOINT,
+    },
     errors::AssetForwarderError,
     events::{FundsDepositedEventLog, FundsDepositedWithMessageEventLog, FundsPaidEventLog},
-    types::{Bytes32, DepositData, DestDetails},
+    types::{Bytes32, DestDetails},
 };
 use contract::{entry_points::entry_points, events};
 use ethabi::{encode, ethereum_types::Address, ParamType, Token};
@@ -264,7 +260,7 @@ pub extern "C" fn i_relay() {
     let dest_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("dest_token")
         .into_entity_hash()
         .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
-    let recipient: Key = runtime::get_named_arg("recipient");
+    let recipient: String = runtime::get_named_arg("recipient");
     let forwarder_router_address = runtime::get_named_arg("forwarder_router_address");
 
     let sender = contract::utils::get_immediate_caller_address()
@@ -277,9 +273,9 @@ pub extern "C" fn i_relay() {
         deposit_id.clone().as_u128(),
     ));
 
-    let recipient_bytes: [u8; 32] = match recipient {
-        Key::Account(account_hash) => account_hash.value(),
-        _ => runtime::revert(AssetForwarderError::InvalidRecipient),
+    let recipient_bytes: [u8; 32] = match AccountHash::from_formatted_str(&recipient) {
+        Ok(account_hash) => account_hash.to_bytes().unwrap().try_into().unwrap(),
+        Err(_) => runtime::revert(AssetForwarderError::InvalidRecipient),
     };
 
     // Take the last 20 bytes to create an Ethereum-compatible address
@@ -305,10 +301,6 @@ pub extern "C" fn i_relay() {
         .into_uref()
         .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
     storage::write(execute_record_uref, execute_record);
-    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
-        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
-        .into_uref()
-        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
 
     let transfer_from_args = runtime_args! {
         "owner" => sender,
@@ -322,20 +314,27 @@ pub extern "C" fn i_relay() {
         transfer_from_args,
     );
 
+    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
+        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
+        .into_uref()
+        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
         .unwrap_or_default();
     let new_nonce = current_nonce + U256::one();
     storage::write(deposit_nonce_uref, new_nonce);
 
+    let message_hex = hex::encode(message.clone());
+    let dest_token = dest_token_hash.into_bytes().unwrap();
+    let dest_token_hex = hex::encode(dest_token);
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
     events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
-        message_hash: message,
+        message_hash: message_hex,
         forwarder: runtime::get_caller().to_string(),
         nonce: deposit_nonce,
         deposit_id,
         src_chain_id,
-        dest_token: dest_token_hash.into_bytes().unwrap(),
+        dest_token: dest_token_hex,
         dest_amount: amount,
         forwarder_router_address,
     }))
@@ -350,15 +349,25 @@ pub extern "C" fn i_relay_with_message() {
         .into_entity_hash()
         .unwrap_or_revert_with(AssetForwarderError::InvalidContractHash);
 
-    let recipient: Key = runtime::get_named_arg("recipient");
+    let recipient: String = runtime::get_named_arg("recipient");
     let message: Bytes = runtime::get_named_arg("message");
     let forwarder_router_address = runtime::get_named_arg("forwarder_router_address");
     let sender = contract::utils::get_immediate_caller_address()
         .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
 
-    let recipient_bytes: [u8; 32] = match recipient {
-        Key::Account(account_hash) => account_hash.value(),
-        _ => runtime::revert(AssetForwarderError::InvalidRecipient),
+    // let recipient_bytes: [u8; 32] = match recipient {
+    //     Key::Account(account_hash) => account_hash.value(),
+    //     _ => runtime::revert(AssetForwarderError::InvalidRecipient),
+    // };
+
+    let recipient_bytes: [u8; 32] = match AddressableEntityHash::from_formatted_str(&recipient) {
+        Ok(account_hash) => account_hash.to_bytes().unwrap().try_into().unwrap(),
+        Err(_) => runtime::revert(AssetForwarderError::InvalidRecipient),
+    };
+
+    let recipient_hash = match AddressableEntityHash::from_formatted_str(&recipient) {
+        Ok(hash) => hash,
+        Err(_) => runtime::revert(AssetForwarderError::InvalidRecipient),
     };
 
     let amount_token: Token =
@@ -392,11 +401,6 @@ pub extern "C" fn i_relay_with_message() {
         .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
     storage::write(execute_record_uref, execute_record);
 
-    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
-        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
-        .into_uref()
-        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
-
     let transfer_from_args = runtime_args! {
         "owner" => sender,
         "recipient" => recipient,
@@ -409,6 +413,17 @@ pub extern "C" fn i_relay_with_message() {
         transfer_from_args,
     );
 
+    if !recipient_bytes.is_empty() && !message.is_empty() {
+        let args = runtime_args! {
+            "message" => message.clone()
+        };
+        runtime::call_contract(recipient_hash, "handle_message", args)
+    }
+    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
+        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
+        .into_uref()
+        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
+
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
         .unwrap_or_default();
@@ -416,11 +431,6 @@ pub extern "C" fn i_relay_with_message() {
     storage::write(deposit_nonce_uref, new_nonce);
 
     let deposit_nonce: U128 = get_stored_value(constants::DEPOSIT_NONCE_KEY);
-    // events::emit_event(events::Event::FundsPaidEventLog(FundsPaidEventLog {
-    //     message_hash: message.to_vec(),
-    //     forwarder: runtime::get_caller().to_string(),
-    //     nonce: deposit_nonce,
-    // }));
     events::emit_event(events::Event::FundsPaidWithMessageEventLog(
         events::FundsPaidWithMessageEventLog {
             message_hash: message.into_bytes().unwrap(),
@@ -537,10 +547,46 @@ pub fn init() {
 
 #[no_mangle]
 pub extern "C" fn call() {
-    // if runtime::get_key(constants::contract::ACCESS_UREF).is_some() {
-    //     runtime::revert(Error::AlreadyDeployed)
-    // }
-    install_contract();
+    match runtime::get_key(&format!("{ACCESS_UREF}")) {
+        Some(_) => {
+            upgrade();
+        }
+        None => {
+            install_contract();
+        }
+    }
+}
+
+pub fn upgrade() {
+    let entry_points = entry_points();
+
+    let contract_package_hash = runtime::get_key(&format!("{PACKAGE_NAME}"))
+        .unwrap()
+        .into_package_hash()
+        .unwrap();
+
+    let previous_contract_hash = runtime::get_key(&format!("{CONTRACT_NAME}"))
+        .unwrap()
+        .into_entity_hash()
+        .unwrap();
+
+    let (contract_hash, contract_version) = storage::add_contract_version(
+        contract_package_hash,
+        entry_points,
+        NamedKeys::new(),
+        Default::default(),
+    );
+    //
+    storage::disable_contract_version(contract_package_hash, previous_contract_hash)
+        .unwrap_or_revert_with(AssetForwarderError::FailedToDisableContractVersion);
+    runtime::put_key(
+        &format!("{CONTRACT_NAME}"),
+        Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash),
+    );
+    runtime::put_key(
+        &format!("{VERSION_KEY}"),
+        storage::new_uref(contract_version).into(),
+    );
 }
 
 fn install_contract() {
@@ -550,20 +596,20 @@ fn install_contract() {
     let gateway_contract_key = runtime::get_named_arg::<Key>(constants::ARG_GATEWAY_CONTRACT);
     let gateway_contract_uref = storage::new_uref(gateway_contract_key.clone());
 
-    let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
-    let token_messenger_uref = storage::new_uref(token_messenger.clone());
-
+    // let token_messenger: ContractHash = runtime::get_named_arg(constants::ARG_TOKEN_MESSENGER);
+    // let token_messenger_uref = storage::new_uref(token_messenger.clone());
+    //
     let usdc_address_key = runtime::get_named_arg::<Key>(constants::ARG_USDC_ADDRESS);
     let usdc_address_uref = storage::new_uref(usdc_address_key.clone());
-
-    let router_middleware: Key = runtime::get_named_arg(constants::ARG_ROUTER_MIDDLEWARE);
-    let router_middleware_address = router_middleware.to_string();
-    let hashed_router_middleware = keccak256(router_middleware_address.as_bytes());
-    let router_middleware_uref = storage::new_uref(hashed_router_middleware.to_vec());
-
-    let min_gas_threshold: U256 = runtime::get_named_arg(constants::ARG_MIN_GAS_THRESHOLD);
-    let min_gas_threshold_uref = storage::new_uref(min_gas_threshold.clone());
-
+    //
+    // let router_middleware: Key = runtime::get_named_arg(constants::ARG_ROUTER_MIDDLEWARE);
+    // let router_middleware_address = router_middleware.to_string();
+    // let hashed_router_middleware = keccak256(router_middleware_address.as_bytes());
+    // let router_middleware_uref = storage::new_uref(hashed_router_middleware.to_vec());
+    //
+    // let min_gas_threshold: U256 = runtime::get_named_arg(constants::ARG_MIN_GAS_THRESHOLD);
+    // let min_gas_threshold_uref = storage::new_uref(min_gas_threshold.clone());
+    //
     let deposit_nonce: U128 = U128::one();
     let deposit_nonce_uref = storage::new_uref(deposit_nonce);
 
@@ -576,10 +622,10 @@ fn install_contract() {
     let named_keys = {
         let mut named_keys = NamedKeys::new();
         named_keys.insert(constants::OWNER.to_string(), runtime::get_caller().into());
-        named_keys.insert(
-            constants::MIN_GAS_THRESHOLD_KEY.to_string(),
-            min_gas_threshold_uref.into(),
-        );
+        // named_keys.insert(
+        //     constants::MIN_GAS_THRESHOLD_KEY.to_string(),
+        //     min_gas_threshold_uref.into(),
+        // );
         named_keys.insert(
             constants::DEPOSIT_NONCE_KEY.to_string(),
             deposit_nonce_uref.into(),
@@ -592,10 +638,10 @@ fn install_contract() {
             constants::DEST_DETAILS_KEY.to_string(),
             dest_details_uref.into(),
         );
-        named_keys.insert(
-            constants::ROUTER_MIDDLEWARE_KEY.to_string(),
-            router_middleware_uref.into(),
-        );
+        // named_keys.insert(
+        //     constants::ROUTER_MIDDLEWARE_KEY.to_string(),
+        //     router_middleware_uref.into(),
+        // );
         named_keys.insert(
             constants::USDC_ADDRESS_KEY.to_string(),
             usdc_address_uref.into(),
@@ -607,25 +653,27 @@ fn install_contract() {
         named_keys
     };
 
-    let mut message_topics = BTreeMap::new();
-    message_topics.insert(EVENTS.to_string(), MessageTopicOperation::Add);
+    // let mut message_topics = BTreeMap::new();
+    // message_topics.insert(EVENTS.to_string(), MessageTopicOperation::Add);
 
+    // let package_hash_key = format!("{constants::contract::PACKAGE_NAME}{contract_name}");
+
+    let package_hash_key = format!("{PACKAGE_NAME}");
     let (contract_hash, contract_version) = storage::new_contract(
         entry_points(),
         Some(named_keys),
-        Some(constants::contract::PACKAGE_NAME.to_string()),
-        Some(constants::contract::ACCESS_UREF.to_string()),
-        Some(message_topics),
+        Some(package_hash_key),
+        Some(format!("{ACCESS_UREF}")),
+        None,
     );
 
     let contract_hash_key =
         Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash);
 
-    runtime::put_key(constants::contract::KEY, contract_hash_key);
-    runtime::put_key(
-        constants::contract::VERSION_KEY,
-        storage::new_uref(contract_version).into(),
-    );
+    let contract_hash = format!("{CONTRACT_NAME}");
+    let version_key = format!("{VERSION_KEY}");
+    runtime::put_key(&contract_hash, contract_hash_key);
+    runtime::put_key(&version_key, storage::new_uref(contract_version).into());
 }
 
 pub fn get_key<T: FromBytes + CLTyped>(name: &str) -> T {
@@ -639,8 +687,11 @@ pub fn get_key<T: FromBytes + CLTyped>(name: &str) -> T {
 }
 
 pub fn check_admin_account() {
-    let admin: AccountHash = get_key(constants::OWNER);
-    let caller = runtime::get_caller();
+    let admin = runtime::get_key(constants::OWNER).unwrap();
+
+    let caller = contract::utils::get_immediate_caller_address()
+        .unwrap_or_revert_with(AssetForwarderError::FailedToRetrieveImmediateCaller);
+
     if admin != caller {
         runtime::revert(AssetForwarderError::AdminError);
     }

@@ -17,6 +17,9 @@ pub enum AssetForwarderError {
     InvalidAmounts = 13,
     InvalidContext = 14,
     FailedToRetrieveImmediateCaller = 15,
+    MissingPackageHashForUpgrade = 16,
+    MissingContractHashForUpgrade = 17,
+    FailedToDisableContractVersion = 18,
 }
 
 impl From<AssetForwarderError> for ApiError {
