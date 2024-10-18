@@ -1,14 +1,13 @@
 // const ethers = require("ethers");
 import { ethers } from "ethers";
 import assert from "assert";
-const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
-import { CoinStruct, SuiClient } from "@mysten/sui.js/client";
+const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
+import { CoinStruct, SuiClient } from "@mysten/sui/client";
 import afArgs from "./config/asset-forwarder.json";
 import { parseCommandLineArgs, signAndSendTx } from "./utils";
-const { BCS, getSuiMoveConfig } = require("@mysten/bcs");
-import { TransactionBlock } from "@mysten/sui.js/transactions";
+import { bcs } from "@mysten/bcs";
+import { Transaction } from "@mysten/sui/transactions";
 
-const bcs = new BCS(getSuiMoveConfig());
 export async function i_deposit(
   signer: typeof Ed25519Keypair,
   client: SuiClient
@@ -41,7 +40,7 @@ export async function i_deposit(
 
   let coin = nearestCoin;
   if (!nearestCoin) throw new Error("Unhandled for merging token!!");
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
   if (coin.coinObjectId) coin = coin.coinObjectId;
@@ -58,14 +57,21 @@ export async function i_deposit(
       txb.pure.address(args.refund_recipient),
       txb.pure(
         bcs
-          .ser("vector<u8>", ethers.getBytes(args.dest_chain_id_bytes))
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.dest_chain_id_bytes).map(Number))
           .toBytes()
       ),
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.dst_token)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.dst_token).map(Number))
+          .toBytes()
       ),
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.recipient)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.recipient).map(Number))
+          .toBytes()
       ),
     ],
     typeArguments: [args.coin_type],
@@ -106,7 +112,7 @@ export async function i_deposit_message(
 
   let coin = nearestCoin;
   if (!nearestCoin) throw new Error("Unhandled for merging token!!");
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
   if (coin.coinObjectId) coin = coin.coinObjectId;
@@ -123,16 +129,28 @@ export async function i_deposit_message(
       txb.pure.address(args.refund_recipient),
       txb.pure(
         bcs
-          .ser("vector<u8>", ethers.getBytes(args.dest_chain_id_bytes))
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.dest_chain_id_bytes).map(Number))
           .toBytes()
       ),
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.dst_token)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.dst_token).map(Number))
+          .toBytes()
       ),
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.recipient)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.recipient).map(Number))
+          .toBytes()
       ),
-      txb.pure(bcs.ser("vector<u8>", ethers.getBytes(args.message)).toBytes()),
+      txb.pure(
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.message).map(Number))
+          .toBytes()
+      ),
     ],
     typeArguments: [args.coin_type],
   });
@@ -165,7 +183,7 @@ export async function i_relay(
   }
   let coin = nearestCoin;
   if (!nearestCoin) throw new Error("Unhandled for merging token!!");
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     coin = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
   if (coin.coinObjectId) coin = coin.coinObjectId;
@@ -178,7 +196,10 @@ export async function i_relay(
       txb.object(coin),
       //  new
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.src_chain_id)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.src_chain_id).map(Number))
+          .toBytes()
       ),
       txb.pure.u256(args.deposit_id),
       txb.pure.address(args.recipient),
@@ -217,7 +238,7 @@ export async function i_relay_message(
   }
   let coinId: string = nearestCoin.coinObjectId;
   if (!nearestCoin) throw new Error("Unhandled for merging token!!");
-  let txb = new TransactionBlock();
+  let txb = new Transaction();
   if (nearestCoin && Number(nearestCoin.balance) > Number(args.amount))
     //@ts-ignore
     coinId = txb.splitCoins(nearestCoin.coinObjectId, [args.amount]);
@@ -230,13 +251,24 @@ export async function i_relay_message(
       txb.object(coinId),
       //  new
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.src_chain_id)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.src_chain_id).map(Number))
+          .toBytes()
       ),
       txb.pure.u256(args.deposit_id),
       txb.pure(
-        bcs.ser("vector<u8>", ethers.getBytes(args.recipient)).toBytes()
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.recipient).map(Number))
+          .toBytes()
       ),
-      txb.pure(bcs.ser("vector<u8>", ethers.getBytes(args.message)).toBytes()),
+      txb.pure(
+        bcs
+          .vector(bcs.u8())
+          .serialize(ethers.getBytes(args.message).map(Number))
+          .toBytes()
+      ),
       txb.pure.string(args.forwarder_router_address),
     ],
     typeArguments: [args.coin_type],
@@ -247,7 +279,7 @@ export async function i_relay_message(
   const sentObjWithCoin: any = result.objectChanges.find((obj: any) =>
     obj.objectType.includes(":asset_forwarder::IRelayMessageArgsWithCoin<")
   );
-  txb = new TransactionBlock();
+  txb = new Transaction();
   txb.setGasBudget(1000000000);
   txb.moveCall({
     target: `${module_address}::message_handler::handle_message`,
@@ -282,7 +314,7 @@ export async function i_deposit_info(
   const args: any = afArgs["i_deposit_info"];
   coin_type = coin_type ? coin_type : args.coin_type;
   let target = mh_module_address ? mh_module_address : afArgs.mh_module_address;
-  let txb = new TransactionBlock();
+  let txb = new Transaction();
   const farguments: any[] = [
     //TODO: removed mh_object with lastest mh contract
     txb.object(mh_object_id ? mh_object_id : afArgs.mh_object_id),
@@ -335,12 +367,12 @@ export async function withdraw_funds(
   signer: typeof Ed25519Keypair,
   client: SuiClient
 ) {
-  let { af_module_address, af_object_id, coin_types, amounts } =
+  let { af_module_address, af_object_id, coin_types, amounts, withdraw_for } =
     parseCommandLineArgs();
   const args: any = afArgs["withdraw_funds"];
   const ucoin_types = coin_types ? coin_types.split(",") : args.coin_types;
   const uamounts = coin_types ? amounts.split(",") : args.amounts;
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   for (let idx = 0; idx < ucoin_types.length; idx++) {
     const balance = await lockedUserBalance(
       client,
@@ -356,6 +388,13 @@ export async function withdraw_funds(
       }::asset_forwarder::withdraw_funds`,
       arguments: [
         txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
+        txb.pure.address(
+          withdraw_for
+            ? withdraw_for
+            : args.withdraw_for
+            ? args.withdraw_for
+            : signer.getPublicKey().toSuiAddress().toString()
+        ),
         txb.pure.u64(withdrawAmount),
       ],
       typeArguments: [ucoin_types[idx]],
@@ -372,7 +411,7 @@ export async function rescue(signer: typeof Ed25519Keypair, client: SuiClient) {
   const ucoin_types = coin_types ? coin_types.split(",") : args.coin_types;
   const uamounts = coin_types ? amounts.split(",") : args.amounts;
 
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   for (let idx = 0; idx < ucoin_types.length; idx++) {
     const balance = await assetForwarderFund(
       client,

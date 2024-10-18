@@ -1,12 +1,13 @@
 import {
+  bech32PrivateKeyToHex,
   DeploymentStore,
   Environment,
   findObjectId,
   parseCommandLineArgs,
   upgradePackage,
 } from "./utils";
-const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
-import { getFullnodeUrl, SuiClient } from "@mysten/sui.js/client";
+const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
+import { getFullnodeUrl, SuiClient } from "@mysten/sui/client";
 require("dotenv").config();
 import { ethers } from "ethers";
 
@@ -31,6 +32,9 @@ async function upgrade() {
   private_key = private_key ? private_key : process.env.PRIVATE_KEY;
   if (!private_key) throw new Error("provide private key");
   if (!env) env = "alpha";
+
+  if (private_key.startsWith("suiprivkey"))
+    private_key = bech32PrivateKeyToHex(private_key);
 
   const rpcUrl = getFullnodeUrl(network);
   // create a client connected to devnet

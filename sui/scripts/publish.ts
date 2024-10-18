@@ -1,10 +1,7 @@
-import { getFullnodeUrl, SuiClient } from "@mysten/sui.js/client";
-// import { Keypair, Signer } from "@mysten/sui.js/dist/cjs/cryptography";
-const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
-import {
-  TransactionBlock,
-  TransactionObjectArgument,
-} from "@mysten/sui.js/transactions";
+import { getFullnodeUrl, SuiClient } from "@mysten/sui/client";
+// import { Keypair, Signer } from "@mysten/sui/dist/cjs/cryptography";
+const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
+import { Transaction } from "@mysten/sui/transactions";
 require("dotenv").config();
 import { ethers } from "ethers";
 import {
@@ -17,6 +14,7 @@ import {
   Environment,
   sleep,
   getBoolean,
+  bech32PrivateKeyToHex,
 } from "./utils";
 
 // ts-node ./scripts/publish --network testnet --env alpha --type token
@@ -24,8 +22,7 @@ import {
 // ts-node ./scripts/publish --network testnet --env alpha --type "asset-forwarder" --args "sui-testnet,router1rhccjrqwa7zjehdnny5p6jnuxl4tz7cha72k2wdemj58wsj0kxxqh0v5j3"
 // ts-node ./scripts/publish --network testnet --env alpha --type "message-handler"
 (async () => {
-  let { private_key, route_token_treasury_cap_id, network, type, env } =
-    parseCommandLineArgs();
+  let { private_key, network, type, env } = parseCommandLineArgs();
 
   if (!type)
     throw new Error(
@@ -38,6 +35,9 @@ import {
   private_key = private_key ? private_key : process.env.PRIVATE_KEY;
   if (!private_key) throw new Error("provide private key");
   if (!env) env = "alpha";
+
+  if (private_key.startsWith("suiprivkey"))
+    private_key = bech32PrivateKeyToHex(private_key);
 
   const rpcUrl = getFullnodeUrl(network);
   // create a client connected to devnet
@@ -267,7 +267,7 @@ async function deployAssetForwarder(
 
   // Initialize
   console.log("Initializing Asset Forwarder, Pls Wait!!");
-  const txb = new TransactionBlock();
+  const txb = new Transaction();
   txb.moveCall({
     target: `${packageId}::asset_forwarder::initialize`,
     arguments: [

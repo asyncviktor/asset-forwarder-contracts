@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import fse from "fs-extra";
+import { bech32 } from "bech32";
 
 export function toPure(hexString: string) {
   return String.fromCharCode(...ethers.getBytes(hexString));
@@ -123,9 +124,9 @@ export class DeploymentStore {
 
 const tmp = require("tmp");
 const { execSync } = require("child_process");
-const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
-import { TransactionBlock } from "@mysten/sui.js/transactions";
-import { SuiClient } from "@mysten/sui.js/client";
+const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
+import { Transaction } from "@mysten/sui/transactions";
+import { SuiClient } from "@mysten/sui/client";
 const fs = require("fs");
 
 export async function upgradePackage(
@@ -149,17 +150,17 @@ export async function upgradePackage(
       }
     )
   );
-  const tx = new TransactionBlock();
+  const tx = new Transaction();
   const cap = tx.upgrade({
     modules,
     dependencies,
-    packageId: oldPackageId,
+    package: oldPackageId,
     ticket: upgradeCapId,
   });
   // Transfer the upgrade capability to the sender so they can upgrade the package later if they want.
-  tx.transferObjects([cap], tx.pure(address));
-  const publishTxn = await client.signAndExecuteTransactionBlock({
-    transactionBlock: tx,
+  tx.transferObjects([cap], tx.pure.address(address));
+  const publishTxn = await client.signAndExecuteTransaction({
+    transaction: tx,
     signer: keypair,
     options: {
       showEffects: true,
@@ -205,15 +206,15 @@ export async function publishPackage(
       }
     )
   );
-  const tx = new TransactionBlock();
+  const tx = new Transaction();
   const cap = tx.publish({
     modules,
     dependencies,
   });
   // Transfer the upgrade capability to the sender so they can upgrade the package later if they want.
-  tx.transferObjects([cap], tx.pure(address));
-  const publishTxn = await client.signAndExecuteTransactionBlock({
-    transactionBlock: tx,
+  tx.transferObjects([cap], tx.pure.address(address));
+  const publishTxn = await client.signAndExecuteTransaction({
+    transaction: tx,
     signer: keypair,
     options: {
       showEffects: true,
@@ -285,11 +286,11 @@ export function fillAddresses(toml: string, address: string) {
 
 export async function signAndSendTx(
   client: SuiClient,
-  txb: TransactionBlock | Uint8Array,
+  txb: Transaction | Uint8Array,
   signer: typeof Ed25519Keypair
 ) {
-  return await client.signAndExecuteTransactionBlock({
-    transactionBlock: txb,
+  return await client.signAndExecuteTransaction({
+    transaction: txb,
     signer,
     requestType: "WaitForLocalExecution",
     options: {
@@ -314,8 +315,20 @@ export function findObjectId(
 }
 
 export function getBoolean(str: string): boolean {
+  if (!str) return false;
   const s = str.trim().toLowerCase();
   if (s === "false" || s === "0" || s === "no" || s === "n" || s === "f")
     return false;
   return true;
+}
+
+export function bech32PrivateKeyToHex(pk: string): string {
+  try {
+    const decodedResult = bech32.decode(pk);
+    const decodedAddress = bech32.fromWords(decodedResult.words);
+    const hexAddress = Buffer.from(decodedAddress).toString("hex");
+    return "0x" + hexAddress.slice(2);
+  } catch (error) {
+    console.error("Error decoding Bech32 address:", error);
+  }
 }

@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { parseCommandLineArgs } from "./utils";
+import { bech32PrivateKeyToHex, parseCommandLineArgs } from "./utils";
 import {
   i_deposit,
   i_deposit_info,
@@ -10,16 +10,10 @@ import {
   rescue,
   withdraw_funds,
 } from "./asset-forwarder.utils";
-const { Ed25519Keypair } = require("@mysten/sui.js/keypairs/ed25519");
-import { getFullnodeUrl, SuiClient } from "@mysten/sui.js/client";
-// import { Keypair, Signer } from "@mysten/sui.js/dist/cjs/cryptography";
-import {
-  TransactionBlock,
-  TransactionObjectArgument,
-} from "@mysten/sui.js/transactions";
+const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
+import { getFullnodeUrl, SuiClient } from "@mysten/sui/client";
 require("dotenv").config();
 import { ethers } from "ethers";
-const { BCS, getSuiMoveConfig } = require("@mysten/bcs");
 
 dotenv.config();
 
@@ -37,6 +31,9 @@ export async function ifn() {
       private_key = process.env.PRIVATE_KEY;
       if (!private_key) throw new Error("provide private key");
     }
+
+    if (private_key.startsWith("suiprivkey"))
+      private_key = bech32PrivateKeyToHex(private_key);
 
     const rpcUrl = getFullnodeUrl(net);
     // create a client connected to devnet
@@ -75,9 +72,11 @@ export async function ifn() {
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "withdraw_funds" --net testnet
       case "withdraw_funds":
         await withdraw_funds(keypair, client);
+        break;
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "rescue" --net testnet
       case "rescue":
         await rescue(keypair, client);
+        break;
       //NOTE: ts-node ./scripts/asset-forwarder.ts --type "i_receive" --net testnet
       case "i_receive":
         await i_receive(keypair, client);
