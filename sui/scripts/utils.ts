@@ -227,12 +227,14 @@ export async function publishPackage(
   });
   if (publishTxn.effects?.status.status != "success")
     throw new Error("Publish Tx failed");
-  const packageId = (publishTxn.objectChanges?.filter(
+  let packageId = (publishTxn.objectChanges?.filter(
     (a) => a.type === "published"
     // @ts-ignore
   ) ?? [])[0].packageId.replace(/^(0x)(0+)/, "0x");
   await updateMoveToml(packagePath, packageId);
-  return { packageId, publishTxn };
+  packageId = packageId.replace("0x", "");
+  while (packageId.length < 64) packageId = "0" + packageId;
+  return { packageId: "0x" + packageId, publishTxn };
 }
 
 export async function updateMoveToml(packagePath: string, packageId: string) {
@@ -331,4 +333,96 @@ export function bech32PrivateKeyToHex(pk: string): string {
   } catch (error) {
     console.error("Error decoding Bech32 address:", error);
   }
+}
+
+export function getUsdcConfig(net: string) {
+  switch (net) {
+    case "testnet":
+      return {
+        iris_api: "https://iris-api-sandbox.circle.com",
+        usdc: "0xa1ec7fc00a6f40db9693ad1415d0c193ad3906494428cf252621037bd7117e29",
+        stableCoin:
+          "0x346e3233f61eb0055713417bfaddda7dc3bf26816faad1f7606994a368b92917",
+        message_transmitter_id:
+          "0x4741a96a5903c80613f2d013492a47741cf10c6246ea38a724d354a09895cf8f",
+        message_transmitter_state:
+          "0x18855ad15df31f43aa3e5c23433a3c62b15a9297716de66756f06d1464a0a6f7",
+        token_messenger_minter_id:
+          "0x4e16078afc5ebfc244a8107ded4044970df5d84db384e7194b7fc444090683fd",
+        token_messenger_minter_state:
+          "0xf410286d2c2d11722e8ef90260b942e8dd598d1b7dc9c72214ef814a4e2220b8",
+        domainId: 8,
+        treasury:
+          "0x7170137d4a6431bf83351ac025baf462909bffe2877d87716374fb42b9629ebe",
+      };
+  }
+  throw "wrong net";
+}
+
+export async function fetchMessageAndAssettation(
+  net: string,
+  txHash: string,
+  domainId: number
+): Promise<any> {
+  let attestationResponse: any = {};
+  while (
+    attestationResponse.error ||
+    !attestationResponse.messages ||
+    attestationResponse.messages?.[0]?.attestation === "PENDING"
+  ) {
+    const response = await fetch(
+      `${getUsdcConfig(net).iris_api}/messages/${domainId}/${txHash}`
+    );
+    attestationResponse = await response.json();
+    if (
+      attestationResponse.error ||
+      !attestationResponse.messages ||
+      attestationResponse.messages?.[0]?.attestation === "PENDING"
+    ) {
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  return attestationResponse.messages[0];
+}
+
+export async function getAmountCoin(
+  client: SuiClient,
+  txb: Transaction,
+  owner: string,
+  amount: number,
+  coinType?: string,
+  exact: boolean = true // if true will split else will merge till >= amount
+): Promise<[Transaction, any]> {
+  const coins = (
+    await client.getCoins({
+      owner: owner,
+      coinType,
+    })
+  ).data;
+  console.log(coins);
+
+  const totalBalance = coins.reduce((p, c) => Number(p) + Number(c.balance), 0);
+  coins.sort((a, b) => Number(b.balance) - Number(a.balance));
+  if (totalBalance < amount) {
+    throw new Error("Insufficient tokens in wallet to initiate transfer.");
+  }
+  let currentBalance = 0;
+  let finalCoin: any;
+  const mergeCoins = [];
+  let split = false;
+  for (let idx = 0; idx < coins.length; idx++) {
+    const coin = coins[idx];
+    currentBalance += Number(coin.balance);
+    if (idx == 0) finalCoin = coin;
+    else mergeCoins.push(coin.coinObjectId);
+    if (currentBalance == amount) break;
+    if (currentBalance > amount) {
+      if (exact) split = true;
+      break;
+    }
+  }
+  if (mergeCoins.length > 0)
+    [finalCoin] = txb.mergeCoins(finalCoin, mergeCoins);
+  if (split) [finalCoin] = txb.splitCoins(finalCoin.coinObjectId, [amount]);
+  return [txb, finalCoin];
 }

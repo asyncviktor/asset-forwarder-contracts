@@ -18,6 +18,7 @@ import {
 } from "./utils";
 
 // ts-node ./scripts/publish --network testnet --env alpha --type token
+// ts-node ./scripts/publish --network testnet --env alpha --type external_bridge
 // ts-node ./scripts/publish --network testnet --env alpha --type "lp-token"
 // ts-node ./scripts/publish --network testnet --env alpha --type "asset-forwarder" --args "sui-testnet,router1rhccjrqwa7zjehdnny5p6jnuxl4tz7cha72k2wdemj58wsj0kxxqh0v5j3"
 // ts-node ./scripts/publish --network testnet --env alpha --type "message-handler"
@@ -63,6 +64,9 @@ import {
       break;
     case "token":
       await deployToken(client, env, keypair, store);
+      break;
+    case "external_bridge":
+      await deployExternalBridge(client, env, keypair, store);
       break;
     default:
       throw new Error(
@@ -280,4 +284,57 @@ async function deployAssetForwarder(
   });
   const result = await signAndSendTx(client, txb, deployer);
   console.log("Asset Forwarder Initialized With Digest: ", result.digest);
+}
+
+async function deployExternalBridge(
+  client: SuiClient,
+  env: Environment,
+  deployer: typeof Ed25519Keypair,
+  store: DeploymentStore
+) {
+  const { network } = parseCommandLineArgs();
+  console.log("Publishing External Bridge, Pls Wait!!");
+  const { packageId, publishTxn } = await publishPackage(
+    `${__dirname}/../contracts/external-bridge`,
+    client,
+    deployer
+  );
+
+  console.log(
+    `External Bridge Published] Digest Id: ${publishTxn.digest}, Package Id: ${packageId}`
+  );
+  const externalBridgeObjectId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::external_bridge::ExternalBridge`
+  );
+  const upgradeCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    "0x2::package::UpgradeCap"
+  );
+  const adminCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::external_bridge::AdminCap`
+  );
+  const resourceSetterCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::external_bridge::ResourceSetterCap`
+  );
+  const pauseCapId = findObjectId(
+    publishTxn.objectChanges,
+    "created",
+    `${packageId}::external_bridge::PauseCap`
+  );
+
+  await store.store(env, network, "external_bridge", "", "", {
+    "package_id": packageId,
+    "external_bridge_id": externalBridgeObjectId,
+    "upgrade_cap_id": upgradeCapId,
+    "admin_cap_id": adminCapId,
+    "resource_setter_cap_id": resourceSetterCapId,
+    "pause_cap_id": pauseCapId,
+  });
 }
