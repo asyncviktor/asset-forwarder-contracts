@@ -1,4 +1,3 @@
-// const ethers = require("ethers");
 import { ethers } from "ethers";
 import assert from "assert";
 const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
@@ -447,12 +446,16 @@ export async function pause_or_unpause(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, pause } = parseCommandLineArgs();
+  let { af_module_address, af_object_id, pause } = parseCommandLineArgs();
+  af_module_address = af_module_address
+    ? af_module_address
+    : afArgs.af_module_address;
+  af_object_id = af_object_id ? af_object_id : afArgs.af_object_id;
   const pauserRoleObject = await getRoleObject(
     client,
     signer.getPublicKey().toSuiAddress(),
     {
-      package_id,
+      package_id: af_module_address,
       module_name: "asset_forwarder",
     },
     2
@@ -462,9 +465,9 @@ export async function pause_or_unpause(
   const _ = getBoolean(pause) ? "pause" : "unpause";
   await confirmOnceAgain(`are you sure to ${_} contract?`);
   txb.moveCall({
-    target: `${package_id}::asset_forwarder::${_}`,
+    target: `${af_module_address}::asset_forwarder::${_}`,
     arguments: [
-      txb.object(state_id), // external bridge object id
+      txb.object(af_object_id), // external bridge object id
       txb.object(pauserRoleObject.objectId), // resource_setter_cap
     ],
   });
@@ -477,7 +480,11 @@ export async function grant_role(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, role_type, grant_to } = parseCommandLineArgs();
+  let { af_module_address, role_type, grant_to } = parseCommandLineArgs();
+  af_module_address = af_module_address
+    ? af_module_address
+    : afArgs.af_module_address;
+
   grant_to = grant_to ? grant_to : signer.getPublicKey().toSuiAddress();
   const roleName =
     role_type == 0
@@ -489,7 +496,7 @@ export async function grant_role(
     client,
     signer.getPublicKey().toSuiAddress(),
     {
-      package_id,
+      package_id: af_module_address,
       module_name: "asset_forwarder",
     },
     0
@@ -501,7 +508,7 @@ export async function grant_role(
       owner: grant_to,
       filter: {
         MoveModule: {
-          package: package_id,
+          package: af_module_address,
           module: "asset_forwarder",
         },
       },
@@ -514,7 +521,8 @@ export async function grant_role(
     objects.filter(
       ({ data }) =>
         //@ts-ignore
-        data.content.type == `${package_id}::asset_forwarder::${roleName}`
+        data.content.type ==
+        `${af_module_address}::asset_forwarder::${roleName}`
     ).length != 0;
   if (exist) throw new Error("grantee already have role");
   await confirmOnceAgain(
@@ -524,7 +532,7 @@ export async function grant_role(
   );
   const txb = new Transaction();
   txb.moveCall({
-    target: `${package_id}::asset_forwarder::grant_role`,
+    target: `${af_module_address}::asset_forwarder::grant_role`,
     arguments: [
       txb.object(adminRoleObject.objectId),
       txb.pure.u8(role_type),
@@ -542,13 +550,16 @@ export async function renounce_role(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, role_type } = parseCommandLineArgs();
+  let { af_module_address, role_type } = parseCommandLineArgs();
+  af_module_address = af_module_address
+    ? af_module_address
+    : afArgs.af_module_address;
   role_type = Number(role_type);
   const signerRoleObject = await getRoleObject(
     client,
     signer.getPublicKey().toSuiAddress(),
     {
-      package_id,
+      package_id: af_module_address,
       module_name: "asset_forwarder",
     },
     role_type
@@ -565,7 +576,7 @@ export async function renounce_role(
     `are you sure to renounce ${getRoleName(role_type)} role?`
   );
   txb.moveCall({
-    target: `${package_id}::asset_forwarder::${_fn}`,
+    target: `${af_module_address}::asset_forwarder::${_fn}`,
     arguments: [txb.object(signerRoleObject.objectId)],
   });
   console.log(`Broadcasting Sui ${_fn} tx...`);

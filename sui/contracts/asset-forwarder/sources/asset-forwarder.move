@@ -484,20 +484,6 @@ module asset_forwarder::asset_forwarder {
         }
     }
     
-    public entry fun revoke_pause_role(_admin_cap: &mut AdminCap, pause_cap: PauseCap, _ctx: &mut TxContext) {
-        let PauseCap {
-            id
-        } = pause_cap;
-        id.delete()
-    }
-
-    public entry fun revoke_resource_setter_role(_admin_cap: &mut AdminCap, resource_setter_cap: ResourceSetterCap, _ctx: &mut TxContext) {
-        let ResourceSetterCap {
-            id
-        } = resource_setter_cap;
-        id.delete()
-    }
-
     public entry fun renounce_admin_cap(admin_cap : AdminCap, _ctx: &TxContext) {
         let AdminCap {
             id

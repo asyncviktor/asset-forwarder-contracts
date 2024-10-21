@@ -84,17 +84,17 @@ export async function ifn() {
       case "i_receive":
         await i_receive(keypair, client);
         break;
-      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "pause_or_unpause" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --pause true
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "pause_or_unpause" --net testnet --pause true
       case "pause_or_unpause":
         await pause_or_unpause(client, keypair);
         break;
       //NOTE: 0 - Admin , 1 - ResourceSetterCap, 2 - PauseCap
-      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "grant_role" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --role_type 2 --grant_to 0x3d76bb7b372f6a42102f4c71de89ab2ae96f4933b9a8cfd31325cae70d53cbd4
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "grant_role" --net testnet --role_type 2 --grant_to 0x22458d6e229282459f7bc06a7308b25d301abfb3c08ef8cae6c04f682cd5bc89
       case "grant_role":
         await grant_role(client, keypair);
         break;
       //NOTE: 0 - Admin , 1 - ResourceSetterCap, 2 - PauseCap
-      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "renounce_role" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --role_type 2
+      //NOTE: ts-node ./scripts/asset-forwarder.ts --type "renounce_role" --net testnet --role_type 2
       case "renounce_role":
         await renounce_role(client, keypair);
         break;
