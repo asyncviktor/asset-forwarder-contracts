@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2024.beta"                                         # To use the Move 2024 edition, currently in alpha
 license = "MIT"                                               # e.g., "MIT", "GPL", "Apache 2.0"
 authors = ["Priyanshu Mishra (priyanshu@routerprotocol.com)"]
-published-at = "0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28"
+published-at = "0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd"
 
 [dependencies]
 Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "a4185da5659d8d299d34e1bb2515ff1f7e32a20a", override = true }
@@ -17,4 +17,4 @@ MessageTransmitter = { git = "https://github.com/dpowxconsensus/sui-cctp", subdi
 stablecoin = { git = "https://github.com/dpowxconsensus/stablecoin-sui.git", subdir = "packages/stablecoin", rev = "master", override = true }
 
 [addresses]
-external_bridge = "0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28"
+external_bridge = "0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd"

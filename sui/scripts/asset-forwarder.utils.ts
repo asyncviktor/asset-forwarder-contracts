@@ -4,7 +4,14 @@ import assert from "assert";
 const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
 import { CoinStruct, SuiClient } from "@mysten/sui/client";
 import afArgs from "./config/asset-forwarder.json";
-import { parseCommandLineArgs, signAndSendTx } from "./utils";
+import {
+  confirmOnceAgain,
+  getBoolean,
+  getRoleName,
+  getRoleObject,
+  parseCommandLineArgs,
+  signAndSendTx,
+} from "./utils";
 import { bcs } from "@mysten/bcs";
 import { Transaction } from "@mysten/sui/transactions";
 
@@ -434,6 +441,136 @@ export async function rescue(signer: typeof Ed25519Keypair, client: SuiClient) {
   }
   const result = await signAndSendTx(client, txb, signer);
   console.log("Rescue Completed With Digest: ", result.digest);
+}
+
+export async function pause_or_unpause(
+  client: SuiClient,
+  signer: typeof Ed25519Keypair
+) {
+  let { package_id, state_id, pause } = parseCommandLineArgs();
+  const pauserRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "asset_forwarder",
+    },
+    2
+  );
+  if (!pauserRoleObject) throw new Error("signer don't have pauser role");
+  const txb = new Transaction();
+  const _ = getBoolean(pause) ? "pause" : "unpause";
+  await confirmOnceAgain(`are you sure to ${_} contract?`);
+  txb.moveCall({
+    target: `${package_id}::asset_forwarder::${_}`,
+    arguments: [
+      txb.object(state_id), // external bridge object id
+      txb.object(pauserRoleObject.objectId), // resource_setter_cap
+    ],
+  });
+  console.log(`Broadcasting Sui ${_} tx...`);
+  const result = await signAndSendTx(client, txb, signer);
+  console.log(`${_} transaction successful: ${result.digest} \n`);
+}
+
+export async function grant_role(
+  client: SuiClient,
+  signer: typeof Ed25519Keypair
+) {
+  let { package_id, role_type, grant_to } = parseCommandLineArgs();
+  grant_to = grant_to ? grant_to : signer.getPublicKey().toSuiAddress();
+  const roleName =
+    role_type == 0
+      ? "AdminCap"
+      : role_type == 1
+      ? "ResourceSetterCap"
+      : "PauseCap";
+  const adminRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "asset_forwarder",
+    },
+    0
+  );
+  if (!adminRoleObject) throw new Error("signer don't have admin role");
+
+  const objects = (
+    await client.getOwnedObjects({
+      owner: grant_to,
+      filter: {
+        MoveModule: {
+          package: package_id,
+          module: "asset_forwarder",
+        },
+      },
+      options: {
+        showContent: true,
+      },
+    })
+  ).data;
+  const exist =
+    objects.filter(
+      ({ data }) =>
+        //@ts-ignore
+        data.content.type == `${package_id}::asset_forwarder::${roleName}`
+    ).length != 0;
+  if (exist) throw new Error("grantee already have role");
+  await confirmOnceAgain(
+    `are you sure to grant ${getRoleName(role_type)} role to ${
+      grant_to ? grant_to : signer.getPublicKey().toSuiAddress()
+    }?`
+  );
+  const txb = new Transaction();
+  txb.moveCall({
+    target: `${package_id}::asset_forwarder::grant_role`,
+    arguments: [
+      txb.object(adminRoleObject.objectId),
+      txb.pure.u8(role_type),
+      txb.pure.address(
+        grant_to ? grant_to : signer.getPublicKey().toSuiAddress()
+      ),
+    ],
+  });
+  console.log("Broadcasting Sui grant_role tx...");
+  const result = await signAndSendTx(client, txb, signer);
+  console.log(`grant_role transaction successful: ${result.digest} \n`);
+}
+
+export async function renounce_role(
+  client: SuiClient,
+  signer: typeof Ed25519Keypair
+) {
+  let { package_id, role_type } = parseCommandLineArgs();
+  role_type = Number(role_type);
+  const signerRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "asset_forwarder",
+    },
+    role_type
+  );
+  if (!signerRoleObject) throw new Error("signer don't have admin role");
+  const txb = new Transaction();
+  const _fn =
+    role_type == 0
+      ? "renounce_admin_cap"
+      : role_type == 1
+      ? "renounce_resource_setter_cap"
+      : "renounce_pause_cap";
+  await confirmOnceAgain(
+    `are you sure to renounce ${getRoleName(role_type)} role?`
+  );
+  txb.moveCall({
+    target: `${package_id}::asset_forwarder::${_fn}`,
+    arguments: [txb.object(signerRoleObject.objectId)],
+  });
+  console.log(`Broadcasting Sui ${_fn} tx...`);
+  const result = await signAndSendTx(client, txb, signer);
+  console.log(`${_fn} transaction successful: ${result.digest} \n`);
 }
 
 // UTILS

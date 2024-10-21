@@ -1,6 +1,7 @@
 import { ethers } from "ethers";
 import fse from "fs-extra";
 import { bech32 } from "bech32";
+import * as readline from "readline";
 
 export function toPure(hexString: string) {
   return String.fromCharCode(...ethers.getBytes(hexString));
@@ -385,6 +386,7 @@ export async function fetchMessageAndAssettation(
   return attestationResponse.messages[0];
 }
 
+//NOTE: note optimized
 export async function getAmountCoin(
   client: SuiClient,
   txb: Transaction,
@@ -399,8 +401,6 @@ export async function getAmountCoin(
       coinType,
     })
   ).data;
-  console.log(coins);
-
   const totalBalance = coins.reduce((p, c) => Number(p) + Number(c.balance), 0);
   coins.sort((a, b) => Number(b.balance) - Number(a.balance));
   if (totalBalance < amount) {
@@ -421,8 +421,95 @@ export async function getAmountCoin(
       break;
     }
   }
+  if (currentBalance < amount) throw new Error("Insufficient Error!");
   if (mergeCoins.length > 0)
     [finalCoin] = txb.mergeCoins(finalCoin, mergeCoins);
   if (split) [finalCoin] = txb.splitCoins(finalCoin.coinObjectId, [amount]);
   return [txb, finalCoin];
+}
+
+export function getRoleName(role_type: number): string {
+  if (role_type > 2 || role_type < 0)
+    throw new Error(`${role_type}: invalid role`);
+  return role_type == 0
+    ? "AdminCap"
+    : role_type == 1
+    ? "ResourceSetterCap"
+    : "PauseCap";
+}
+
+export async function getRoleObject(
+  client: SuiClient,
+  owner: string,
+  module: {
+    package_id: string;
+    module_name: string;
+  },
+  role_type: number
+): Promise<any> {
+  const roleName = getRoleName(role_type);
+  const objects = (
+    await client.getOwnedObjects({
+      owner,
+      filter: {
+        MoveModule: {
+          package: module.package_id,
+          module: module.module_name,
+        },
+      },
+      options: {
+        showContent: true,
+      },
+    })
+  ).data;
+  const obj = objects.filter(
+    ({ data }) =>
+      //@ts-ignore
+      data.content.type ==
+      `${module.package_id}::${module.module_name}::${roleName}`
+  );
+  return obj.length ? obj[0].data : null;
+}
+
+export async function confirmOnceAgain(question: string): Promise<void> {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  const value = await new Promise((resolve) => {
+    rl.question(`${question} (y/n): `, (answer) => {
+      rl.close();
+      resolve(answer.toLowerCase() === "y");
+    });
+  });
+  if (value) return;
+  process.exit(1);
+}
+
+export async function getDestDetailsObject(
+  client: SuiClient,
+  id: string,
+  dstChainIdBytes: Uint8Array | string
+) {
+  const externalBridgeState = (
+    await client.getObject({
+      id,
+      options: {
+        showContent: true,
+      },
+    })
+  ).data.content;
+  //@ts-ignore
+  const dstDetailsMp = externalBridgeState.fields.dst_details;
+  const object = await client.getDynamicFieldObject({
+    parentId: dstDetailsMp.fields.id.id,
+    name: {
+      type: "vector\u003cu8\u003e",
+      value: [...ethers.getBytes(dstChainIdBytes).map(Number)], // userKey(coinType, user),
+    },
+  });
+  if (object.error)
+    throw new Error(`${object.error.code}: dst mapping not exist`);
+  //@ts-ignore
+  return object.data.content.fields.value.fields;
 }

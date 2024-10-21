@@ -15,6 +15,7 @@ module external_bridge::external_bridge {
     const ERR_UNKNOWN_ROLE: u64 = 3;
     const DST_NOT_EXIST: u64 = 4;
     const ERR_ZERO_AMOUNT:u64 = 5;
+    const INSUFFICIENT_FEE:u64 = 6;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  Events
@@ -85,7 +86,7 @@ module external_bridge::external_bridge {
 
     public entry fun i_deposit_usdc<T: drop>(
         self: &mut ExternalBridge,
-        fee_coins: &mut Coin<sui::sui::SUI>,
+        fee_coins: Coin<sui::sui::SUI>,
         usdc_coins: Coin<T>, 
         tx_type: u8,
         partner_id: u128,
@@ -106,10 +107,11 @@ module external_bridge::external_bridge {
         if (tx_type > 1) {
             total_fee = total_fee + dst_detail.ata_creation_fee;
         };
-        if(total_fee != 0){
-            let fee_balance = sui::coin::into_balance( sui::coin::split(fee_coins, total_fee, ctx));
-            sui::balance::join(&mut self.balance, fee_balance);
-        };
+        assert!(
+            total_fee == 0 || sui::coin::value(&fee_coins) >= total_fee,
+            INSUFFICIENT_FEE
+        );
+        sui::balance::join(&mut self.balance, sui::coin::into_balance( fee_coins));
 
         let amount = sui::coin::value(&usdc_coins);
         let token = string::from_ascii(type_name::into_string(type_name::get<T>()));
@@ -184,20 +186,6 @@ module external_bridge::external_bridge {
         }
     }
     
-    public entry fun revoke_pause_role(_admin_cap: &mut AdminCap, pause_cap: PauseCap, _ctx: &mut TxContext) {
-        let PauseCap {
-            id
-        } = pause_cap;
-        id.delete()
-    }
-
-    public entry fun revoke_resource_setter_role(_admin_cap: &mut AdminCap, resource_setter_cap: ResourceSetterCap, _ctx: &mut TxContext) {
-        let ResourceSetterCap {
-            id
-        } = resource_setter_cap;
-        id.delete()
-    }
-
     public entry fun renounce_admin_cap(admin_cap : AdminCap, _ctx: &TxContext) {
         let AdminCap {
             id

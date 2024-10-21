@@ -8,8 +8,8 @@ import {
   i_deposit_usdc,
   pause_or_unpause,
   receive_message,
+  renounce_role,
   rescue_fee,
-  revoke_role,
   set_dest_details,
   unset_dest_details,
 } from "./external-bridge.utils";
@@ -47,16 +47,16 @@ export async function ifn() {
       )
     );
     switch (type) {
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "set_dest_details" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --resource_setter_cap 0x1f8ae7d384a32a29ac4ab70f89d3784da2a715aefd6a62da6d763c3253bfcc9d --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000 --domain_id 1 --base_fee 0 --ata_creation_fee 0
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "set_dest_details" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --state_id 0x602ae20c1d7ae6679f09487b1b825742a43f94349264c1c975c4abfcfa22d7d6 --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000 --domain_id 1 --base_fee 0 --ata_creation_fee 0
       case "set_dest_details":
         await set_dest_details(client, keypair);
         break;
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "unset_dest_details" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --resource_setter_cap 0x1f8ae7d384a32a29ac4ab70f89d3784da2a715aefd6a62da6d763c3253bfcc9d --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "unset_dest_details" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --state_id 0x602ae20c1d7ae6679f09487b1b825742a43f94349264c1c975c4abfcfa22d7d6 --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000
       case "unset_dest_details":
         await unset_dest_details(client, keypair);
         break;
       //NOTE[DIRECT]: ts-node ./scripts/external-bridge/external-bridge.ts --type "i_deposit_usdc" --net testnet --amount 12 --direct true --recipient 0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "i_deposit_usdc" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000 --recipient 0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639 --amount 1
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "i_deposit_usdc" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --state_id 0x602ae20c1d7ae6679f09487b1b825742a43f94349264c1c975c4abfcfa22d7d6 --dest_chain_id_bytes 0x3433313133000000000000000000000000000000000000000000000000000000 --recipient 0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639 --amount 1
       case "i_deposit_usdc":
         await i_deposit_usdc(client, keypair, net);
         break;
@@ -64,28 +64,26 @@ export async function ifn() {
       case "receive_message":
         await receive_message(client, keypair, net);
         break;
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "rescue_fee" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --admin_cap 0x9b42a19258066ccd19c68a9657b99d4187dfed081c788d240bd2a46d7f100d11 --amount --recipient
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "rescue_fee" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --state_id 0x602ae20c1d7ae6679f09487b1b825742a43f94349264c1c975c4abfcfa22d7d6 --amount --recipient
       case "rescue_fee":
         await rescue_fee(client, keypair);
         break;
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "pause_or_unpause" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --pauser_cap 0xccc85ac036d18f0c01197de06c39843bb37b753cb5fe4066182d75688e766960 --pause true
-      case "pause_or_unpause":
-        await pause_or_unpause(client, keypair);
-        break;
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "pause_or_unpause" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --state_id 0x13234060f77f247856a2a06d12a3ccccea40b972e1b4edc8e3e114a45168fad3 --pauser_cap 0xccc85ac036d18f0c01197de06c39843bb37b753cb5fe4066182d75688e766960 --pause true
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "pause_or_unpause" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --state_id 0x602ae20c1d7ae6679f09487b1b825742a43f94349264c1c975c4abfcfa22d7d6 --pause true
       case "pause_or_unpause":
         await pause_or_unpause(client, keypair);
         break;
       //NOTE: 0 - Admin , 1 - ResourceSetterCap, 2 - PauseCap
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "grant_role" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --admin_cap 0x9b42a19258066ccd19c68a9657b99d4187dfed081c788d240bd2a46d7f100d11 --role_type 2 --grant_to 0x3d76bb7b372f6a42102f4c71de89ab2ae96f4933b9a8cfd31325cae70d53cbd4
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "grant_role" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --role_type 2 --grant_to 0x3d76bb7b372f6a42102f4c71de89ab2ae96f4933b9a8cfd31325cae70d53cbd4
       case "grant_role":
         await grant_role(client, keypair);
         break;
       //NOTE: 0 - Admin , 1 - ResourceSetterCap, 2 - PauseCap
-      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "revoke_role" --net testnet --package_id 0xa6425d7720662b9ecc475d6ea87aa6bee72d595e5d954a98017a8f47dfbd5e28 --admin_cap 0x9b42a19258066ccd19c68a9657b99d4187dfed081c788d240bd2a46d7f100d11 --role_type 2 --revoke_from 0x3d76bb7b372f6a42102f4c71de89ab2ae96f4933b9a8cfd31325cae70d53cbd4
-      case "revoke_role":
-        await revoke_role(client, keypair);
+      //NOTE: ts-node ./scripts/external-bridge/external-bridge.ts --type "renounce_role" --net testnet --package_id 0x3f32891764cab2c5d040ba52e0a1b2641ef1dce18469b4d38a0e9cc3ffe400cd --role_type 2
+      case "renounce_role":
+        await renounce_role(client, keypair);
         break;
+      default:
+        console.log(`${type}: invalid type`);
     }
   } catch (e) {
     console.log(e);

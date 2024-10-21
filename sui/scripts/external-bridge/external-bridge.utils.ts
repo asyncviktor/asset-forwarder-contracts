@@ -5,9 +5,13 @@ import {
   fetchMessageAndAssettation,
   getAmountCoin,
   getBoolean,
+  confirmOnceAgain,
+  getRoleName,
+  getRoleObject,
   getUsdcConfig,
   parseCommandLineArgs,
   signAndSendTx,
+  getDestDetailsObject,
 } from "../utils";
 import { bcs } from "@mysten/bcs";
 import { ethers } from "ethers";
@@ -20,18 +24,28 @@ export async function set_dest_details(
   let {
     package_id,
     state_id,
-    resource_setter_cap,
     base_fee,
     ata_creation_fee,
     domain_id,
     dest_chain_id_bytes,
   } = parseCommandLineArgs();
+  const resourceSetterRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    1
+  );
+  if (!resourceSetterRoleObject)
+    throw new Error("signer don't have resource_setter_cap role");
   const txb = new Transaction();
   txb.moveCall({
     target: `${package_id}::external_bridge::set_dest_details`,
     arguments: [
       txb.object(state_id), // external bridge object id
-      txb.object(resource_setter_cap), // resource_setter_cap
+      txb.object(resourceSetterRoleObject.objectId), // resource_setter_cap
       txb.pure(
         bcs
           .vector(bcs.u8())
@@ -52,14 +66,25 @@ export async function unset_dest_details(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, resource_setter_cap, dest_chain_id_bytes } =
-    parseCommandLineArgs();
+  let { package_id, state_id, dest_chain_id_bytes } = parseCommandLineArgs();
+  const resourceSetterRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    1
+  );
+  if (!resourceSetterRoleObject)
+    throw new Error("signer don't have resource_setter_cap role");
+
   const txb = new Transaction();
   txb.moveCall({
     target: `${package_id}::external_bridge::unset_dest_details`,
     arguments: [
       txb.object(state_id), // external bridge object id
-      txb.object(resource_setter_cap), // resource_setter_cap
+      txb.object(resourceSetterRoleObject.objectId), // resource_setter_cap
       txb.pure(
         bcs
           .vector(bcs.u8())
@@ -77,14 +102,24 @@ export async function pause_or_unpause(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, pauser_cap, pause } = parseCommandLineArgs();
+  let { package_id, state_id, pause } = parseCommandLineArgs();
+  const pauserRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    2
+  );
+  if (!pauserRoleObject) throw new Error("signer don't have pauser role");
   const txb = new Transaction();
   const _ = getBoolean(pause) ? "pause" : "unpause";
   txb.moveCall({
     target: `${package_id}::external_bridge::${_}`,
     arguments: [
       txb.object(state_id), // external bridge object id
-      txb.object(pauser_cap), // resource_setter_cap
+      txb.object(pauserRoleObject.objectId), // resource_setter_cap
     ],
   });
   console.log(`Broadcasting Sui ${_} tx...`);
@@ -96,14 +131,34 @@ export async function rescue_fee(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, admin_cap, recipient } = parseCommandLineArgs();
+  let { package_id, state_id, recipient, amount } = parseCommandLineArgs();
+  const adminRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    0
+  );
+  if (!adminRoleObject) throw new Error("signer don't have admin role");
+  if (!amount) {
+    const externalBridgeObject = await client.getObject({
+      id: state_id,
+      options: {
+        showContent: true,
+      },
+    });
+    //@ts-ignore
+    amount = externalBridgeObject.data.content.fields.balance;
+  }
   const txb = new Transaction();
   txb.moveCall({
     target: `${package_id}::external_bridge::rescue_fee`,
     arguments: [
       txb.object(state_id),
-      txb.object(admin_cap),
-      txb.pure.u64(100),
+      txb.object(adminRoleObject.objectId),
+      txb.pure.u64(amount),
       txb.pure.address(
         recipient ? recipient : signer.getPublicKey().toSuiAddress()
       ),
@@ -130,6 +185,7 @@ export async function i_deposit_usdc(
     amount,
     direct,
   } = parseCommandLineArgs();
+  tx_type = Number(tx_type);
   amount = Number(amount);
   const config = getUsdcConfig(net);
   if (getBoolean(direct)) package_id = config.token_messenger_minter_id;
@@ -156,35 +212,24 @@ export async function i_deposit_usdc(
       txb.object(config.treasury), // treasury object Treasury<USDC>
     ];
   } else {
-    console.log("inside");
-
-    let totalFee = 1001;
-    //   will adjust
-    const externalBridgeState = await client.getObject({
-      id: state_id,
-      options: {
-        showContent: true,
-      },
-    });
-    console.log(externalBridgeState);
-    // const [txb1, finalFeeCoins] = await getAmountCoin(
-    //   client,
-    //   txb,
-    //   signer.getPublicKey().toSuiAddress(),
-    //   totalFee
-    // );
-    // txb = txb1;
-    // txb.transferObjects(
-    //   [finalFeeCoins],
-    //   txb.pure.address(signer.getPublicKey().toSuiAddress())
-    // );
+    const { ata_creation_fee, base_fee, domain_id } =
+      await getDestDetailsObject(client, state_id, dest_chain_id_bytes);
+    let totalFee = Number(base_fee);
+    if (tx_type >= 2) totalFee += Number(ata_creation_fee);
+    if (tx_type > 0 && (!data || ethers.getBytes(data).length != 32))
+      throw new Error("data field cann't be empty for dst solana");
+    //NOTE: Handle it properly
+    const [txb1, finalFeeCoins] = await getAmountCoin(
+      client,
+      txb,
+      signer.getPublicKey().toSuiAddress(),
+      totalFee
+    );
+    txb = txb1;
     target = `${package_id}::external_bridge::i_deposit_usdc`;
     farguments = [
       txb.object(state_id), // external bridge
-      txb.object(
-        "0x000c4b195daa4c1c83da5752996068dafe82e55920871459d623f61bc51a0801"
-      ),
-      //   finalFeeCoins, // fee_coins
+      finalFeeCoins, // fee_coins
       finalUsdcCoins, // usdc coins
       txb.pure.u8(tx_type ? tx_type : 0),
       txb.pure.u128(partner_id ? partner_id : 999),
@@ -219,7 +264,7 @@ export async function i_deposit_usdc(
     "IUSDCDepositedEvent: ",
     result.events.filter(
       (e) => e.type == `${package_id}::external_bridge::IUSDCDeposited`
-    )[0]
+    )[0].parsedJson
   );
 }
 
@@ -287,8 +332,7 @@ export async function grant_role(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, admin_cap, role_type, grant_to } =
-    parseCommandLineArgs();
+  let { package_id, role_type, grant_to } = parseCommandLineArgs();
   grant_to = grant_to ? grant_to : signer.getPublicKey().toSuiAddress();
   const roleName =
     role_type == 0
@@ -296,6 +340,17 @@ export async function grant_role(
       : role_type == 1
       ? "ResourceSetterCap"
       : "PauseCap";
+  const adminRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    0
+  );
+  if (!adminRoleObject) throw new Error("signer don't have admin role");
+
   const objects = (
     await client.getOwnedObjects({
       owner: grant_to,
@@ -321,7 +376,7 @@ export async function grant_role(
   txb.moveCall({
     target: `${package_id}::external_bridge::grant_role`,
     arguments: [
-      txb.object(admin_cap),
+      txb.object(adminRoleObject.objectId),
       txb.pure.u8(role_type),
       txb.pure.address(
         grant_to ? grant_to : signer.getPublicKey().toSuiAddress()
@@ -333,52 +388,37 @@ export async function grant_role(
   console.log(`grant_role transaction successful: ${result.digest} \n`);
 }
 
-export async function revoke_role(
+export async function renounce_role(
   client: SuiClient,
   signer: typeof Ed25519Keypair
 ) {
-  let { package_id, state_id, admin_cap, role_type, grant_to } =
-    parseCommandLineArgs();
-  grant_to = grant_to ? grant_to : signer.getPublicKey().toSuiAddress();
-  const roleName =
-    role_type == 0
-      ? "AdminCap"
-      : role_type == 1
-      ? "ResourceSetterCap"
-      : "PauseCap";
-  const objects = (
-    await client.getOwnedObjects({
-      owner: grant_to,
-      filter: {
-        MoveModule: {
-          package: package_id,
-          module: "external_bridge",
-        },
-      },
-      options: {
-        showContent: true,
-      },
-    })
-  ).data;
-  const exist =
-    objects.filter(
-      ({ data }) =>
-        //@ts-ignore
-        data.content.type == `${package_id}::external_bridge::${roleName}`
-    ).length != 0;
-  if (exist) throw new Error("grantee already have role");
+  let { package_id, role_type } = parseCommandLineArgs();
+  role_type = Number(role_type);
+  const signerRoleObject = await getRoleObject(
+    client,
+    signer.getPublicKey().toSuiAddress(),
+    {
+      package_id,
+      module_name: "external_bridge",
+    },
+    role_type
+  );
+  if (!signerRoleObject) throw new Error("signer don't have admin role");
   const txb = new Transaction();
+  const _fn =
+    role_type == 0
+      ? "renounce_admin_cap"
+      : role_type == 1
+      ? "renounce_resource_setter_cap"
+      : "renounce_pause_cap";
+  await confirmOnceAgain(
+    `are you sure to renounce ${getRoleName(role_type)} role?`
+  );
   txb.moveCall({
-    target: `${package_id}::external_bridge::grant_role`,
-    arguments: [
-      txb.object(admin_cap),
-      txb.pure.u8(role_type),
-      txb.pure.address(
-        grant_to ? grant_to : signer.getPublicKey().toSuiAddress()
-      ),
-    ],
+    target: `${package_id}::external_bridge::${_fn}`,
+    arguments: [txb.object(signerRoleObject.objectId)],
   });
-  console.log("Broadcasting Sui revoke_role tx...");
+  console.log(`Broadcasting Sui ${_fn} tx...`);
   const result = await signAndSendTx(client, txb, signer);
-  console.log(`revoke_role transaction successful: ${result.digest} \n`);
+  console.log(`${_fn} transaction successful: ${result.digest} \n`);
 }
