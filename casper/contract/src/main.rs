@@ -26,8 +26,8 @@ use casper_types::{
     addressable_entity::{EntityKindTag, NamedKeys},
     bytesrepr::{self, Bytes, FromBytes, ToBytes},
     contracts::ContractHash,
-    runtime_args, AddressableEntityHash, ApiError, CLTyped, EntityAddr, Key, PackageHash, URef,
-    U128, U256, U512,
+    runtime_args, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key, PackageHash,
+    URef, U128, U256, U512,
 };
 use contract::{
     constants::{
@@ -538,6 +538,15 @@ pub fn get_dest_details() -> Option<DestDetails> {
         .unwrap_or_revert()
         .unwrap_or_default();
     dest_details.get(&dest_chain_id.to_vec()).cloned()
+}
+
+#[no_mangle]
+pub fn get_execute_record() {
+    let message_hash: Bytes = runtime::get_named_arg("message");
+    let execute_record: BTreeMap<Bytes, bool> = get_stored_value(constants::EXECUTE_RECORD_KEY);
+    let result = execute_record.get(&message_hash).copied().unwrap_or(false);
+
+    runtime::ret(CLValue::from_t(result).unwrap_or_revert());
 }
 
 #[no_mangle]

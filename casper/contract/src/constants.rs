@@ -16,6 +16,7 @@ pub const I_RELAY_ENTRYPOINT: &str = "i_relay";
 pub const I_RELAY_WITH_MESSAGE_ENTRYPOINT: &str = "i_relay_with_message";
 pub const I_RECEIVE_ENTRYPOINT: &str = "i_receive";
 pub const TRANSFER_FROM_ENTRYPOINT: &str = "transfer_from";
+pub const GET_EXECUTE_RECORD_ENTRYPOINT: &str = "get_execute_record";
 
 pub const ARG_GATEWAY_CONTRACT: &str = "gateway_contract";
 pub const ARG_TOKEN_MESSENGER: &str = "token_messenger";

@@ -128,9 +128,21 @@ pub fn i_receive() -> EntryPoint {
     )
 }
 
+pub fn get_execute_record() -> EntryPoint {
+    EntryPoint::new(
+        String::from(constants::GET_EXECUTE_RECORD_ENTRYPOINT),
+        vec![Parameter::new("message", bytes_type())],
+        CLType::Bool,
+        EntryPointAccess::Public,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
+    )
+}
+
 pub fn entry_points() -> EntryPoints {
     let mut entry_points = EntryPoints::new();
     entry_points.add_entry_point(init());
+    entry_points.add_entry_point(get_execute_record());
     entry_points.add_entry_point(set_dest_details());
     entry_points.add_entry_point(i_deposit());
     entry_points.add_entry_point(i_deposit_with_message());
