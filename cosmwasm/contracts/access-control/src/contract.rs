@@ -23,43 +23,42 @@ pub fn ac_execute<T: CustomMsg>(
     caller: String,
     msg: AccessControlExecuteMsg,
 ) -> StdResult<Response<T>> {
-    let event: Event;
-    match msg {
+    let event = match msg {
         AccessControlExecuteMsg::SetUpRole { role, admin_role } => {
             set_up_role(deps, &caller, &role, &admin_role)?;
-            event = Event::new("SetUpRole")
+            Event::new("SetUpRole")
                 .add_attribute("caller", caller)
                 .add_attribute("role", role)
-                .add_attribute("admin_role", admin_role);
+                .add_attribute("admin_role", admin_role)
         }
         AccessControlExecuteMsg::UpdateRoleAdmin { role, admin_role } => {
             update_role_admin(deps, &caller, &role, &admin_role)?;
-            event = Event::new("UpdateRoleAdmin")
+            Event::new("UpdateRoleAdmin")
                 .add_attribute("caller", caller)
                 .add_attribute("role", role)
-                .add_attribute("admin_role", admin_role);
+                .add_attribute("admin_role", admin_role)
         }
         AccessControlExecuteMsg::GrantRole { role, addr } => {
             grant_role(deps, &caller, &role, &addr)?;
-            event = Event::new("GrantRole")
+            Event::new("GrantRole")
                 .add_attribute("caller", caller)
                 .add_attribute("role", role)
-                .add_attribute("addr", addr);
+                .add_attribute("addr", addr)
         }
         AccessControlExecuteMsg::RevokeRole { role, addr } => {
             revoke_role(deps, &caller, &role, &addr)?;
-            event = Event::new("RevokeRole")
+            Event::new("RevokeRole")
                 .add_attribute("caller", caller)
                 .add_attribute("role", role)
-                .add_attribute("addr", addr);
+                .add_attribute("addr", addr)
         }
         AccessControlExecuteMsg::RenounceRole { role } => {
             renounce_role(deps, &caller, &role)?;
-            event = Event::new("RenounceRole")
+            Event::new("RenounceRole")
                 .add_attribute("caller", caller)
-                .add_attribute("role", role);
+                .add_attribute("role", role)
         }
-    }
+    };
     Ok(Response::new().add_event(event))
 }
 
@@ -67,17 +66,17 @@ pub fn grant_role(deps: DepsMut, caller: &str, role: &str, addr: &str) -> StdRes
     deps.api.addr_validate(caller)?;
     deps.api.addr_validate(addr)?;
     let admin_role = get_role_admin(deps.as_ref(), role)?;
-    let has_admin_role = has_role(deps.as_ref(), &admin_role, caller);
+    let has_admin_role = has_role(deps.as_ref(), admin_role.as_ref(), caller);
 
     if !has_admin_role {
         return Err(
-            StdError::generic_err("AccessControl: sender must be an admin to grant").into(),
+            StdError::generic_err("AccessControl: sender must be an admin to grant"),
         );
     }
 
     let has_grant_role = has_role(deps.as_ref(), role, addr);
     if has_grant_role {
-        return Err(StdError::generic_err("AccessControl: the addr already has the role").into());
+        return Err(StdError::generic_err("AccessControl: the addr already has the role"));
     }
     ROLE_MEMBERS.save(deps.storage, (role, addr), &true)?;
 
@@ -92,13 +91,13 @@ pub fn revoke_role(deps: DepsMut, caller: &str, role: &str, addr: &str) -> StdRe
 
     if !has_admin_role {
         return Err(
-            StdError::generic_err("AccessControl: sender must be an admin to revoke").into(),
+            StdError::generic_err("AccessControl: sender must be an admin to revoke"),
         );
     }
 
     let has_grant_role = has_role(deps.as_ref(), role, addr);
     if !has_grant_role {
-        return Err(StdError::generic_err("AccessControl: the addr don't have the role").into());
+        return Err(StdError::generic_err("AccessControl: the addr don't have the role"));
     }
 
     ROLE_MEMBERS.remove(deps.storage, (role, addr));
@@ -114,16 +113,16 @@ pub fn renounce_role(deps: DepsMut, caller: &str, role: &str) -> StdResult<()> {
 
 pub fn set_up_role(deps: DepsMut, caller: &str, role: &str, admin_role: &str) -> StdResult<()> {
     deps.api.addr_validate(caller)?;
-    let has_role = has_role(deps.as_ref(), &admin_role, caller);
+    let has_role = has_role(deps.as_ref(), admin_role, caller);
     if !has_role {
-        return Err(StdError::generic_err("AccessControl: sender must have the admin role").into());
+        return Err(StdError::generic_err("AccessControl: sender must have the admin role"));
     }
-    let is_role_exists = ROLE_ADMIN.load(deps.storage, role.clone());
+    let is_role_exists = ROLE_ADMIN.load(deps.storage, role);
     if is_role_exists.is_ok() {
-        return Err(StdError::generic_err("AccessControl: the role is already exists").into());
+        return Err(StdError::generic_err("AccessControl: the role is already exists"));
     }
 
-    ROLE_ADMIN.save(deps.storage, &role, &admin_role.to_string())?;
+    ROLE_ADMIN.save(deps.storage, role, &admin_role.to_string())?;
     Ok(())
 }
 
@@ -139,18 +138,18 @@ pub fn update_role_admin(
 
     if !has_admin_role {
         return Err(
-            StdError::generic_err("AccessControl: sender must be an admin to grant").into(),
+            StdError::generic_err("AccessControl: sender must be an admin to grant"),
         );
     }
 
-    let is_role_exists = ROLE_ADMIN.load(deps.storage, new_admin_role.clone());
+    let is_role_exists = ROLE_ADMIN.load(deps.storage, new_admin_role);
     if is_role_exists.is_err() {
         return Err(
-            StdError::generic_err("AccessControl: the New Admin Role doesn't exist").into(),
+            StdError::generic_err("AccessControl: the New Admin Role doesn't exist"),
         );
     }
 
-    ROLE_ADMIN.save(deps.storage, &role, &new_admin_role.to_string())?;
+    ROLE_ADMIN.save(deps.storage, role, &new_admin_role.to_string())?;
     Ok(())
 }
 

@@ -1,17 +1,13 @@
 use cw_storage_plus::{Item, Map};
 use cosmwasm_std::{Response, StdResult, Storage, Uint128};
-use asset_forwarder_package::asset_nitro::EventPacket;
+use asset_forwarder_package::asset_nitro::{EventPacket, Config};
 use cosmwasm_schema::cw_serde;
 
 pub type Bytes = Vec<u8>;
 
 pub const NONCE: Item<u64> = Item::new("nonce");
 
-pub const GATEWAY_CONTRACT: Item<String> = Item::new("gateway_contract");
-
-pub const ROUTER_MIDDLEWARE_BASE: Item<String> = Item::new("router_middleware_base");
-
-pub const CHAIN_ID: Item<String> = Item::new("chain_id");
+pub const CONFIG: Item<Config> = Item::new("config");
 pub const IS_PAUSED: Item<bool> = Item::new("pause_config");
 pub const IS_COMMUNITY_PAUSED_ENABLED: Item<bool> = Item::new("is_community_paused_enabled");
 
@@ -23,12 +19,9 @@ pub const FORWARDER_ROUTER_ADDRESS: Item<String> = Item::new("forwarder_router_a
 pub const MESSAGE_HASH: Item<Bytes> = Item::new("message_hash");
 
 pub const SRC_CHAIN_ID: Item<String> = Item::new("src_chain_id");
-pub const VOYAGER_MODULE_ACCOUNT: Item<String> = Item::new("voyager_module_account");
 
 pub const IBC_RELAYER_INCENTIVE: Map<&str, Uint128> = Map::new("relayer_incentive");
 pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
-pub const PAUSE_STAKE_AMOUNT_MIN: Item<Uint128> = Item::new("pause_stake_amount_min");
-pub const PAUSE_STAKE_AMOUNT_MAX: Item<Uint128> = Item::new("pause_stake_amount_max");
 
 const IBC_TRANSFER_REPLY_STATE: Item<IbcTransferState> = Item::new("ibc_transfer_reply_state");
 const AWAITING_IBC_TRANSFERS: Map<(&str, u64), IbcTransferState> =

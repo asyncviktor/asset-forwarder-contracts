@@ -1,4 +1,4 @@
-use cosmwasm_std::{Uint128, Binary};
+use cosmwasm_std::{Uint128, Binary, Addr};
 use crate::access_control::{AccessControlExecuteMsg, AccessControlQueryMsg};
 use ibc_tracking::msg::IBCLifecycleComplete;
 
@@ -12,12 +12,7 @@ use cosmwasm_schema::cw_serde;
 #[serde(rename_all = "snake_case")]
 pub struct InstantiateMsg {
     pub owner: String,
-    pub chain_id: String,
-    pub gateway_contract: String,
-    pub router_middleware_base: String,
-    pub voyager_module_account: String,
-    pub pause_stake_amount_min: Uint128,
-    pub pause_stake_amount_max: Uint128,
+    pub config: Config,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -90,17 +85,13 @@ pub enum ExecuteMsg {
         denom: String,
         amount: Uint128,
     },
-    UpdateMiddleware {
-        router_middleware_contract: String,
-    },
-    UpdatePauseStakeAmountConfig {
-        pause_stake_amount_min: Uint128,
-        pause_stake_amount_max: Uint128,
-    },
     UpdateChannel {
         prefix: String,
         channel: String,
     },
+    UpdateConfig {
+        config: Config,
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -149,7 +140,6 @@ pub enum EventPacket {
     }
 }
 
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryMsg {
@@ -162,15 +152,14 @@ pub enum QueryMsg {
     RelayerIncentive {
         denom: String,
     },
-    Middleware {},
-    PauseStakeAmountConfig {},
     TotalStakeAmount {},
     TransferChannel {
         prefix: String,
     },
     PacketStatus {
         nonce: u64,
-    }
+    },
+    Config {},
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -201,4 +190,18 @@ pub struct MigrateMsg {
 pub enum SudoMsg {
     #[serde(rename = "ibc_lifecycle_complete")]
     IBCLifecycleComplete(IBCLifecycleComplete),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct Config {
+    pub chain_id: String,
+    pub router_middleware_base: Addr,
+    pub gateway_contract: Addr,
+    pub voyager_module_account: String,
+    pub pause_stake_amount_min: Uint128,
+    pub pause_stake_amount_max: Uint128,
+    pub packet_lifetime: u64,
+    pub native_denom: String,
+    pub prefix: String,
 }

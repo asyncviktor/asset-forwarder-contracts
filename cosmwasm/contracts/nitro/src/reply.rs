@@ -5,12 +5,12 @@ use cosmwasm_std::{
 };
 use prost::Message;
 
-use crate::contract::{PACKET_LIFETIME, TRANSFER_PORT, ROUTER_PREFIX};
+use crate::contract::{TRANSFER_PORT, ROUTER_PREFIX};
 use crate::execution::include_callback_inside_memo;
 use crate::state::{
     load_ibc_transfer_reply_state, store_awaiting_ibc_transfer, store_ibc_transfer_reply_state,
-    IbcTransferState, CHAIN_ID, DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
-    SRC_CHAIN_ID, VOYAGER_MODULE_ACCOUNT, PAID_INFO, PacketInfo, PACKET_STATUS, PacketStatus,
+    IbcTransferState, DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
+    SRC_CHAIN_ID, PAID_INFO, PacketInfo, PACKET_STATUS, PacketStatus, CONFIG,
 };
 use crate::queries::get_channel;
 
@@ -35,7 +35,7 @@ pub fn handle_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, C
         Some(MsgReplyId::IbcTransfer) => handle_ibc_transfer_reply(deps, reply),
         _ => {
             let err = StdError::generic_err("invalid reply id or result");
-            return Err(ContractError::Std(err));
+            Err(ContractError::Std(err))
         }
     }
 }
@@ -63,7 +63,8 @@ pub fn handle_msg_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Respons
     let event_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(event_nonce + 1))?;
 
-    let chain_id = CHAIN_ID.load(deps.storage)?;
+    let config = CONFIG.load(deps.storage)?;
+    let chain_id = config.chain_id;
 
     let message_hash = MESSAGE_HASH.load(deps.storage)?;
 
@@ -88,7 +89,9 @@ pub fn handle_msg_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Respons
     
     let message_hash_hex_str: String = hex::encode(message_hash);
     let src_chain_id = SRC_CHAIN_ID.load(deps.storage)?;
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+
+    let config = CONFIG.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
     let paid_info = PAID_INFO.load(deps.storage, &message_hash_hex_str)?;
     let incentive = paid_info.incentive;
     let denom = paid_info.denom;
@@ -106,7 +109,7 @@ pub fn handle_msg_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Respons
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
         memo,
     };
     PAID_INFO.remove(deps.storage, &message_hash_hex_str);
@@ -150,10 +153,10 @@ pub fn handle_msg_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Respons
         .add_event(event))
 }
 
-pub fn abi_encode_string(stri: &String) -> Binary {
-    let stri_token = Token::String(stri.clone());
-    let enc = encode(&vec![stri_token]);
-    return Binary::from(enc);
+pub fn abi_encode_string(stri: &str) -> Binary {
+    let stri_token = Token::String(stri.to_string());
+    let enc = encode(&[stri_token]);
+    Binary::from(enc)
 }
 
 pub fn handle_ibc_transfer_reply(deps: DepsMut, reply: Reply) -> Result<Response, ContractError> {

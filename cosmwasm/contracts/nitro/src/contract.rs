@@ -1,84 +1,90 @@
 use cosmwasm_std::{
-    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Reply, Response, StdError, StdResult, Uint128
+    entry_point, Binary, Deps, DepsMut, Env, MessageInfo, Reply, Response, StdError, StdResult, Uint128,
 };
-use crate::error::ContractError;
-use asset_forwarder_package::common::{DEFAULT_ADMIN_ROLE, PAUSER_ROLE, RESOURCE_SETTER_ROLE};
-use asset_forwarder_package::access_control::InstantiateMsg as AcInstantiateMsg;
-use asset_forwarder_package::asset_nitro::{ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg, SudoMsg};
+
+use asset_forwarder_package::{
+    common::{DEFAULT_ADMIN_ROLE, PAUSER_ROLE, RESOURCE_SETTER_ROLE},
+    access_control::InstantiateMsg as AcInstantiateMsg,
+    asset_nitro::{ExecuteMsg, InstantiateMsg, QueryMsg, MigrateMsg, SudoMsg},
+};
 
 use access_control::contract::{init_access_control, set_up_role};
 
 use cw2::set_contract_version;
 use ibc_tracking::msg::IBCLifecycleComplete;
+use semver::Version;
 
-use crate::state::{
-    CHAIN_ID, DEPOSIT_NONCE, GATEWAY_CONTRACT, IS_COMMUNITY_PAUSED_ENABLED, PAUSE_STAKE_AMOUNT_MAX, 
-    PAUSE_STAKE_AMOUNT_MIN, ROUTER_MIDDLEWARE_BASE, TOTAL_STAKE_AMOUNT, VOYAGER_MODULE_ACCOUNT,
-}; 
-
-use crate::execution::handle_exec_msg;
-use crate::queries::handle_query_msg;
-use crate::reply::handle_reply;
-use crate::ibc::{receive_timeout, receive_ack};
-
-pub const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
-pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+use crate::{
+    error::ContractError,
+    execution::handle_exec_msg,
+    queries::handle_query_msg,
+    reply::handle_reply,
+    state::{
+        DEPOSIT_NONCE, IS_COMMUNITY_PAUSED_ENABLED, TOTAL_STAKE_AMOUNT, CONFIG,
+    },
+    ibc::{receive_timeout, receive_ack}
+};
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
-pub const PACKET_LIFETIME: u64 = 60;
 pub const TRANSFER_PORT: &str = "transfer";
 
 pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
-pub const NATIVE_DENOM: &str = "uosmo";
 pub const ROUTER_PREFIX: &str = "router";
 pub const DEFAULT_INCENTIVE: u128 = 10;
 
-#[entry_point]
+///////////////////
+/// INSTANTIATE ///
+///////////////////
+
+// Contract name and version used for migration.
+pub const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
+pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cfg_attr(not(feature = "library"), entry_point)]
 pub fn instantiate(
     mut deps: DepsMut,
     _env: Env,
     info: MessageInfo,
     msg: InstantiateMsg,
 ) -> StdResult<Response> {
+    // set the roles
     let owner: String = info.sender.to_string();
     let ac_init_msg: AcInstantiateMsg = AcInstantiateMsg {
         role: DEFAULT_ADMIN_ROLE.to_string(),
         admin_role: DEFAULT_ADMIN_ROLE.to_string(),
-        members: vec![owner.to_string()],
+        members: vec![owner.clone()],
     };
     init_access_control(deps.branch(), ac_init_msg)?;
-    set_up_role(
-        deps.branch(),
-        &owner,
-        RESOURCE_SETTER_ROLE,
-        DEFAULT_ADMIN_ROLE,
-    )?;
+    set_up_role(deps.branch(), &owner, RESOURCE_SETTER_ROLE, DEFAULT_ADMIN_ROLE)?;
     set_up_role(deps.branch(), &owner, PAUSER_ROLE, DEFAULT_ADMIN_ROLE)?;
 
-    CHAIN_ID.save(deps.storage, &msg.chain_id)?;
-
-    let gateway_contract = deps.api.addr_validate(&msg.gateway_contract)?;
-    GATEWAY_CONTRACT.save(deps.storage, &gateway_contract.to_string())?;
-
-    ROUTER_MIDDLEWARE_BASE.save(deps.storage, &msg.router_middleware_base)?;
-
-    DEPOSIT_NONCE.save(deps.storage, &1)?;
-    VOYAGER_MODULE_ACCOUNT.save(deps.storage, &msg.voyager_module_account.to_string())?;
-
-    if msg.pause_stake_amount_min >= msg.pause_stake_amount_max {
+    // set the minimum and maximum stake amount necessary to pause the workflow
+    if msg.config.pause_stake_amount_min >= msg.config.pause_stake_amount_max {
         return Err(StdError::generic_err("pause stake amount min is larger than max"));
     }
-    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &msg.pause_stake_amount_max)?;
-    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &msg.pause_stake_amount_min)?;
+    // set the chain id
+    CONFIG.save(deps.storage, &msg.config)?;
+
+    // initialize the nonce value
+    DEPOSIT_NONCE.save(deps.storage, &1)?;
+
+    // initialize the total stake amount value to zero
     TOTAL_STAKE_AMOUNT.save(deps.storage, &Uint128::zero())?;
+
+    // enable the community pause functionality
     IS_COMMUNITY_PAUSED_ENABLED.save(deps.storage, &true)?;
 
+    // Set contract version
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
-    Ok(Response::new().add_attribute("action", "Asset Forwarder instantiated"))
+    Ok(Response::new().add_attribute("action", "instantiate_asset_forwarder_contract"))
 }
 
-#[entry_point]
+///////////////
+/// EXECUTE ///
+///////////////
+
+#[cfg_attr(not(feature = "library"), entry_point)]
 pub fn execute(
     deps: DepsMut,
     env: Env,
@@ -88,33 +94,53 @@ pub fn execute(
     handle_exec_msg(deps, env, info, msg)
 }
 
-#[entry_point]
+/////////////
+/// QUERY ///
+/////////////
+
+#[cfg_attr(not(feature = "library"), entry_point)]
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     handle_query_msg(deps, msg)
 }
 
+///////////////
+/// MIGRATE ///
+///////////////
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn migrate(deps: DepsMut, env: Env, _msg: MigrateMsg) -> StdResult<Response> {
     let version = cw2::get_contract_version(deps.storage)?;
-    if version.contract != CONTRACT_NAME.to_string() {
+    if version.contract.as_str() != CONTRACT_NAME {
         return Err(StdError::generic_err("Can only upgrade from same type"));
     }
-    if version.version >= CONTRACT_VERSION.to_string() {
-        return Err(StdError::generic_err("Cannot upgrade from a newer version"));
+
+    let version: Version = version
+        .version
+        .parse()
+        .map_err(|_| StdError::generic_err("Invalid contract version"))?;
+    let new_version: Version = CONTRACT_VERSION
+        .parse()
+        .map_err(|_| StdError::generic_err("Invalid contract version"))?;
+
+    if version >= new_version {
+        return Err(StdError::generic_err("Cannot upgrade to a previous contract version"));
     }
 
     let info_str: String = format!(
         "migrating contract: {}, new_contract_version: {}, contract_name: {}",
         env.contract.address,
-        CONTRACT_VERSION.to_string(),
-        CONTRACT_NAME.to_string()
+        CONTRACT_VERSION,
+        CONTRACT_NAME,
     );
     deps.api.debug(&info_str);
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
     Ok(Response::default().add_attribute("action", "migrate_contract"))
 }
+
+///////////////
+///  REPLY  ///
+///////////////
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Response, ContractError> {

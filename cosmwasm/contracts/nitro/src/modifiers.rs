@@ -5,7 +5,7 @@ use crate::state::{IS_COMMUNITY_PAUSED_ENABLED, IS_PAUSED};
 pub fn is_chain_paused_modifier(deps: Deps) -> StdResult<()> {
     let is_paused: bool = IS_PAUSED.load(deps.storage).unwrap_or(false);
 
-    if is_paused == false {
+    if !is_paused {
         return StdResult::Err(StdError::GenericErr {
             msg: String::from("The Chain config is not Paused"),
         });
@@ -16,7 +16,7 @@ pub fn is_chain_paused_modifier(deps: Deps) -> StdResult<()> {
 pub fn is_chain_unpaused_modifier(deps: Deps) -> StdResult<()> {
     let is_paused: bool = IS_PAUSED.load(deps.storage).unwrap_or(false);
 
-    if is_paused == true {
+    if is_paused {
         return StdResult::Err(StdError::GenericErr {
             msg: String::from("The Chain config is already Paused"),
         });
@@ -27,7 +27,7 @@ pub fn is_chain_unpaused_modifier(deps: Deps) -> StdResult<()> {
 pub fn is_community_paused_enabled_modifier(deps: Deps) -> StdResult<()> {
     let is_paused_enabled: bool = IS_COMMUNITY_PAUSED_ENABLED.load(deps.storage).unwrap_or(false);
 
-    if is_paused_enabled == false {
+    if !is_paused_enabled {
         return StdResult::Err(StdError::GenericErr {
             msg: String::from("community paused disabled"),
         });

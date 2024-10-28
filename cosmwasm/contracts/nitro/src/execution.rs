@@ -15,15 +15,13 @@ use crate::modifiers::{
 use crate::reply::MsgReplyId;
 use crate::state::IS_COMMUNITY_PAUSED_ENABLED;
 use crate::state::{
-    EXECUTE_RECORD, GATEWAY_CONTRACT, ROUTER_MIDDLEWARE_BASE, CHAIN_ID, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
+    EXECUTE_RECORD, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
     FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, SRC_CHAIN_ID,
-    VOYAGER_MODULE_ACCOUNT, PAUSE_STAKE_AMOUNT_MIN, PAUSE_STAKE_AMOUNT_MAX, TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS,
-    IbcTransferState, store_ibc_transfer_reply_state, load_and_remove_awaiting_ibc_transfer, PAID_INFO, PaidInfo,
-    PACKET_STATUS, PacketInfo, PacketStatus,
+    TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IbcTransferState, store_ibc_transfer_reply_state, 
+    load_and_remove_awaiting_ibc_transfer, PAID_INFO, PaidInfo, PACKET_STATUS, PacketInfo, PacketStatus, CONFIG,
 };
 use crate::queries::get_channel;
-use crate::contract::{PACKET_LIFETIME, MAX_TRANSFER_SIZE, NATIVE_DENOM, ROUTER_PREFIX, TRANSFER_PORT, DEFAULT_INCENTIVE};
-use crate::helper::{is_ibc, is_native};
+use crate::contract::{MAX_TRANSFER_SIZE, ROUTER_PREFIX, TRANSFER_PORT, DEFAULT_INCENTIVE};
 
 use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_types::U256};
 use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
@@ -40,7 +38,7 @@ use access_control::modifiers::{
 };
 use asset_forwarder_package::access_control::AccessControlExecuteMsg;
 use asset_forwarder_package::asset_nitro::{
-    ExecuteMsg, EventPacket, HandlerExecMsg,
+    ExecuteMsg, EventPacket, HandlerExecMsg, Config,
 };
 use ibc_tracking::{
     msg::MsgTransfer,
@@ -186,15 +184,13 @@ pub fn handle_exec_msg(
         ExecuteMsg::ToggleCommunityPause {} => toggle_community_pause(deps, env, info),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
         ExecuteMsg::UpdateRelayerIncentive { denom, amount } => update_relayer_incentive(deps, env, info, denom, amount),
-        ExecuteMsg::UpdateMiddleware { router_middleware_contract } => update_middleware_contract(deps, env, info, router_middleware_contract),
-        ExecuteMsg::UpdatePauseStakeAmountConfig {
-            pause_stake_amount_min,
-            pause_stake_amount_max,
-        } => update_pause_stake_amount_config(deps, env, info, pause_stake_amount_min, pause_stake_amount_max),
         ExecuteMsg::UpdateChannel { 
             prefix,
             channel,
         } => update_channel(deps, &env, &info, prefix, channel),
+        ExecuteMsg::UpdateConfig {
+            config,
+        } => update_config(deps, &info, config),
 	}
 }
 
@@ -206,11 +202,12 @@ pub fn access_manage(
 
     let result = ac_execute(deps, sender, ac_msg);
     match result {
-        Err(err) => return Err(ContractError::Std(err)),
+        Err(err) => Err(ContractError::Std(err)),
         Ok(res) => Ok(res)
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn deposit_funds(
 	deps: DepsMut,
     env: &Env,
@@ -242,7 +239,7 @@ pub fn deposit_funds(
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
 
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
     if let Some(max_fee) = max_relayer_fee {
         if max_fee < relayer_incentive {
             return Err(ContractError::Custom { err: "incentive too large".to_string() });
@@ -251,9 +248,9 @@ pub fn deposit_funds(
 
     let mut incentive = fund.amount;
 
-    if is_native(&src_token) || is_ibc(&src_token) {
+    if deps.api.addr_validate(&src_token).is_err() {
         if fund.denom != src_token {
-            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
         }
 
         if fund.amount < amount + relayer_incentive {
@@ -276,19 +273,19 @@ pub fn deposit_funds(
         msgs.push(SubMsg::new(msg));
     }
 
+    let config = CONFIG.load(deps.storage)?;
+
     // send an event to router chain
-    let src_chain_id = CHAIN_ID.load(deps.storage)?;
+    let src_chain_id = config.chain_id;
 
     let deposit_id = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_id + 1))?;
 
-    let dest_chain_type;
-
-    if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
-        dest_chain_type = ChainType::ChainTypeEvm
+    let dest_chain_type = if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
+        ChainType::ChainTypeEvm
     } else {
-        dest_chain_type = ChainType::ChainTypeNone
-    }
+        ChainType::ChainTypeNone
+    };
     
     let dest_token_addr: Binary = convert_address_from_string_to_bytes(dest_token.clone(), dest_chain_type.get_chain_code())?.into();
     let recipient_addr: Binary = convert_address_from_string_to_bytes(recipient.clone(), dest_chain_type.get_chain_code())?.into();
@@ -313,11 +310,11 @@ pub fn deposit_funds(
     };
 
     // insert the ibc_callback field in the packet
-    let memo = include_callback_inside_memo(&packet, &env, true)?;
+    let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
     let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
@@ -326,7 +323,7 @@ pub fn deposit_funds(
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
         memo,
     };
 
@@ -367,6 +364,7 @@ pub fn deposit_funds(
 	Ok(res)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn deposit_funds_with_message(
 	deps: DepsMut,
     env: &Env,
@@ -399,7 +397,7 @@ pub fn deposit_funds_with_message(
     let mut msgs: Vec<SubMsg> = Vec::new();
 
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
     if let Some(max_fee) = max_relayer_fee {
         if max_fee < relayer_incentive {
             return Err(ContractError::Custom { err: "incentive too large".to_string() });
@@ -408,9 +406,9 @@ pub fn deposit_funds_with_message(
 
     let mut incentive = fund.amount;
 
-    if is_native(&src_token) || is_ibc(&src_token) {
+    if deps.api.addr_validate(&src_token).is_err()  {
         if fund.denom != src_token {
-            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
         }
 
         if fund.amount < amount + relayer_incentive {
@@ -434,19 +432,19 @@ pub fn deposit_funds_with_message(
         msgs.push(SubMsg::new(msg));
     }
 
+    let config = CONFIG.load(deps.storage)?;
+
     // send an event to router chain
-    let src_chain_id = CHAIN_ID.load(deps.storage)?;
+    let src_chain_id = config.chain_id;
 
     let deposit_id = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_id + 1))?;
 
-    let dest_chain_type;
-
-    if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
-        dest_chain_type = ChainType::ChainTypeEvm
+    let dest_chain_type = if dest_token.starts_with("0x") || dest_token.starts_with("0X") {
+        ChainType::ChainTypeEvm
     } else {
-        dest_chain_type = ChainType::ChainTypeNone
-    }
+        ChainType::ChainTypeNone
+    };
     
     let dest_token_addr: Binary = convert_address_from_string_to_bytes(dest_token.clone(), dest_chain_type.get_chain_code())?.into();
     let recipient_addr: Binary = convert_address_from_string_to_bytes(recipient.clone(), dest_chain_type.get_chain_code())?.into();
@@ -471,11 +469,11 @@ pub fn deposit_funds_with_message(
     };
 
     // insert the ibc_callback field in the packet
-    let memo = include_callback_inside_memo(&packet, &env, true)?;
+    let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
     let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
@@ -484,7 +482,7 @@ pub fn deposit_funds_with_message(
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
         memo,
     };
 
@@ -526,6 +524,7 @@ pub fn deposit_funds_with_message(
 	Ok(res)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn relay(
 	deps: DepsMut,
     env: &Env,
@@ -580,7 +579,7 @@ pub fn relay(
     // pay the funds
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
     if let Some(max_fee) = max_relayer_fee {
         if max_fee < relayer_incentive {
             return Err(ContractError::Custom { err: "incentive too large".to_string() });
@@ -591,7 +590,8 @@ pub fn relay(
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
 
-    let chain_id = CHAIN_ID.load(deps.storage)?;
+    let config = CONFIG.load(deps.storage)?;
+    let chain_id = config.chain_id;
 
     let packet = EventPacket::FundPaidEventPacket { 
         src_chain_id: chain_id.to_string(), 
@@ -610,13 +610,13 @@ pub fn relay(
     let mut incentive = fund.amount;
 
     // when prefix is `osmo`, we execute transfers inside osmosis chain
-    if prefix == "osmo".to_string() {
+    if prefix == config.prefix {
         // insert the ibc_callback field in the packet
-        let memo = include_callback_inside_memo(&packet, &env, true)?;
+        let memo = include_callback_inside_memo(&packet, env, true)?;
 
-        if is_native(&dest_token) || is_ibc(&dest_token) {
+        if deps.api.addr_validate(&dest_token).is_err() {
             if fund.denom != dest_token {
-                return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
             }
     
             if fund.amount < amount + relayer_incentive {
@@ -636,21 +636,19 @@ pub fn relay(
                 return Err(ContractError::Custom { err: "insufficient funds".to_string() });
             }
     
-            let token_addr = deps.api.addr_validate(dest_token.as_str())?;
-    
             let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
                 owner: info.sender.to_string(),
                 recipient: recipient.clone(),
                 amount,
             };
     
-            let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+            let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
     
             msgs.push(SubMsg::new(msg));
         }
 
         let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-        let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+        let receiver = config.voyager_module_account;
 
         // send fundPaidEvent packet to router chain
         let ibc_transfer = MsgTransfer {
@@ -660,7 +658,7 @@ pub fn relay(
             sender: env.contract.address.to_string(),
             receiver,
             timeout_height: None,
-            timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+            timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
             memo,
         };
     
@@ -700,7 +698,7 @@ pub fn relay(
     } else {
         let token_transfer_channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
         if fund.denom != dest_token {
-            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
         }
 
         if fund.amount < amount + relayer_incentive {
@@ -709,7 +707,7 @@ pub fn relay(
 
         incentive -= amount;
         
-        let memo = include_callback_inside_memo(&packet, &env, false)?;
+        let memo = include_callback_inside_memo(&packet, env, false)?;
 
         let ibc_transfer = MsgTransfer {
             source_port: TRANSFER_PORT.to_owned(),
@@ -718,7 +716,7 @@ pub fn relay(
             sender: env.contract.address.to_string(),
             receiver: recipient.clone(),
             timeout_height: None,
-            timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+            timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
             memo,
         };
         
@@ -751,6 +749,7 @@ pub fn relay(
    
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn relay_with_message(
 	deps: DepsMut,
     env: &Env,
@@ -807,7 +806,7 @@ pub fn relay_with_message(
     // pay the funds
     let mut msgs: Vec<SubMsg> = vec![];
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
     if let Some(max_fee) = max_relayer_fee {
         if max_fee < relayer_incentive {
             return Err(ContractError::Custom { err: "incentive too large".to_string() });
@@ -821,9 +820,9 @@ pub fn relay_with_message(
     MESSAGE_HASH.save(deps.storage, &message_hash)?;
     SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
 
-    if is_native(&dest_token) || is_ibc(&dest_token) {
+    if deps.api.addr_validate(&dest_token).is_err() {
         if fund.denom != dest_token {
-            return Err(ContractError::Custom { err: format!("mismatch between denominations")});
+            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
         }
         
         if fund.amount < amount + relayer_incentive {
@@ -844,15 +843,13 @@ pub fn relay_with_message(
             return Err(ContractError::Custom { err: "insufficient funds".to_string() });
         }
 
-        let token_addr = deps.api.addr_validate(dest_token.as_str())?;
-
         let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
             owner: info.sender.to_string(),
             recipient: recipient.clone(),
             amount,
         };
 
-        let msg: WasmMsg = wasm_execute(token_addr.to_string(), &transfer_msg, vec![])?;
+        let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
 
         msgs.push(SubMsg::new(msg));
     }
@@ -876,13 +873,14 @@ pub fn receive(
     request_sender: String,
     packet: Binary,
 ) -> Result<Response, ContractError> {
-    let gateway_contract = GATEWAY_CONTRACT.load(deps.storage)?;
-    if gateway_contract != info.sender.to_string() {
+    let config = CONFIG.load(deps.storage)?;
+    let gateway_contract = config.gateway_contract;
+    if gateway_contract.ne(&info.sender) {
         return Err(ContractError::Custom { err: "unauthorized".to_string() });
     }
 
-    let router_middleware_base = ROUTER_MIDDLEWARE_BASE.load(deps.storage)?;
-    if router_middleware_base != request_sender {
+    let router_middleware_base = config.router_middleware_base;
+    if router_middleware_base.ne(&request_sender) {
         return Err(ContractError::Custom { err: "the request should come from router middleware".to_string() });
     }
 
@@ -898,15 +896,14 @@ pub fn receive(
                         for index in 0..tokens.len() {
                             if let Token::Uint(token_amount) = amount[index] {
                                 let token = tokens[index].to_string();
-                                let submsg: SubMsg;
 
-                                if is_native(&token) || is_ibc(&token)  {
+                                let submsg = if deps.api.addr_validate(&token).is_err()  {
                                     let bank_msg = BankMsg::Send { 
                                         to_address: recipient.clone(), 
                                         amount: vec![Coin {denom: token, amount: Uint128::from(token_amount.as_u128())}],
                                     };
                                 
-                                    submsg = SubMsg::new(bank_msg);
+                                    SubMsg::new(bank_msg)
                                 } else {
                                     let transfer_msg = Cw20ExecuteMsg::Transfer { 
                                         recipient: recipient.clone(),
@@ -915,8 +912,8 @@ pub fn receive(
                                 
                                     let msg = wasm_execute(token, &transfer_msg, vec![])?;
                                     
-                                    submsg = SubMsg::new(msg);
-                                }
+                                    SubMsg::new(msg)
+                                };
 
                                 msgs.push(submsg);
                             }
@@ -938,6 +935,7 @@ pub fn receive(
     Err(ContractError::Custom { err: "decoding of the packet fails".to_string() })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn deposit_info_update(
 	deps: DepsMut,
     env: &Env,
@@ -962,7 +960,7 @@ fn deposit_info_update(
     let mut msgs: Vec<SubMsg> = Vec::new();
 
     let fund = one_coin(info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
     if let Some(max_fee) = max_relayer_fee {
         if max_fee < relayer_incentive {
             return Err(ContractError::Custom { err: "incentive too large".to_string() });
@@ -984,7 +982,7 @@ fn deposit_info_update(
             return Err(ContractError::Custom { err: "amount too large".to_string() });
         }
 
-        if is_native(&src_token) || is_ibc(&src_token){
+        if deps.api.addr_validate(&src_token).is_err(){
             if src_token != fund.denom {
                 return Err(ContractError::Custom { err: "incorrect src token".to_string() });
             }
@@ -1007,8 +1005,10 @@ fn deposit_info_update(
         }
     }
 
+    let config = CONFIG.load(deps.storage)?;
+
     // send deposit info update event to router chain
-    let src_chain_id = CHAIN_ID.load(deps.storage)?;
+    let src_chain_id = config.chain_id;
 
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
     DEPOSIT_NONCE.save(deps.storage, &(deposit_nonce + 1))?;
@@ -1019,7 +1019,7 @@ fn deposit_info_update(
         src_token: src_token.clone(), 
         fee_amount: fee_amount.to_string(), 
         deposit_id, 
-        event_nonce: deposit_nonce.into(), 
+        event_nonce: deposit_nonce, 
         initiate_withdrawal, 
         depositor: depositor_addr.clone(),
         block_height: env.block.height,
@@ -1027,11 +1027,11 @@ fn deposit_info_update(
     };
 
     // insert the ibc_callback field in the packet
-    let memo = include_callback_inside_memo(&packet, &env, true)?;
+    let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
     let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
@@ -1040,7 +1040,7 @@ fn deposit_info_update(
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
         memo,
     };
 
@@ -1085,7 +1085,7 @@ pub fn send_pending_event(
     is_chain_unpaused_modifier(deps.as_ref())?;
 
     let fund = one_coin(&info).unwrap();
-    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom.as_str()).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
+    let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
 
     if fund.amount < relayer_incentive {
         return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
@@ -1100,7 +1100,9 @@ pub fn send_pending_event(
 
     // load channel_id, which was stored at ibc_channel_connect()
     let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-    let receiver = VOYAGER_MODULE_ACCOUNT.load(deps.storage)?;
+    
+    let config = CONFIG.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
         source_port: TRANSFER_PORT.to_owned(),
@@ -1109,7 +1111,7 @@ pub fn send_pending_event(
         sender: env.contract.address.to_string(),
         receiver,
         timeout_height: None,
-        timeout_timestamp: Some(env.block.time.plus_seconds(PACKET_LIFETIME).nanos()),
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
         memo,
     };
 
@@ -1144,10 +1146,11 @@ pub fn withdraw_stake_amount(
     let total_stake_amount = TOTAL_STAKE_AMOUNT.load(deps.storage)?;
     TOTAL_STAKE_AMOUNT.save(deps.storage, &Uint128::zero())?;
 
+    let config = CONFIG.load(deps.storage)?;
     // Send incentive amount to the contract
     let bank_msg = BankMsg::Send { 
         to_address: info.sender.to_string(), 
-        amount: vec![Coin {denom: NATIVE_DENOM.to_string(), amount: total_stake_amount}],
+        amount: vec![Coin {denom: config.native_denom, amount: total_stake_amount}],
     };
 
     Ok(Response::new().add_message(bank_msg))
@@ -1161,20 +1164,22 @@ pub fn pause_chain(
     is_community_paused_enabled_modifier(deps.as_ref())?;
     is_chain_unpaused_modifier(deps.as_ref())?;
 
+    let config = CONFIG.load(deps.storage)?;
+
     let pause_stake_amount = one_coin(&info).unwrap();
-    if pause_stake_amount.denom != NATIVE_DENOM {
+    if pause_stake_amount.denom != config.native_denom {
         return Err(ContractError::Custom { err: "additional funds except osmo sent to the contract".to_string() });
     }
 
     let mut total_staked_amount = TOTAL_STAKE_AMOUNT.load(deps.storage).unwrap_or(Uint128::zero());
-    let pause_stake_amount_min = PAUSE_STAKE_AMOUNT_MIN.load(deps.storage)?;
-    let pause_stake_amount_max = PAUSE_STAKE_AMOUNT_MAX.load(deps.storage)?;
+    let pause_stake_amount_min = config.pause_stake_amount_min;
+    let pause_stake_amount_max = config.pause_stake_amount_max;
 
     if pause_stake_amount.amount < pause_stake_amount_min || pause_stake_amount.amount > pause_stake_amount_max {
         return Err(ContractError::Custom { err: "Stake amount out of range".to_string() })
     }
 
-    total_staked_amount = total_staked_amount + pause_stake_amount.amount;
+    total_staked_amount += pause_stake_amount.amount;
 
     TOTAL_STAKE_AMOUNT.save(deps.storage, &total_staked_amount)?;
 
@@ -1220,39 +1225,6 @@ pub fn update_relayer_incentive(
     Ok(res)
 }
 
-fn update_middleware_contract(
-    deps: DepsMut,
-    _env: Env,
-    info: MessageInfo,
-    router_middleware_contract: String,
-) -> Result<Response, ContractError> {
-    has_resource_setter_role_modifier(deps.as_ref(), &info)?;
-
-    ROUTER_MIDDLEWARE_BASE.save(deps.storage, &router_middleware_contract)?;
-
-    Ok(Response::new()
-        .add_attribute("action", "UpdateConfig"))
-}
-
-fn update_pause_stake_amount_config(
-    deps: DepsMut,
-    _env: Env,
-    info: MessageInfo,
-    pause_stake_amount_min: Uint128,
-    pause_stake_amount_max: Uint128,
-) -> Result<Response, ContractError> {
-    has_resource_setter_role_modifier(deps.as_ref(), &info)?;
-
-    if pause_stake_amount_min >= pause_stake_amount_max {
-        return Err(ContractError::Custom{err: "pause stake amount min is larger than max".to_string()});
-    }
-    PAUSE_STAKE_AMOUNT_MIN.save(deps.storage, &pause_stake_amount_min)?;
-    PAUSE_STAKE_AMOUNT_MAX.save(deps.storage, &pause_stake_amount_max)?;
-
-    Ok(Response::new()
-        .add_attribute("action", "Update configs for pause stake amount"))
-}
-
 fn toggle_community_pause(
     deps: DepsMut,
     _env: Env,
@@ -1280,9 +1252,24 @@ pub fn update_channel(
     prefix: String,
     channel: String,
 ) -> Result<Response, ContractError> {
-    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+    has_default_admin_role_modifier(deps.as_ref(), info)?;
 
     TOKEN_TRANSFER_CHANNELS.save(deps.storage, &prefix, &channel)?;
+
+    Ok(Response::default())
+}
+
+pub fn update_config(
+    deps: DepsMut,
+    info: &MessageInfo,
+    config: Config,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), info)?;
+
+    if config.pause_stake_amount_min >= config.pause_stake_amount_max {
+        return Err(ContractError::Custom{err: "pause stake amount min is larger than max".to_string()});
+    }
+    CONFIG.save(deps.storage, &config)?;
 
     Ok(Response::default())
 }
@@ -1300,5 +1287,5 @@ pub fn include_callback_inside_memo(packet: &EventPacket, env: &Env, is_event_pa
     let memo = serde_json_wasm::to_string(&memo_val)
         .map_err(|_e| ContractError::InvalidMemo {})?;
 
-    return Ok(memo)
+    Ok(memo)
 }
