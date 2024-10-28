@@ -28,11 +28,11 @@ pub fn receive_ack(
         EventPacket::FundPaidEventPacket {
             event_nonce,
             ..
+        } | EventPacket::DepositInfoUpdateEventPacket {
+            event_nonce,
+            ..
         } => event_nonce,
         EventPacket::FundDepositEventPacket {
-            deposit_id,
-            ..
-        } | EventPacket::DepositInfoUpdateEventPacket {
             deposit_id,
             ..
         } => deposit_id
@@ -132,11 +132,11 @@ pub fn receive_timeout(
         EventPacket::FundPaidEventPacket {
             event_nonce,
             ..
+        } | EventPacket::DepositInfoUpdateEventPacket {
+            event_nonce,
+            ..
         } => event_nonce,
         EventPacket::FundDepositEventPacket {
-            deposit_id,
-            ..
-        } | EventPacket::DepositInfoUpdateEventPacket {
             deposit_id,
             ..
         } => deposit_id
