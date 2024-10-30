@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 
 use access_control::modifiers::has_resource_setter_role_modifier;
 use cosmwasm_std::{
-    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, SubMsg, Coin,
+    DepsMut, Env, Event, MessageInfo, Response, Uint128, WasmMsg, Binary, BankMsg, wasm_execute, 
+    SubMsg, Coin, CosmosMsg, to_json_binary, Addr,
 };
 use crate::error::ContractError;
 
@@ -28,7 +29,7 @@ use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
 use router_wasm_bindings::types::ChainType;
 use router_wasm_bindings::Bytes;
 
-use cw20::Cw20ExecuteMsg;
+use cw20::{Cw20ExecuteMsg, Cw20Contract};
 use hex;
 use sha3::{Digest, Keccak256};
 
@@ -191,6 +192,11 @@ pub fn handle_exec_msg(
         ExecuteMsg::UpdateConfig {
             config,
         } => update_config(deps, &info, config),
+        ExecuteMsg::Rescue {
+            token,
+            recipient,
+            amount,
+        } => rescue(deps, &env, info, token, recipient, amount),
 	}
 }
 
@@ -1243,6 +1249,57 @@ fn toggle_community_pause(
 
     Ok(Response::new()
         .add_attribute("action", "toggle community pause enabled flag"))
+}
+
+pub fn rescue(
+    deps: DepsMut,
+    env: &Env, 
+    info: MessageInfo,
+    token: String,
+    recipient: Addr,
+    amount: Uint128,
+) -> Result<Response, ContractError> {
+    has_default_admin_role_modifier(deps.as_ref(), &info)?;
+    
+    let msg = match deps.api.addr_validate(&token) {
+        Ok(addr) => {
+            let cw20_contract = Cw20Contract(addr.clone());
+
+            let balance = cw20_contract.balance(&deps.querier, &env.contract.address)?;
+            if amount > balance {
+                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} is exceeds the balance {:?}", amount, balance)});
+            }
+
+            CosmosMsg::Wasm(WasmMsg::Execute {
+                contract_addr: addr.to_string(),
+                msg: to_json_binary(&Cw20ExecuteMsg::Transfer {
+                    recipient: recipient.to_string(),
+                    amount,
+                })
+                .unwrap(),
+                funds: vec![],
+            })
+        },
+        Err(_) => {
+            let balance = deps.querier.query_balance(&env.contract.address, token.clone())?;
+
+            if amount > balance.amount {
+                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} is exceeds the balance {:?}", amount, balance.amount)});
+            }
+
+            CosmosMsg::Bank(BankMsg::Send {
+                to_address: recipient.to_string(),
+                amount: vec![Coin{denom: token.clone(), amount}],
+            })
+        }
+    };
+
+    Ok(Response::new().add_message(msg)
+        .add_attribute("action", "rescue")
+        .add_attribute("recipient", recipient.to_string())
+        .add_attribute("amount", amount.to_string())
+        .add_attribute("token", token)
+    )
 }
 
 pub fn update_channel(

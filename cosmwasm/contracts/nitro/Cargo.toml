@@ -1,6 +1,6 @@
 [package]
 name = "cosmwasm-asset-forwarder"
-version = "0.0.2"
+version = "0.0.3"
 authors = ["Jackson Mori <jackson@routerprotocol.com>"]
 edition = "2021"
 publish = false

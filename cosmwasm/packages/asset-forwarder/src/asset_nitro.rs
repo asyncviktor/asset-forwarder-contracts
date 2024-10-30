@@ -91,7 +91,12 @@ pub enum ExecuteMsg {
     },
     UpdateConfig {
         config: Config,
-    }
+    },
+    Rescue {
+        token: String,
+        recipient: Addr,
+        amount: Uint128,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
