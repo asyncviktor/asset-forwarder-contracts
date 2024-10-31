@@ -80,7 +80,7 @@ var AssetForwarderABI = AssetForwarderMetaData.ABI
 var AssetForwarderBin = AssetForwarderMetaData.Bin
 
 // DeployAssetForwarder deploys a new Ethereum contract, binding an instance of AssetForwarder to it.
-func DeployAssetForwarder(auth *bind.TransactOpts, backend bind.ContractBackend, _wrappedNativeTokenAddress common.Address, _gatewayContract common.Address, _usdcAddress common.Address, _tokenMessenger common.Address, _routerMiddlewareBase []byte, _minGasThreshhold *big.Int) (common.Address, *types.Transaction, *AssetForwarder, error) {
+func DeployAssetForwarder(auth *bind.TransactOpts, backend bind.ContractBackend, _gatewayContract common.Address, _usdcAddress common.Address, _tokenMessenger common.Address, _routerMiddlewareBase []byte, _minGasThreshhold *big.Int) (common.Address, *types.Transaction, *AssetForwarder, error) {
 	parsed, err := AssetForwarderMetaData.GetAbi()
 	if err != nil {
 		return common.Address{}, nil, nil, err
@@ -89,7 +89,7 @@ func DeployAssetForwarder(auth *bind.TransactOpts, backend bind.ContractBackend,
 		return common.Address{}, nil, nil, errors.New("GetABI returned nil")
 	}
 
-	address, tx, contract, err := bind.DeployContract(auth, *parsed, common.FromHex(AssetForwarderBin), backend, _wrappedNativeTokenAddress, _gatewayContract, _usdcAddress, _tokenMessenger, _routerMiddlewareBase, _minGasThreshhold)
+	address, tx, contract, err := bind.DeployContract(auth, *parsed, common.FromHex(AssetForwarderBin), backend, _gatewayContract, _usdcAddress, _tokenMessenger, _routerMiddlewareBase, _minGasThreshhold)
 	if err != nil {
 		return common.Address{}, nil, nil, err
 	}
@@ -424,6 +424,37 @@ func (_AssetForwarder *AssetForwarderCallerSession) DepositNonce() (*big.Int, er
 	return _AssetForwarder.Contract.DepositNonce(&_AssetForwarder.CallOpts)
 }
 
+// DepositPause is a free data retrieval call binding the contract method 0x6e22558d.
+//
+// Solidity: function depositPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderCaller) DepositPause(opts *bind.CallOpts) (bool, error) {
+	var out []interface{}
+	err := _AssetForwarder.contract.Call(opts, &out, "depositPause")
+
+	if err != nil {
+		return *new(bool), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new(bool)).(*bool)
+
+	return out0, err
+
+}
+
+// DepositPause is a free data retrieval call binding the contract method 0x6e22558d.
+//
+// Solidity: function depositPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderSession) DepositPause() (bool, error) {
+	return _AssetForwarder.Contract.DepositPause(&_AssetForwarder.CallOpts)
+}
+
+// DepositPause is a free data retrieval call binding the contract method 0x6e22558d.
+//
+// Solidity: function depositPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderCallerSession) DepositPause() (bool, error) {
+	return _AssetForwarder.Contract.DepositPause(&_AssetForwarder.CallOpts)
+}
+
 // DestDetails is a free data retrieval call binding the contract method 0x981a8a02.
 //
 // Solidity: function destDetails(bytes32 ) view returns(uint32 domainId, uint256 fee, bool isSet)
@@ -691,12 +722,12 @@ func (_AssetForwarder *AssetForwarderCallerSession) PauseStakeAmountMin() (*big.
 	return _AssetForwarder.Contract.PauseStakeAmountMin(&_AssetForwarder.CallOpts)
 }
 
-// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+// RelayPause is a free data retrieval call binding the contract method 0xfa7d593d.
 //
-// Solidity: function paused() view returns(bool)
-func (_AssetForwarder *AssetForwarderCaller) Paused(opts *bind.CallOpts) (bool, error) {
+// Solidity: function relayPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderCaller) RelayPause(opts *bind.CallOpts) (bool, error) {
 	var out []interface{}
-	err := _AssetForwarder.contract.Call(opts, &out, "paused")
+	err := _AssetForwarder.contract.Call(opts, &out, "relayPause")
 
 	if err != nil {
 		return *new(bool), err
@@ -708,18 +739,18 @@ func (_AssetForwarder *AssetForwarderCaller) Paused(opts *bind.CallOpts) (bool, 
 
 }
 
-// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+// RelayPause is a free data retrieval call binding the contract method 0xfa7d593d.
 //
-// Solidity: function paused() view returns(bool)
-func (_AssetForwarder *AssetForwarderSession) Paused() (bool, error) {
-	return _AssetForwarder.Contract.Paused(&_AssetForwarder.CallOpts)
+// Solidity: function relayPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderSession) RelayPause() (bool, error) {
+	return _AssetForwarder.Contract.RelayPause(&_AssetForwarder.CallOpts)
 }
 
-// Paused is a free data retrieval call binding the contract method 0x5c975abb.
+// RelayPause is a free data retrieval call binding the contract method 0xfa7d593d.
 //
-// Solidity: function paused() view returns(bool)
-func (_AssetForwarder *AssetForwarderCallerSession) Paused() (bool, error) {
-	return _AssetForwarder.Contract.Paused(&_AssetForwarder.CallOpts)
+// Solidity: function relayPause() view returns(bool)
+func (_AssetForwarder *AssetForwarderCallerSession) RelayPause() (bool, error) {
+	return _AssetForwarder.Contract.RelayPause(&_AssetForwarder.CallOpts)
 }
 
 // RouterMiddlewareBase is a free data retrieval call binding the contract method 0xc44e947e.
@@ -877,37 +908,6 @@ func (_AssetForwarder *AssetForwarderCallerSession) Usdc() (common.Address, erro
 	return _AssetForwarder.Contract.Usdc(&_AssetForwarder.CallOpts)
 }
 
-// WrappedNativeToken is a free data retrieval call binding the contract method 0x17fcb39b.
-//
-// Solidity: function wrappedNativeToken() view returns(address)
-func (_AssetForwarder *AssetForwarderCaller) WrappedNativeToken(opts *bind.CallOpts) (common.Address, error) {
-	var out []interface{}
-	err := _AssetForwarder.contract.Call(opts, &out, "wrappedNativeToken")
-
-	if err != nil {
-		return *new(common.Address), err
-	}
-
-	out0 := *abi.ConvertType(out[0], new(common.Address)).(*common.Address)
-
-	return out0, err
-
-}
-
-// WrappedNativeToken is a free data retrieval call binding the contract method 0x17fcb39b.
-//
-// Solidity: function wrappedNativeToken() view returns(address)
-func (_AssetForwarder *AssetForwarderSession) WrappedNativeToken() (common.Address, error) {
-	return _AssetForwarder.Contract.WrappedNativeToken(&_AssetForwarder.CallOpts)
-}
-
-// WrappedNativeToken is a free data retrieval call binding the contract method 0x17fcb39b.
-//
-// Solidity: function wrappedNativeToken() view returns(address)
-func (_AssetForwarder *AssetForwarderCallerSession) WrappedNativeToken() (common.Address, error) {
-	return _AssetForwarder.Contract.WrappedNativeToken(&_AssetForwarder.CallOpts)
-}
-
 // CommunityPause is a paid mutator transaction binding the contract method 0x6696821b.
 //
 // Solidity: function communityPause() payable returns()
@@ -1036,21 +1036,21 @@ func (_AssetForwarder *AssetForwarderTransactorSession) IDepositUSDC(partnerId *
 
 // IReceive is a paid mutator transaction binding the contract method 0x1aa6485a.
 //
-// Solidity: function iReceive(string requestSender, bytes packet, string ) returns(bytes)
+// Solidity: function iReceive(string requestSender, bytes packet, string ) returns()
 func (_AssetForwarder *AssetForwarderTransactor) IReceive(opts *bind.TransactOpts, requestSender string, packet []byte, arg2 string) (*types.Transaction, error) {
 	return _AssetForwarder.contract.Transact(opts, "iReceive", requestSender, packet, arg2)
 }
 
 // IReceive is a paid mutator transaction binding the contract method 0x1aa6485a.
 //
-// Solidity: function iReceive(string requestSender, bytes packet, string ) returns(bytes)
+// Solidity: function iReceive(string requestSender, bytes packet, string ) returns()
 func (_AssetForwarder *AssetForwarderSession) IReceive(requestSender string, packet []byte, arg2 string) (*types.Transaction, error) {
 	return _AssetForwarder.Contract.IReceive(&_AssetForwarder.TransactOpts, requestSender, packet, arg2)
 }
 
 // IReceive is a paid mutator transaction binding the contract method 0x1aa6485a.
 //
-// Solidity: function iReceive(string requestSender, bytes packet, string ) returns(bytes)
+// Solidity: function iReceive(string requestSender, bytes packet, string ) returns()
 func (_AssetForwarder *AssetForwarderTransactorSession) IReceive(requestSender string, packet []byte, arg2 string) (*types.Transaction, error) {
 	return _AssetForwarder.Contract.IReceive(&_AssetForwarder.TransactOpts, requestSender, packet, arg2)
 }
@@ -1118,25 +1118,25 @@ func (_AssetForwarder *AssetForwarderTransactorSession) Multicall(data [][]byte)
 	return _AssetForwarder.Contract.Multicall(&_AssetForwarder.TransactOpts, data)
 }
 
-// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+// Pause is a paid mutator transaction binding the contract method 0xddeb5094.
 //
-// Solidity: function pause() returns()
-func (_AssetForwarder *AssetForwarderTransactor) Pause(opts *bind.TransactOpts) (*types.Transaction, error) {
-	return _AssetForwarder.contract.Transact(opts, "pause")
+// Solidity: function pause(bool _depositPause, bool _relayPause) returns()
+func (_AssetForwarder *AssetForwarderTransactor) Pause(opts *bind.TransactOpts, _depositPause bool, _relayPause bool) (*types.Transaction, error) {
+	return _AssetForwarder.contract.Transact(opts, "pause", _depositPause, _relayPause)
 }
 
-// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+// Pause is a paid mutator transaction binding the contract method 0xddeb5094.
 //
-// Solidity: function pause() returns()
-func (_AssetForwarder *AssetForwarderSession) Pause() (*types.Transaction, error) {
-	return _AssetForwarder.Contract.Pause(&_AssetForwarder.TransactOpts)
+// Solidity: function pause(bool _depositPause, bool _relayPause) returns()
+func (_AssetForwarder *AssetForwarderSession) Pause(_depositPause bool, _relayPause bool) (*types.Transaction, error) {
+	return _AssetForwarder.Contract.Pause(&_AssetForwarder.TransactOpts, _depositPause, _relayPause)
 }
 
-// Pause is a paid mutator transaction binding the contract method 0x8456cb59.
+// Pause is a paid mutator transaction binding the contract method 0xddeb5094.
 //
-// Solidity: function pause() returns()
-func (_AssetForwarder *AssetForwarderTransactorSession) Pause() (*types.Transaction, error) {
-	return _AssetForwarder.Contract.Pause(&_AssetForwarder.TransactOpts)
+// Solidity: function pause(bool _depositPause, bool _relayPause) returns()
+func (_AssetForwarder *AssetForwarderTransactorSession) Pause(_depositPause bool, _relayPause bool) (*types.Transaction, error) {
+	return _AssetForwarder.Contract.Pause(&_AssetForwarder.TransactOpts, _depositPause, _relayPause)
 }
 
 // RenounceRole is a paid mutator transaction binding the contract method 0x36568abe.
@@ -1244,25 +1244,25 @@ func (_AssetForwarder *AssetForwarderTransactorSession) ToggleCommunityPause() (
 	return _AssetForwarder.Contract.ToggleCommunityPause(&_AssetForwarder.TransactOpts)
 }
 
-// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+// Unpause is a paid mutator transaction binding the contract method 0x7d0da562.
 //
-// Solidity: function unpause() returns()
-func (_AssetForwarder *AssetForwarderTransactor) Unpause(opts *bind.TransactOpts) (*types.Transaction, error) {
-	return _AssetForwarder.contract.Transact(opts, "unpause")
+// Solidity: function unpause(bool _depositUnpause, bool _relayUnpause) returns()
+func (_AssetForwarder *AssetForwarderTransactor) Unpause(opts *bind.TransactOpts, _depositUnpause bool, _relayUnpause bool) (*types.Transaction, error) {
+	return _AssetForwarder.contract.Transact(opts, "unpause", _depositUnpause, _relayUnpause)
 }
 
-// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+// Unpause is a paid mutator transaction binding the contract method 0x7d0da562.
 //
-// Solidity: function unpause() returns()
-func (_AssetForwarder *AssetForwarderSession) Unpause() (*types.Transaction, error) {
-	return _AssetForwarder.Contract.Unpause(&_AssetForwarder.TransactOpts)
+// Solidity: function unpause(bool _depositUnpause, bool _relayUnpause) returns()
+func (_AssetForwarder *AssetForwarderSession) Unpause(_depositUnpause bool, _relayUnpause bool) (*types.Transaction, error) {
+	return _AssetForwarder.Contract.Unpause(&_AssetForwarder.TransactOpts, _depositUnpause, _relayUnpause)
 }
 
-// Unpause is a paid mutator transaction binding the contract method 0x3f4ba83a.
+// Unpause is a paid mutator transaction binding the contract method 0x7d0da562.
 //
-// Solidity: function unpause() returns()
-func (_AssetForwarder *AssetForwarderTransactorSession) Unpause() (*types.Transaction, error) {
-	return _AssetForwarder.Contract.Unpause(&_AssetForwarder.TransactOpts)
+// Solidity: function unpause(bool _depositUnpause, bool _relayUnpause) returns()
+func (_AssetForwarder *AssetForwarderTransactorSession) Unpause(_depositUnpause bool, _relayUnpause bool) (*types.Transaction, error) {
+	return _AssetForwarder.Contract.Unpause(&_AssetForwarder.TransactOpts, _depositUnpause, _relayUnpause)
 }
 
 // Update is a paid mutator transaction binding the contract method 0x5ac62700.
@@ -2240,13 +2240,14 @@ func (it *AssetForwarderPausedIterator) Close() error {
 
 // AssetForwarderPaused represents a Paused event raised by the AssetForwarder contract.
 type AssetForwarderPaused struct {
-	Account common.Address
-	Raw     types.Log // Blockchain specific contextual infos
+	Account   common.Address
+	PauseType *big.Int
+	Raw       types.Log // Blockchain specific contextual infos
 }
 
-// FilterPaused is a free log retrieval operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+// FilterPaused is a free log retrieval operation binding the contract event 0xab40a374bc51de372200a8bc981af8c9ecdc08dfdaef0bb6e09f88f3c616ef3d.
 //
-// Solidity: event Paused(address account)
+// Solidity: event Paused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) FilterPaused(opts *bind.FilterOpts) (*AssetForwarderPausedIterator, error) {
 
 	logs, sub, err := _AssetForwarder.contract.FilterLogs(opts, "Paused")
@@ -2256,9 +2257,9 @@ func (_AssetForwarder *AssetForwarderFilterer) FilterPaused(opts *bind.FilterOpt
 	return &AssetForwarderPausedIterator{contract: _AssetForwarder.contract, event: "Paused", logs: logs, sub: sub}, nil
 }
 
-// WatchPaused is a free log subscription operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+// WatchPaused is a free log subscription operation binding the contract event 0xab40a374bc51de372200a8bc981af8c9ecdc08dfdaef0bb6e09f88f3c616ef3d.
 //
-// Solidity: event Paused(address account)
+// Solidity: event Paused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) WatchPaused(opts *bind.WatchOpts, sink chan<- *AssetForwarderPaused) (event.Subscription, error) {
 
 	logs, sub, err := _AssetForwarder.contract.WatchLogs(opts, "Paused")
@@ -2293,9 +2294,9 @@ func (_AssetForwarder *AssetForwarderFilterer) WatchPaused(opts *bind.WatchOpts,
 	}), nil
 }
 
-// ParsePaused is a log parse operation binding the contract event 0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258.
+// ParsePaused is a log parse operation binding the contract event 0xab40a374bc51de372200a8bc981af8c9ecdc08dfdaef0bb6e09f88f3c616ef3d.
 //
-// Solidity: event Paused(address account)
+// Solidity: event Paused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) ParsePaused(log types.Log) (*AssetForwarderPaused, error) {
 	event := new(AssetForwarderPaused)
 	if err := _AssetForwarder.contract.UnpackLog(event, "Paused", log); err != nil {
@@ -2860,13 +2861,14 @@ func (it *AssetForwarderUnpausedIterator) Close() error {
 
 // AssetForwarderUnpaused represents a Unpaused event raised by the AssetForwarder contract.
 type AssetForwarderUnpaused struct {
-	Account common.Address
-	Raw     types.Log // Blockchain specific contextual infos
+	Account   common.Address
+	PauseType *big.Int
+	Raw       types.Log // Blockchain specific contextual infos
 }
 
-// FilterUnpaused is a free log retrieval operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+// FilterUnpaused is a free log retrieval operation binding the contract event 0x3582d1828e26bf56bd801502bc021ac0bc8afb57c826e4986b45593c8fad389c.
 //
-// Solidity: event Unpaused(address account)
+// Solidity: event Unpaused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) FilterUnpaused(opts *bind.FilterOpts) (*AssetForwarderUnpausedIterator, error) {
 
 	logs, sub, err := _AssetForwarder.contract.FilterLogs(opts, "Unpaused")
@@ -2876,9 +2878,9 @@ func (_AssetForwarder *AssetForwarderFilterer) FilterUnpaused(opts *bind.FilterO
 	return &AssetForwarderUnpausedIterator{contract: _AssetForwarder.contract, event: "Unpaused", logs: logs, sub: sub}, nil
 }
 
-// WatchUnpaused is a free log subscription operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+// WatchUnpaused is a free log subscription operation binding the contract event 0x3582d1828e26bf56bd801502bc021ac0bc8afb57c826e4986b45593c8fad389c.
 //
-// Solidity: event Unpaused(address account)
+// Solidity: event Unpaused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) WatchUnpaused(opts *bind.WatchOpts, sink chan<- *AssetForwarderUnpaused) (event.Subscription, error) {
 
 	logs, sub, err := _AssetForwarder.contract.WatchLogs(opts, "Unpaused")
@@ -2913,9 +2915,9 @@ func (_AssetForwarder *AssetForwarderFilterer) WatchUnpaused(opts *bind.WatchOpt
 	}), nil
 }
 
-// ParseUnpaused is a log parse operation binding the contract event 0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa.
+// ParseUnpaused is a log parse operation binding the contract event 0x3582d1828e26bf56bd801502bc021ac0bc8afb57c826e4986b45593c8fad389c.
 //
-// Solidity: event Unpaused(address account)
+// Solidity: event Unpaused(address account, uint256 pauseType)
 func (_AssetForwarder *AssetForwarderFilterer) ParseUnpaused(log types.Log) (*AssetForwarderUnpaused, error) {
 	event := new(AssetForwarderUnpaused)
 	if err := _AssetForwarder.contract.UnpackLog(event, "Unpaused", log); err != nil {
