@@ -2,10 +2,26 @@ import "@nomicfoundation/hardhat-toolbox";
 import { resolve } from "path";
 import "@matterlabs/hardhat-zksync-solc";
 import "@matterlabs/hardhat-zksync-deploy";
+import "@matterlabs/hardhat-zksync-upgradable";
 // import "@matterlabs/hardhat-zksync-verify";
 
 import { config as dotenvConfig } from "dotenv";
 import { NetworkUserConfig } from "hardhat/types";
+
+interface HardhatArguments {
+  network?: string;
+  valsetUpdate?: string;
+}
+
+const hardhatArguments: HardhatArguments = process.argv.reduce((acc, arg, index, array) => {
+  if (arg.startsWith("--network")) {
+      acc.network = array[index + 1];
+  }
+  if (arg.startsWith("--valset_update")) {
+      acc.valsetUpdate = array[index + 1];
+  }
+  return acc;
+}, {} as HardhatArguments);
 
 dotenvConfig({ path: resolve(__dirname, "./.env") });
 
@@ -39,6 +55,8 @@ const chainIds = {
   dogechainTestnet: 568,
   mantleTestnet: 5001,
   scrollTestnet: 534353,
+  zkSync: 324,
+  zkSyncTestnet: 300,
 };
 
 // Ensure that we have all the environment variables we need.
@@ -121,8 +139,8 @@ function getChainConfig(network: keyof typeof chainIds): NetworkUserConfig {
 }
 
 const config = {
-  // defaultNetwork: "hardhat",
-  defaultNetwork: "zkSyncTestnet",
+  defaultNetwork: "hardhat",
+  // defaultNetwork: "zkSyncTestnet",
 
   gasReporter: {
     currency: "USD",
@@ -131,16 +149,26 @@ const config = {
     src: "./contracts",
   },
   networks: {
-    zkSyncTestnet: {
-      url: "https://zksync2-testnet.zksync.dev", // The testnet RPC URL of zkSync Era network.
-      ethNetwork: "goerli", // The Ethereum Web3 RPC URL, or the identifier of the network (e.g. `mainnet` or `sepolia`)
-      zksync: true, // enables zksolc compiler
+    zkSync: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["zkSync"],
+      url: "https://mainnet.era.zksync.io",
+      ethNetwork: "mainnet",
+      symbol: "ETH",
+      verifyURL: "https://zksync2-mainnet-explorer.zksync.io/contract_verification",
+      zksync: true
     },
-    // zkSyncTestnet: {
-    //     url: "https://sepolia.era.zksync.dev", // The testnet RPC URL of zkSync Era network.
-    //     ethNetwork: "sepolia", // The Ethereum Web3 RPC URL, or the identifier of the network (e.g. `mainnet` or `sepolia`)
-    //     zksync: true // enables zksolc compiler
-    // },
+    zkSyncTestnet: {
+      saveDeployments: true,
+      accounts: [private_key],
+      chainId: chainIds["zkSyncTestnet"],
+      url: "https://sepolia.era.zksync.dev",
+      ethNetwork: "sepolia",
+      symbol: "ETH",
+      verifyURL: "https://explorer.sepolia.era.zksync.dev/contract_verification",
+      zksync: true
+    },
     kovan: getChainConfig("kovan"),
     polygon: getChainConfig("polygon"),
     bsc: getChainConfig("bsc"),
@@ -160,7 +188,7 @@ const config = {
     optimismGoerli: getChainConfig("optimismGoerli"),
   },
   solidity: {
-    version: "0.8.18",
+    version: "0.8.20",
     settings: {
       evmVersion: "london",
       metadata: {
@@ -179,28 +207,49 @@ const config = {
   paths: {
     artifacts: "./artifacts",
     cache: "./cache",
-    sources: "./src",
+    sources: "./contracts",
     tests: "./test",
   },
   zksolc: {
-    version: "latest", // optional.
+    version: "1.4.0", // optional.
     settings: {
       // compilerPath: "zksolc", // optional. Ignored for compilerSource "docker". Can be used if compiler is located in a specific folder
       libraries: {}, // optional. References to non-inlinable libraries
-      missingLibrariesPath:
-        "./.zksolc-libraries-cache/missingLibraryDependencies.json", // optional. This path serves as a cache that stores all the libraries that are missing or have dependencies on other libraries. A `hardhat-zksync-deploy` plugin uses this cache later to compile and deploy the libraries, especially when the `deploy-zksync:libraries` task is executed
+      missingLibrariesPath: "./.zksolc-libraries-cache/missingLibraryDependencies.json", // optional. This path serves as a cache that stores all the libraries that are missing or have dependencies on other libraries. A `hardhat-zksync-deploy` plugin uses this cache later to compile and deploy the libraries, especially when the `deploy-zksync:libraries` task is executed
       isSystem: false, // optional.  Enables Yul instructions available only for zkSync system contracts and libraries
       forceEvmla: false, // optional. Falls back to EVM legacy assembly if there is a bug with Yul
       optimizer: {
         enabled: true, // optional. True by default
-        mode: "3", // optional. 3 by default, z to optimize bytecode size
+        mode: "3" // optional. 3 by default, z to optimize bytecode size
       },
       experimental: {
         dockerImage: "", // deprecated
-        tag: "", // deprecated
-      },
-    },
+        tag: "" // deprecated
+      }
+    }
   },
+  typechain: {
+    outDir: "typechain",
+    target: "ethers-v6"
+},
+etherscan: {
+  apiKey: {
+      mainnet: "NQ9P4UIK5VU4P3X3EZZ1THKT99QAGJAUUJ",
+      aurora: "",
+      zkSync: "UWXM66JSY25DSV1NQQBB5J3ZX6H4AA56NN"
+  },
+  customChains: [
+    {
+        network: "zkSync",
+        chainId: chainIds["zkSync"],
+        urls: {
+            apiURL: "https://zksync2-mainnet-explorer.zksync.io/contract_verification",
+            browserURL: "https://explorer.zksync.io/"
+        },
+      }
+  ]
+},
+
 };
 
 export default config;

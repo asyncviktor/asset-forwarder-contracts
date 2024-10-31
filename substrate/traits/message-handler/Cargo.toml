@@ -1,0 +1,17 @@
+[package]
+name = "message_handler_trait"
+version = "1.0.0"
+authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
+edition = "2021"
+
+[dependencies]
+ink = { version = "5.0.0", default-features = false }
+
+[lib]
+name = "message_handler_trait"
+path = "src/lib.rs"
+
+[features]
+default = ["std"]
+std = ["ink/std"]
+ink-as-dependency = []

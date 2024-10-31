@@ -2,20 +2,21 @@ pub mod types {
     use ink::prelude::string::String as InkString;
     use ink::prelude::vec::Vec as InkVec;
     use ink::primitives::AccountId;
-    use ink::storage::traits::StorageLayout;
     pub type Bytes20 = [u8; 20];
     pub type Bytes32 = [u8; 32];
     pub type Bytes = InkVec<u8>;
 
-    #[derive(Debug, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo, StorageLayout))]
+    #[cfg_attr(feature = "std", derive(ink::storage::traits::StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
+
     pub struct RoleData {
         pub members: InkVec<AccountId>,
         pub admin_role: InkVec<u8>,
     }
 
-    #[derive(Debug, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo, StorageLayout))]
+    #[derive(Debug)]
+    #[cfg_attr(feature = "std", derive(ink::storage::traits::StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
     pub struct DepositData {
         pub partner_id: u128,
         pub amount: u128,
@@ -25,8 +26,9 @@ pub mod types {
         pub dest_chain_id_bytes: Bytes32,
     }
 
-    #[derive(Debug, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo, StorageLayout))]
+    #[derive(Debug)]
+    #[cfg_attr(feature = "std", derive(ink::storage::traits::StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
     pub struct RelayData {
         pub amount: u128,
         pub src_chain_id: Bytes32,
@@ -35,8 +37,9 @@ pub mod types {
         pub recipient: InkVec<u8>,
     }
 
-    #[derive(Debug, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo, StorageLayout))]
+    #[derive(Debug)]
+    #[cfg_attr(feature = "std", derive(ink::storage::traits::StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
     pub struct RelayDataMessage {
         pub amount: u128,
         pub src_chain_id: Bytes32,
@@ -50,11 +53,15 @@ pub mod types {
     pub type Result<T> = core::result::Result<T, Error>;
 
     /// The Gateway error types.
-    #[derive(Debug, scale::Encode, scale::Decode)]
-    #[cfg_attr(feature = "std", derive(scale_info::TypeInfo))]
+    #[derive(Debug, PartialEq)]
+    #[cfg_attr(feature = "std", derive(ink::storage::traits::StorageLayout))]
+    #[ink::scale_derive(Encode, Decode, TypeInfo)]
     pub enum Error {
+        OnlyPauser(),
+        Overflow,
         TheSenderIsMaliciousContract(),
         RoleIsNotPresent(),
+        OnlyRouterChain(),
         IsPaused(),
         IsUnpaused(),
         /// Returned if sender is role's admin.
@@ -66,10 +73,8 @@ pub mod types {
         /// Returned if wrong msg is received here (curr_chain_id,passed)
         InvalidDstChainId(InkString, InkString),
         InvalidAddress(),
-        GenericError(InkString),
         AmountToLarge(),
         InvalidAmount(),
-        MessageHashCalculateError(),
         AlreadyExecuted(),
         InvalidRefundData(),
         TransferFailed(),
@@ -79,9 +84,10 @@ pub mod types {
         InvalidSenderOrSrcChainId(),
         OnlyResourceSetter(),
         OnlyAdmin(),
-
+        OnlyGateway(),
         InvalidContractType(),
         InvalidVersion(),
+        Custom(InkString),
     }
 }
 
