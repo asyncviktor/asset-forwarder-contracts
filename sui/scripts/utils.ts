@@ -356,6 +356,24 @@ export function getUsdcConfig(net: string) {
         treasury:
           "0x7170137d4a6431bf83351ac025baf462909bffe2877d87716374fb42b9629ebe",
       };
+    case "mainnet":
+      return {
+        iris_api: " https://iris-api.circle.com",
+        usdc: "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7",
+        stableCoin:
+          "0xecf47609d7da919ea98e7fd04f6e0648a0a79b337aaad373fa37aac8febf19c8",
+        message_transmitter_id:
+          "0x34c884874be4cb4b84e79fa280d7b041f186f4d1ef08be1dc74b20e94376951a",
+        message_transmitter_state:
+          "0xd89e73191571cd3de6247ec00d6af48d89c245a7582c39fde20d08456c9b52f8",
+        token_messenger_minter_id:
+          "0x410d70c8baad60f310f45c13b9656ecbfed46fdf970e051f0cac42891a848856",
+        token_messenger_minter_state:
+          "0x9887393d8c9eccad3e25d7ac04d7b5a1fb53b557df2f84e48d2846903b109b32",
+        domainId: 8,
+        treasury:
+          "0x57d6725e7a8b49a7b2a612f6bd66ab5f39fc95332ca48be421c3229d514a6de7",
+      };
   }
   throw "wrong net";
 }
