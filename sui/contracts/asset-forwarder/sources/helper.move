@@ -1,6 +1,6 @@
 module asset_forwarder::helper {
-    use std::string::String;
     use router_protocol::writer;
+    use std::string::{Self, String};
 
     public(package) fun get_i_relay_msg_hash(
         amount: u64,
@@ -59,5 +59,11 @@ module asset_forwarder::helper {
             i = i + 1;
         };
         (sui::address::from_bytes(module_vec), sui::address::from_bytes(obj_vec))
+    }
+
+    public(package) fun get_user_balances_key(user: address, coin_type: &String): vector<u8> {
+        let mut str = *string::as_bytes(coin_type);
+        vector::append(&mut str,  sui::address::to_bytes(user));
+        sui::hash::keccak256(&str)
     }
 }
