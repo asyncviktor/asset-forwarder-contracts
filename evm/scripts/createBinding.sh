@@ -5,7 +5,7 @@
 
 set -e
 
-base_path="./build/bindings"
+base_path="./artifacts/bindings"
 BIN_DIR="$base_path/bin"
 ABI_DIR="$base_path/abi"
 RUNTIME_DIR="$base_path/runtime"
@@ -15,6 +15,38 @@ echo "Generating json ABI and associated files..."
 rm -rf out
 forge compile --extra-output abi
 ./scripts/compileAbiBin.js
+
+# BUILD_PATH="./artifacts/bindings"
+# ABI_PATH="$BUILD_PATH/abi"
+# BIN_PATH="$BUILD_PATH/bin"
+# RUNTIME_PATH="$BUILD_PATH/runtime"
+# FOUNDARY_PATH="./artifacts/foundry"
+
+# # Remove old build
+# rm -rf "$BUILD_PATH"
+
+# # Create necessary directories
+# mkdir -p "$ABI_PATH" "$BIN_PATH" "$RUNTIME_PATH"
+
+# # Loop through all files in the foundry directory
+# find "$FOUNDARY_PATH" -type f -name "*.json" | while read -r file; do
+#     # Get basename without the extension
+#     basename=$(basename "$(dirname "$file")")
+
+#     # Read ABI and bytecode from the JSON file
+#     abi=$(jq -c '.abi' "$file")
+#     bytecode=$(jq -r '.bytecode.object' "$file")
+
+#     # Skip if ABI is empty or bytecode is null
+#     if [[ "$abi" == "[]" || -z "$bytecode" || "$bytecode" == "null" ]]; then
+#         continue
+#     fi
+
+#     # Write ABI, binary, and runtime JSON files
+#     echo "$abi" > "$ABI_PATH/$basename.abi"
+#     echo "$bytecode" > "$BIN_PATH/$basename.bin"
+#     jq -n --argjson abi "$abi" --arg bytecode "$bytecode" '{abi: $abi, bytecode: $bytecode}' > "$RUNTIME_PATH/$basename.json"
+# done
 
 # Remove old bin and abi
 echo "Removing old builds..."

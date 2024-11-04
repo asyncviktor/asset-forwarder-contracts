@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
@@ -8,8 +8,6 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./interfaces/IAssetForwarder.sol";
-import "./interfaces/IWETH.sol";
-import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
 import "./MultiCaller.sol";
 
@@ -24,16 +22,10 @@ contract AssetForwarderUpgradeable is
 {
     using SafeERC20 for IERC20;
 
-    IWETH public wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
-    // address of USDC
-    address public usdc;
-    // USDC token messenger
-    ITokenMessenger public tokenMessenger;
 
     uint256 public depositNonce;
-    mapping(bytes32 => DestDetails) public destDetails;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
@@ -43,11 +35,11 @@ contract AssetForwarderUpgradeable is
     uint256 public pauseStakeAmountMax;
     uint256 public totalStakedAmount;
     bool public isCommunityPauseEnabled = true;
+    bool public depositPause = false;
+    bool public relayPause = false;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
-
-    event CommunityPaused(address indexed pauser, uint256 stakedAmount);
 
     error MessageAlreadyExecuted();
     error InvalidGateway();
@@ -57,6 +49,10 @@ contract AssetForwarderUpgradeable is
     error AmountTooLarge();
     error MessageExcecutionFailedWithLowGas();
     error InvalidFee();
+    error DepositPaused();
+    error DepositUnPaused();
+    error RelayPaused();
+    error RelayUnPaused();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -64,21 +60,15 @@ contract AssetForwarderUpgradeable is
     }
 
     function initialize(
-        address _wrappedNativeTokenAddress,
         address _gatewayContract,
-        address _usdcAddress,
-        address _tokenMessenger,
         bytes memory _routerMiddlewareBase,
-        uint _minGasThreshhold
+        uint256 _minGasThreshhold
     ) external initializer {
         // ACTIONS
         __ReentrancyGuard_init();
         __AccessControl_init();
         __Pausable_init();
-        wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
-        usdc = _usdcAddress;
         routerMiddlewareBase = keccak256(_routerMiddlewareBase);
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -86,8 +76,10 @@ contract AssetForwarderUpgradeable is
         _grantRole(PAUSER, msg.sender);
     }
 
-    function _authorizeUpgrade(address newImplementation) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}
-    
+    function _authorizeUpgrade(
+        address newImplementation
+    ) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
     function update(
         uint index,
         address _gatewayContract,
@@ -109,74 +101,18 @@ contract AssetForwarderUpgradeable is
         }
     }
 
-    /// @notice Function used to set usdc token messenger address
-    /// @notice Only RESOURCE_SETTER can call this function
-    /// @param  _tokenMessenger address of token messenger
-    function updateTokenMessenger(
-        address _tokenMessenger
-    ) external onlyRole(RESOURCE_SETTER) {
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
+    function pause(
+        bool _depositPause,
+        bool _relayPause
+    ) external onlyRole(PAUSER) {
+        _pause(_depositPause, _relayPause);
     }
 
-    function pause() external onlyRole(PAUSER) whenNotPaused {
-        _pause();
-    }
-
-    /// @notice Unpauses deposits on the handler.
-    /// @notice Only callable by an address that currently has the PAUSER role.
-    function unpause() external onlyRole(PAUSER) whenPaused {
-        _unpause();
-    }
-
-    function isNative(address token) internal pure returns (bool) {
-        return token == NATIVE_ADDRESS;
-    }
-
-    function setDestDetails(
-        bytes32[] memory _destChainIdBytes,
-        DestDetails[] memory _destDetails
-    ) public onlyRole(RESOURCE_SETTER) {
-        require(
-            _destChainIdBytes.length == _destDetails.length,
-            "invalid length"
-        );
-        for (uint256 idx = 0; idx < _destDetails.length; idx++) {
-            destDetails[_destChainIdBytes[idx]] = _destDetails[idx];
-        }
-    }
-
-    function iDepositUSDC(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes32 recipient,
-        uint256 amount
-    ) external payable nonReentrant whenNotPaused {
-        require(
-            destDetails[destChainIdBytes].isSet && usdc != address(0),
-            "usdc not supported either on src on dst chain"
-        );
-        if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-
-        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
-        IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
-
-        uint64 nonce = tokenMessenger.depositForBurn(
-            amount,
-            destDetails[destChainIdBytes].domainId,
-            recipient,
-            usdc
-        ); // it will emit event DepositForBurn, returns nonce
-
-        emit iUSDCDeposited(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            nonce,
-            usdc,
-            recipient,
-            msg.sender
-        );
+    function unpause(
+        bool _depositUnpause,
+        bool _relayUnpause
+    ) external onlyRole(PAUSER) {
+        _unpause(_depositUnpause, _relayUnpause);
     }
 
     // TODO: Docs Update
@@ -184,13 +120,11 @@ contract AssetForwarderUpgradeable is
         DepositData memory depositData,
         bytes memory destToken,
         bytes memory recipient
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(depositData.srcToken)) {
+        if (_isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -217,7 +151,7 @@ contract AssetForwarderUpgradeable is
         uint256 feeAmount,
         uint256 depositId,
         bool initiatewithdrawal
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (initiatewithdrawal) {
             require(msg.value == 0);
             emit DepositInfoUpdate(
@@ -231,10 +165,8 @@ contract AssetForwarderUpgradeable is
             return;
         }
         if (feeAmount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-        if (isNative(srcToken)) {
+        if (_isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -257,13 +189,11 @@ contract AssetForwarderUpgradeable is
         bytes memory destToken,
         bytes memory recipient,
         bytes memory message
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenDepositNotPaused {
         if (depositData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
 
-        if (isNative(depositData.srcToken)) {
+        if (_isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -288,7 +218,7 @@ contract AssetForwarderUpgradeable is
 
     function iRelay(
         RelayData memory relayData
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenRelayNotPaused {
         // Check is message is already executed
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         bytes32 messageHash = keccak256(
@@ -304,11 +234,13 @@ contract AssetForwarderUpgradeable is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        if (isNative(relayData.destToken)) {
+        if (_isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -323,9 +255,8 @@ contract AssetForwarderUpgradeable is
 
     function iRelayMessage(
         RelayDataMessage memory relayData
-    ) external payable nonReentrant whenNotPaused {
+    ) external payable nonReentrant whenRelayNotPaused {
         if (relayData.amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-
         // Check is message is already executed
         bytes32 messageHash = keccak256(
             abi.encode(
@@ -341,9 +272,11 @@ contract AssetForwarderUpgradeable is
         if (executeRecord[messageHash]) revert MessageAlreadyExecuted();
         executeRecord[messageHash] = true;
 
-        if (isNative(relayData.destToken)) {
+        if (_isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -355,8 +288,8 @@ contract AssetForwarderUpgradeable is
 
         bytes memory execData;
         bool execFlag;
-        if (isContract(relayData.recipient) && relayData.message.length > 0) {
-            (execFlag, execData) = relayData.recipient.call(
+        if (_isContract(relayData.recipient) && relayData.message.length > 0) {
+            (execFlag, execData) = relayData.recipient.call{gas: gasleft()}(
                 abi.encodeWithSelector(
                     IMessageHandler.handleMessage.selector,
                     relayData.destToken,
@@ -367,6 +300,7 @@ contract AssetForwarderUpgradeable is
             if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
                 revert MessageExcecutionFailedWithLowGas();
         }
+
         emit FundsPaidWithMessage(
             messageHash,
             msg.sender,
@@ -395,42 +329,14 @@ contract AssetForwarderUpgradeable is
         if (count != amounts.length) revert InvalidRefundData();
 
         for (uint256 i = 0; i < count; i++) {
-            if (!isNative(tokens[i]))
-                // Tron USDT mainnet token
-                if (tokens[i] == address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)) {
-                    // balance check will be handled by require operation
-                    (bool success, ) = tokens[i].call(abi.encodeWithSignature("transfer(address,uint256)", recipient, amounts[i]));
-                    require(success == true);
-                } else {
-                    IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
-                    //slither-disable-next-line arbitrary-send-eth
-                }
+            if (!_isNative(tokens[i]))
+                IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
             else {
-                (bool success, ) = payable(recipient).call{value: amounts[i]}("");
+                (bool success, ) = payable(recipient).call{value: amounts[i]}(
+                    ""
+                );
                 require(success == true);
             }
-        }
-    }
-
-    function isContract(address addr) internal view returns (bool) {
-        uint256 size;
-        assembly {
-            size := extcodesize(addr)
-        }
-        return size > 0;
-    }
-
-    // TODO: do we need this? We should not have it like this as this will
-    // not be decentralized. We should have withdraw fees instead.
-    function rescue(
-        address token,
-        uint256 amount
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
-        if (isNative(token)) {
-            (bool success, ) = payable(msg.sender).call{value: amount}("");
-            require(success == true);
-        } else {
-            token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
         }
     }
 
@@ -438,7 +344,12 @@ contract AssetForwarderUpgradeable is
         isCommunityPauseEnabled = !isCommunityPauseEnabled;
     }
 
-    function communityPause() external payable whenNotPaused {
+    function communityPause()
+        external
+        payable
+        whenDepositNotPaused
+        whenRelayNotPaused
+    {
         // Check if msg.value is within the allowed range
         require(isCommunityPauseEnabled, "Community pause is disabled");
         require(
@@ -452,10 +363,28 @@ contract AssetForwarderUpgradeable is
         );
         uint256 newTotalStakedAmount = totalStakedAmount + msg.value;
         totalStakedAmount = newTotalStakedAmount;
-
-        _pause();
-
+        _pause(true, true);
         emit CommunityPaused(msg.sender, msg.value);
+    }
+
+    // TODO: do we need this? We should not have it like this as this will
+    // not be decentralized. We should have withdraw fees instead.
+    function rescue(
+        address token,
+        uint256 amount
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant {
+        if (_isNative(token)) {
+            (bool success, ) = payable(msg.sender).call{value: amount}("");
+            require(success == true);
+        } else {
+            token.call(
+                abi.encodeWithSignature(
+                    "transfer(address,uint256)",
+                    msg.sender,
+                    amount
+                )
+            );
+        }
     }
 
     function withdrawStakeAmount() external onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -465,7 +394,65 @@ contract AssetForwarderUpgradeable is
         );
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
-        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
+        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}(
+            ""
+        );
         require(success == true);
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////
+    /// Modifiers
+    //////////////////////////////////////////////////////////////////////////////////////////
+
+    modifier whenDepositNotPaused() {
+        if (depositPause) revert DepositPaused();
+        _;
+    }
+
+    modifier whenRelayNotPaused() {
+        if (relayPause) revert RelayPaused();
+        _;
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////
+    /// Internal
+    //////////////////////////////////////////////////////////////////////////////////////////
+
+    function _isNative(address token) internal pure returns (bool) {
+        return token == NATIVE_ADDRESS;
+    }
+
+    function _unpause(bool _depositUnpause, bool _relayUnpause) internal {
+        if (_depositUnpause) {
+            if (!depositPause) revert DepositUnPaused();
+            depositPause = false;
+            emit Unpaused(msg.sender, 0);
+        }
+        if (_relayUnpause) {
+            if (!relayPause) revert RelayUnPaused();
+            relayPause = false;
+            emit Unpaused(msg.sender, 1);
+        }
+    }
+
+    function _pause(bool _depositPause, bool _relayPause) internal {
+        if (_depositPause) {
+            if (depositPause) revert DepositPaused();
+            depositPause = true;
+            emit Paused(msg.sender, 0);
+        }
+        if (_relayPause) {
+            if (relayPause) revert RelayPaused();
+            relayPause = true;
+            emit Paused(msg.sender, 1);
+        }
+    }
+
+    function _isContract(address addr) internal view returns (bool) {
+        uint256 size;
+        assembly {
+            size := extcodesize(addr)
+        }
+        return size > 0;
     }
 }

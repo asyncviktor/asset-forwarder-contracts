@@ -5,7 +5,7 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "forge-std/Test.sol";
 import "../contracts/mock/Native.sol";
 import "../contracts/AssetForwarder.sol";
-import "../contracts/ERC20Upgradable.sol";
+import "../contracts/ERC20MintableToken.sol";
 import "../contracts/interfaces/IAssetForwarder.sol";
 
 import "../contracts/mock/Interactor.sol";
@@ -14,9 +14,9 @@ import "../contracts/mock/Dummy.sol";
 contract AssetForwarderTest is Test {
     AssetForwarder public assetForwarder;
     string public chainId;
-    UpgradeableERC20 public token;
-    UpgradeableERC20 public route;
-    UpgradeableERC20 public usdc;
+    ERC20MintableToken public token;
+    ERC20MintableToken public route;
+    ERC20MintableToken public usdc;
     Native public native;
     address public tokenAddress;
     address public gatewayContract;
@@ -40,15 +40,16 @@ contract AssetForwarderTest is Test {
 
     function setUp() public {
         chainId = "80001";
-        token = new UpgradeableERC20();
-        token.initialize("TEST1", "TEST1");
-        route = new UpgradeableERC20();
-        route.initialize("TEST1", "TEST1");
-        usdc = new UpgradeableERC20();
-        usdc.initialize("TEST1", "TEST1");
+        token = new ERC20MintableToken("TEST1", "TEST1", 18, msg.sender);
+        route = new ERC20MintableToken("TEST1", "TEST1", 18, msg.sender);
+        usdc = new ERC20MintableToken("TEST1", "TEST1", 18, msg.sender);
 
-        UpgradeableERC20 token2 = new UpgradeableERC20();
-        token2.initialize("TEST2", "TEST2");
+        ERC20MintableToken token2 = new ERC20MintableToken(
+            "TEST2",
+            "TEST2",
+            18,
+            msg.sender
+        );
 
         gatewayContract = address(this);
         routerMiddleware = address(2);

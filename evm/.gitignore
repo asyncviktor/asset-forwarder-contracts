@@ -12,23 +12,13 @@ docs/
 
 # Dotenv file
 .env
+
 node_modules
-/lib
+coverage
+coverage.json
 
-typechain
-
-.DS_Store
-
-deployment
-
-build/contracts
-
-temp.txt
-
+cache
 artifacts
-artifacts-zk/
-cache-zk
-typechain-types
+@types
 
 
-artifacts

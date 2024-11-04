@@ -4,6 +4,10 @@ pragma solidity ^0.8.20;
 /// @title Interface for handler contracts that support deposits and deposit executions.
 /// @author Router Protocol.
 interface IAssetForwarder {
+    event CommunityPaused(address indexed pauser, uint256 stakedAmount);
+    event Paused(address account, uint256 pauseType);
+    event Unpaused(address account, uint256 pauseType);
+
     event FundsDeposited(
         uint256 partnerId,
         uint256 amount,
