@@ -38,7 +38,7 @@ use access_control::modifiers::{
 };
 use asset_forwarder_package::access_control::AccessControlExecuteMsg;
 use asset_forwarder_package::asset_nitro::{
-    ExecuteMsg, EventPacket, HandlerExecMsg, Config,
+    ExecuteMsg, EventPacket, HandlerExecMsg, Config, AdapterMsgOutput, 
 };
 use ibc_tracking::{
     msg::MsgTransfer,
@@ -382,8 +382,13 @@ pub fn deposit_funds(
         .add_attribute("dest_chain_id", dest_chain_id)
         .add_attribute("dest_token", dest_token);
 
+    let data = AdapterMsgOutput {
+        tokens: vec![],
+    };
+
     let res = Response::new().add_submessages(msgs)
-        .add_event(event);
+        .add_event(event)
+        .set_data(to_json_binary(&data)?);
 
 	Ok(res)
 }
@@ -561,8 +566,13 @@ pub fn deposit_funds_with_message(
         .add_attribute("dest_token", dest_token)
         .add_attribute("message", message.to_base64());
     
+    let data = AdapterMsgOutput {
+        tokens: vec![],
+    };
+
     let res = Response::new().add_submessages(msgs)
-        .add_event(event);
+        .add_event(event)
+        .set_data(to_json_binary(&data)?);
 
 	Ok(res)
 }
