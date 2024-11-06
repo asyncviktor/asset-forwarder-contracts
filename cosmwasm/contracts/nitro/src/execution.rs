@@ -644,7 +644,6 @@ pub fn relay(
         exec_status: true,
     };
 
-    let relay_amount: Uint128;
     let incentive: Uint128;
 
     // insert the ibc_callback field in the packet
@@ -661,19 +660,14 @@ pub fn relay(
             let cw20_contract = Cw20Contract(addr);
             let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
 
-            if amount == Uint128::MAX {
-                relay_amount = balance;
-            } else {
-                if amount > balance {
-                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
-                }
-                relay_amount = amount;
+            if amount > balance {
+                return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
             }
 
             let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
                 owner: info.sender.to_string(),
                 recipient: recipient.clone(),
-                amount: relay_amount,
+                amount,
             };
     
             let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
@@ -685,25 +679,15 @@ pub fn relay(
                 return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
             }
     
-            if amount == Uint128::MAX {
-                if fund.amount < relayer_incentive {
-                    return Err(ContractError::Custom { err: format!("Funds mismatch. transfer_amount: {:?}, required_amount: {:?}", fund.amount, relayer_incentive)});
-                }
-    
-                relay_amount = fund.amount - relayer_incentive;
-                incentive = relayer_incentive
-            } else {
-                if fund.amount < amount + relayer_incentive {
-                    return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
-                }
-    
-                relay_amount = amount;
-                incentive = fund.amount - relay_amount;
+            if fund.amount < amount + relayer_incentive {
+                return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
             }
+
+            incentive = fund.amount - amount;
     
             let bank_msg = BankMsg::Send { 
                 to_address: recipient.clone(), 
-                amount: vec![Coin{ denom: fund.denom.clone(), amount: relay_amount}],
+                amount: vec![Coin{ denom: fund.denom.clone(), amount}],
             };
     
             msgs.push(SubMsg::new(bank_msg));
@@ -753,7 +737,7 @@ pub fn relay(
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_chain_id", src_chain_id)
         .add_attribute("dest_token", dest_token)      
-        .add_attribute("dest_amount", relay_amount)
+        .add_attribute("dest_amount", amount)
         .add_attribute("recipient_address", recipient);
 
     Ok(Response::new().add_submessages(msgs)
@@ -825,7 +809,6 @@ pub fn relay_with_message(
     MESSAGE_HASH.save(deps.storage, &message_hash)?;
     SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
 
-    let relay_amount: Uint128;
     let incentive: Uint128;
 
     match deps.api.addr_validate(&dest_token) {
@@ -839,19 +822,14 @@ pub fn relay_with_message(
             let cw20_contract = Cw20Contract(addr);
             let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
 
-            if amount == Uint128::MAX {
-                relay_amount = balance;
-            } else {
-                if amount > balance {
-                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
-                }
-                relay_amount = amount;
+            if amount > balance {
+                return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
             }
 
             let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
                 owner: info.sender.to_string(),
                 recipient: recipient.clone(),
-                amount: relay_amount,
+                amount,
             };
     
             let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
@@ -870,26 +848,16 @@ pub fn relay_with_message(
                 return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
             }
     
-            if amount == Uint128::MAX {
-                if fund.amount < relayer_incentive {
-                    return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
-                }
-    
-                relay_amount = fund.amount - relayer_incentive;
-                incentive = relayer_incentive
-            } else {
-                if fund.amount < amount + relayer_incentive {
-                    return Err(ContractError::Custom { err: format!("Insufficient funds. src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
-                }
-    
-                relay_amount = amount;
-                incentive = fund.amount - relay_amount;
+            if fund.amount < amount + relayer_incentive {
+                return Err(ContractError::Custom { err: format!("Insufficient funds. src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
             }
+
+            incentive = fund.amount - amount;
     
             let handle_msg = HandlerExecMsg::HandleMessage { 
                 message,
             };
-            let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![Coin {denom: fund.denom.clone(), amount: relay_amount}])?;
+            let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![Coin {denom: fund.denom.clone(), amount}])?;
             let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
     
             msgs.push(submsg);
@@ -898,7 +866,7 @@ pub fn relay_with_message(
 
     PAID_INFO.save(deps.storage, &message_hash_hex_str, &PaidInfo {
         dest_token,
-        dest_amount: relay_amount.to_string(),
+        dest_amount: amount.to_string(),
         denom: fund.denom,
         deposit_id,
         recipient,
