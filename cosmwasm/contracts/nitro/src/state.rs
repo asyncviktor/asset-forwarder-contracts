@@ -22,12 +22,11 @@ pub const SRC_CHAIN_ID: Item<String> = Item::new("src_chain_id");
 
 pub const IBC_RELAYER_INCENTIVE: Map<&str, Uint128> = Map::new("relayer_incentive");
 pub const TOTAL_STAKE_AMOUNT: Item<Uint128> = Item::new("pause_stake_amount");
+pub const CHANNEL_ID: Item<String> = Item::new("channel_id");
 
 const IBC_TRANSFER_REPLY_STATE: Item<IbcTransferState> = Item::new("ibc_transfer_reply_state");
 const AWAITING_IBC_TRANSFERS: Map<(&str, u64), IbcTransferState> =
     Map::new("awaiting_ibc_transfers");
-
-pub const TOKEN_TRANSFER_CHANNELS: Map<&str, String> = Map::new("channel_ids");
 
 pub const PAID_INFO: Map<&str, PaidInfo> = Map::new("paid_info");
 pub const PACKET_STATUS: Map<u64, PacketInfo> = Map::new("pending_packet");

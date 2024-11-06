@@ -27,9 +27,6 @@ use crate::{
 
 pub const IBC_APP_VERSION: &str = "router-ibc-v1";
 pub const TRANSFER_PORT: &str = "transfer";
-
-pub const MAX_TRANSFER_SIZE: u128 = 2 << 119;
-pub const ROUTER_PREFIX: &str = "router";
 pub const DEFAULT_INCENTIVE: u128 = 10;
 
 ///////////////////

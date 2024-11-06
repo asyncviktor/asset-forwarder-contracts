@@ -5,14 +5,13 @@ use cosmwasm_std::{
 };
 use prost::Message;
 
-use crate::contract::{TRANSFER_PORT, ROUTER_PREFIX};
+use crate::contract::TRANSFER_PORT;
 use crate::execution::include_callback_inside_memo;
 use crate::state::{
     load_ibc_transfer_reply_state, store_awaiting_ibc_transfer, store_ibc_transfer_reply_state,
     IbcTransferState, DEPOSIT_NONCE, FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH,
-    SRC_CHAIN_ID, PAID_INFO, PacketInfo, PACKET_STATUS, PacketStatus, CONFIG,
+    SRC_CHAIN_ID, PAID_INFO, PacketInfo, PACKET_STATUS, PacketStatus, CONFIG, CHANNEL_ID,
 };
-use crate::queries::get_channel;
 
 use asset_forwarder_package::asset_nitro::EventPacket;
 use cw_utils::parse_reply_execute_data;
@@ -85,7 +84,7 @@ pub fn handle_msg_reply(deps: DepsMut, env: Env, reply: Reply) -> Result<Respons
     let memo = include_callback_inside_memo(&packet, &env, true)?;
 
     // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     
     let message_hash_hex_str: String = hex::encode(message_hash);
     let src_chain_id = SRC_CHAIN_ID.load(deps.storage)?;

@@ -16,13 +16,12 @@ use crate::modifiers::{
 use crate::reply::MsgReplyId;
 use crate::state::IS_COMMUNITY_PAUSED_ENABLED;
 use crate::state::{
-    EXECUTE_RECORD, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE,
+    EXECUTE_RECORD, DEPOSIT_NONCE, IBC_RELAYER_INCENTIVE, CHANNEL_ID,
     FORWARDER, FORWARDER_ROUTER_ADDRESS, MESSAGE_HASH, IS_PAUSED, SRC_CHAIN_ID,
-    TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IbcTransferState, store_ibc_transfer_reply_state, 
+    TOTAL_STAKE_AMOUNT, IbcTransferState, store_ibc_transfer_reply_state, 
     load_and_remove_awaiting_ibc_transfer, PAID_INFO, PaidInfo, PACKET_STATUS, PacketInfo, PacketStatus, CONFIG,
 };
-use crate::queries::get_channel;
-use crate::contract::{MAX_TRANSFER_SIZE, ROUTER_PREFIX, TRANSFER_PORT, DEFAULT_INCENTIVE};
+use crate::contract::{TRANSFER_PORT, DEFAULT_INCENTIVE};
 
 use router_wasm_bindings::ethabi::{decode, encode, ParamType, Token, ethereum_types::U256};
 use router_wasm_bindings::utils::convert_address_from_string_to_bytes;
@@ -185,10 +184,7 @@ pub fn handle_exec_msg(
         ExecuteMsg::ToggleCommunityPause {} => toggle_community_pause(deps, env, info),
         ExecuteMsg::AccessControl(ac_msg) => access_manage(deps, info.sender.to_string(), ac_msg),
         ExecuteMsg::UpdateRelayerIncentive { denom, amount } => update_relayer_incentive(deps, env, info, denom, amount),
-        ExecuteMsg::UpdateChannel { 
-            prefix,
-            channel,
-        } => update_channel(deps, &env, &info, prefix, channel),
+        ExecuteMsg::UpdateChannel { channel } => update_channel(deps, &env, &info, channel),
         ExecuteMsg::UpdateConfig {
             config,
         } => update_config(deps, &info, config),
@@ -225,21 +221,14 @@ pub fn deposit_funds(
     dest_amount: Uint128,
     src_token: String,
     dest_token: String,
-    depositor: Option<String>,
+    depositor: Option<Addr>,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
-    if amount > Uint128::from(MAX_TRANSFER_SIZE) {
-        return Err(ContractError::Custom { err: "amount too large".to_string() });
-    }
-
     let depositor_addr = match depositor {
-        Some(addr) => {
-            deps.api.addr_validate(&addr)?;
-            addr
-        },
-        _ => info.sender.to_string()
+        Some(addr) => addr.to_string(),
+        _ => info.sender.to_string(),
     };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
@@ -252,31 +241,60 @@ pub fn deposit_funds(
         }
     }
 
-    let mut incentive = fund.amount;
+    let deposit_amount: Uint128;
+    let incentive: Uint128;
 
-    if deps.api.addr_validate(&src_token).is_err() {
-        if fund.denom != src_token {
-            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+    match deps.api.addr_validate(&src_token) {
+        Ok(addr) => {
+            if fund.amount < relayer_incentive {
+                return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+            }
+    
+            incentive = fund.amount;
+
+            let cw20_contract = Cw20Contract(addr);
+            let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
+
+            if amount == Uint128::MAX {
+                deposit_amount = balance;
+            } else {
+                if amount > balance {
+                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
+                }
+                deposit_amount = amount;
+            }
+    
+            // Transfer the cw20 token from the caller to this contract
+            let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
+                owner: info.sender.to_string(),
+                recipient: env.contract.address.to_string(),
+                amount: deposit_amount,
+            };
+    
+            let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
+            msgs.push(SubMsg::new(msg));
+        },
+        _ => {
+            if fund.denom != src_token {
+                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+            }
+    
+            if amount == Uint128::MAX {
+                if fund.amount < relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+                }
+    
+                deposit_amount = fund.amount - relayer_incentive;
+                incentive = relayer_incentive
+            } else {
+                if fund.amount < amount + relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, fund.amount, amount + relayer_incentive)});
+                }
+    
+                deposit_amount = amount;
+                incentive = fund.amount - deposit_amount;
+            }
         }
-
-        if fund.amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, fund.amount, amount + relayer_incentive)});
-        }
-
-        incentive -= amount;
-    } else {
-        if fund.amount < relayer_incentive {
-            return Err(ContractError::Custom { err: format!("Funds mismatch. transfer_amount: {:?}, required_amount: {:?}", fund.amount, relayer_incentive)});
-        }
-
-        let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-            owner: info.sender.to_string(),
-            recipient: env.contract.address.to_string(),
-            amount,
-        };
-
-        let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
-        msgs.push(SubMsg::new(msg));
     }
 
     let config = CONFIG.load(deps.storage)?;
@@ -304,7 +322,7 @@ pub fn deposit_funds(
         deposit_id,
         block_height: env.block.height,
         dest_chain_id: dest_chain_id.clone(),
-        amount: amount.to_string(),
+        amount: deposit_amount.to_string(),
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
@@ -319,7 +337,7 @@ pub fn deposit_funds(
     let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
@@ -355,14 +373,14 @@ pub fn deposit_funds(
 
     let event = Event::new("FundsDeposited")
         .add_attribute("partner_id", partner_id.to_string())
-        .add_attribute("recipient", recipient.to_string())
+        .add_attribute("recipient", recipient)
         .add_attribute("depositor", depositor_addr)
         .add_attribute("deposit_id", deposit_id.to_string())
-        .add_attribute("src_token", src_token.clone())
-        .add_attribute("amount", amount)
+        .add_attribute("src_token", src_token)
+        .add_attribute("amount", deposit_amount)
         .add_attribute("dest_amount", dest_amount)
         .add_attribute("dest_chain_id", dest_chain_id)
-        .add_attribute("dest_token", dest_token.to_string());
+        .add_attribute("dest_token", dest_token);
 
     let res = Response::new().add_submessages(msgs)
         .add_event(event);
@@ -383,21 +401,14 @@ pub fn deposit_funds_with_message(
     src_token: String,
     dest_token: String,
     message: Binary,
-    depositor: Option<String>,
+    depositor: Option<Addr>,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
-    if amount > Uint128::from(MAX_TRANSFER_SIZE) {
-        return Err(ContractError::Custom { err: "amount too large".to_string() });
-    }
-
     let depositor_addr = match depositor {
-        Some(addr) => {
-            deps.api.addr_validate(&addr)?;
-            addr
-        },
-        _ => info.sender.to_string()
+        Some(addr) => addr.to_string(),
+        _ => info.sender.to_string(),
     };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
@@ -410,34 +421,60 @@ pub fn deposit_funds_with_message(
         }
     }
 
-    let mut incentive = fund.amount;
+    let deposit_amount: Uint128;
+    let incentive: Uint128;
 
-    if deps.api.addr_validate(&src_token).is_err()  {
-        if fund.denom != src_token {
-            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+    match deps.api.addr_validate(&src_token) {
+        Ok(addr) => {
+            if fund.amount < relayer_incentive {
+                return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+            }
+    
+            incentive = fund.amount;
+
+            let cw20_contract = Cw20Contract(addr);
+            let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
+
+            if amount == Uint128::MAX {
+                deposit_amount = balance;
+            } else {
+                if amount > balance {
+                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
+                }
+                deposit_amount = amount;
+            }
+    
+            let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
+                owner: info.sender.to_string(),
+                recipient: env.contract.address.to_string(),
+                amount: deposit_amount,
+            };
+    
+            let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
+            msgs.push(SubMsg::new(msg));
+        },
+        _ => {
+            if fund.denom != src_token {
+                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+            }
+    
+            if amount == Uint128::MAX {
+                if fund.amount < relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+                }
+    
+                deposit_amount = fund.amount - relayer_incentive;
+                incentive = relayer_incentive
+            } else {
+                if fund.amount < amount + relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, fund.amount, amount + relayer_incentive)});
+                }
+    
+                deposit_amount = amount;
+                incentive = fund.amount - deposit_amount;
+            }
         }
-
-        if fund.amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, fund.amount, amount + relayer_incentive)});
-        }
-
-        incentive -= amount;
-    } else {
-        if fund.amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
-
-        let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-            owner: info.sender.to_string(),
-            recipient: env.contract.address.to_string(),
-            amount,
-        };
-
-        let msg: WasmMsg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
-        
-        msgs.push(SubMsg::new(msg));
     }
-
     let config = CONFIG.load(deps.storage)?;
 
     // send an event to router chain
@@ -463,7 +500,7 @@ pub fn deposit_funds_with_message(
         deposit_id,
         block_height: env.block.height,
         dest_chain_id: dest_chain_id.clone(),
-        amount: amount.to_string(),
+        amount: deposit_amount.to_string(),
         dest_amount: dest_amount.to_string(),
         src_token: src_token.clone(),
         recipient: recipient_addr,
@@ -478,7 +515,7 @@ pub fn deposit_funds_with_message(
     let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
@@ -514,11 +551,11 @@ pub fn deposit_funds_with_message(
 
     let event = Event::new("FundsDepositedWithMessage")
         .add_attribute("partner_id", partner_id.to_string())
-        .add_attribute("recipient", recipient.to_string())
+        .add_attribute("recipient", recipient)
         .add_attribute("depositor", depositor_addr)
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("src_token", src_token)
-        .add_attribute("amount", amount)
+        .add_attribute("amount", deposit_amount)
         .add_attribute("dest_amount", dest_amount)
         .add_attribute("dest_chain_id", dest_chain_id)
         .add_attribute("dest_token", dest_token)
@@ -544,10 +581,6 @@ pub fn relay(
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
-
-    if amount > Uint128::from(MAX_TRANSFER_SIZE) {
-        return Err(ContractError::Custom { err: "amount too large".to_string() });
-    }
 
     // calculate the hash value of the message
     let amount_token = Token::Uint(U256::from(amount.u128()));
@@ -582,7 +615,6 @@ pub fn relay(
 
     EXECUTE_RECORD.save(deps.storage, &message_hash_hex_str, &true)?;
 
-    // pay the funds
     let mut msgs: Vec<SubMsg> = Vec::new();
     let fund = one_coin(info).unwrap();
     let relayer_incentive = IBC_RELAYER_INCENTIVE.load(deps.storage, &fund.denom).unwrap_or(Uint128::new(DEFAULT_INCENTIVE));
@@ -612,147 +644,120 @@ pub fn relay(
         exec_status: true,
     };
 
-    let (prefix, _, _) = bech32::decode(recipient.as_str()).unwrap();
-    let mut incentive = fund.amount;
+    let relay_amount: Uint128;
+    let incentive: Uint128;
 
-    // when prefix is `osmo`, we execute transfers inside osmosis chain
-    if prefix == config.prefix {
-        // insert the ibc_callback field in the packet
-        let memo = include_callback_inside_memo(&packet, env, true)?;
+    // insert the ibc_callback field in the packet
+    let memo = include_callback_inside_memo(&packet, env, true)?;
 
-        if deps.api.addr_validate(&dest_token).is_err() {
-            if fund.denom != dest_token {
-                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
-            }
-    
-            if fund.amount < amount + relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-            }
-    
-            incentive -= amount;
-    
-            let bank_msg = BankMsg::Send { 
-                to_address: recipient.clone(), 
-                amount: vec![Coin{ denom: fund.denom.clone(), amount}],
-            };
-    
-            msgs.push(SubMsg::new(bank_msg));
-        } else {
+    match deps.api.addr_validate(&dest_token) {
+        Ok(addr) => {
             if fund.amount < relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
+                return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
             }
     
+            incentive = fund.amount;
+
+            let cw20_contract = Cw20Contract(addr);
+            let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
+
+            if amount == Uint128::MAX {
+                relay_amount = balance;
+            } else {
+                if amount > balance {
+                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
+                }
+                relay_amount = amount;
+            }
+
             let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
                 owner: info.sender.to_string(),
                 recipient: recipient.clone(),
-                amount,
+                amount: relay_amount,
             };
     
             let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
     
             msgs.push(SubMsg::new(msg));
-        }
-
-        let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
-        let receiver = config.voyager_module_account;
-
-        // send fundPaidEvent packet to router chain
-        let ibc_transfer = MsgTransfer {
-            source_port: TRANSFER_PORT.to_owned(),
-            source_channel: channel_id.clone(),
-            token: Some(Coin { denom: fund.clone().denom, amount: incentive}.into()),
-            sender: env.contract.address.to_string(),
-            receiver,
-            timeout_height: None,
-            timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
-            memo,
-        };
+        },
+        _ => {
+            if fund.denom != dest_token {
+                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+            }
     
-        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
-        
-        store_ibc_transfer_reply_state(
-            deps.storage,
-            &IbcTransferState {
-                packet,
-                channel: channel_id,
-                denom: fund.denom,
-                amount: incentive,
-                local_fallback_address: info.sender.to_string(),
-                is_event_packet: true,
-            },
-        )?;
-
-        PACKET_STATUS.save(deps.storage, deposit_nonce, &PacketInfo{
-            status: PacketStatus::Pending,
-            channel: None,
-            sequence: None,
-        })?;
-
-        let event = Event::new("FundsPaid")
-            .add_attribute("message_hash", message_hash_hex_str)
-            .add_attribute("forwarder_router_address", forwarder_router_address)
-            .add_attribute("forwarder", info.sender.to_string())
-            .add_attribute("nonce", deposit_nonce.to_string())
-            .add_attribute("deposit_id", deposit_id.to_string())
-            .add_attribute("src_chain_id", src_chain_id)
-            .add_attribute("dest_token", dest_token)      
-            .add_attribute("dest_amount", amount)
-            .add_attribute("recipient_address", recipient);
-
-        Ok(Response::new().add_submessages(msgs)
-            .add_event(event))
-    } else {
-        let token_transfer_channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
-        if fund.denom != dest_token {
-            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+            if amount == Uint128::MAX {
+                if fund.amount < relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Funds mismatch. transfer_amount: {:?}, required_amount: {:?}", fund.amount, relayer_incentive)});
+                }
+    
+                relay_amount = fund.amount - relayer_incentive;
+                incentive = relayer_incentive
+            } else {
+                if fund.amount < amount + relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Funds mismatch src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
+                }
+    
+                relay_amount = amount;
+                incentive = fund.amount - relay_amount;
+            }
+    
+            let bank_msg = BankMsg::Send { 
+                to_address: recipient.clone(), 
+                amount: vec![Coin{ denom: fund.denom.clone(), amount: relay_amount}],
+            };
+    
+            msgs.push(SubMsg::new(bank_msg));
         }
-
-        if fund.amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
-
-        incentive -= amount;
-        
-        let memo = include_callback_inside_memo(&packet, env, false)?;
-
-        let ibc_transfer = MsgTransfer {
-            source_port: TRANSFER_PORT.to_owned(),
-            source_channel: token_transfer_channel.clone(),
-            token: Some(Coin{ denom: fund.denom.clone(), amount}.into()),
-            sender: env.contract.address.to_string(),
-            receiver: recipient.clone(),
-            timeout_height: None,
-            timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
-            memo,
-        };
-        
-        msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
-
-        store_ibc_transfer_reply_state(
-            deps.storage,
-            &IbcTransferState {
-                local_fallback_address: info.sender.to_string(),
-                channel: token_transfer_channel,
-                denom: fund.denom.clone(),
-                amount,
-                packet,
-                is_event_packet: false,
-            },
-        )?;
-
-        let paid_info = PaidInfo{
-            dest_token,
-            dest_amount: amount.to_string(),
-            denom: fund.denom,
-            deposit_id,
-            recipient,
-            incentive,
-        };
-        PAID_INFO.save(deps.storage, &message_hash_hex_str, &paid_info)?;
-
-        Ok(Response::new().add_submessages(msgs))
     }
-   
+
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
+    let receiver = config.voyager_module_account;
+
+    // send fundPaidEvent packet to router chain
+    let ibc_transfer = MsgTransfer {
+        source_port: TRANSFER_PORT.to_owned(),
+        source_channel: channel_id.clone(),
+        token: Some(Coin { denom: fund.clone().denom, amount: incentive}.into()),
+        sender: env.contract.address.to_string(),
+        receiver,
+        timeout_height: None,
+        timeout_timestamp: Some(env.block.time.plus_seconds(config.packet_lifetime).nanos()),
+        memo,
+    };
+
+    msgs.push(SubMsg::reply_on_success(ibc_transfer, MsgReplyId::IbcTransfer.repr()));
+    
+    store_ibc_transfer_reply_state(
+        deps.storage,
+        &IbcTransferState {
+            packet,
+            channel: channel_id,
+            denom: fund.denom,
+            amount: incentive,
+            local_fallback_address: info.sender.to_string(),
+            is_event_packet: true,
+        },
+    )?;
+
+    PACKET_STATUS.save(deps.storage, deposit_nonce, &PacketInfo{
+        status: PacketStatus::Pending,
+        channel: None,
+        sequence: None,
+    })?;
+
+    let event = Event::new("FundsPaid")
+        .add_attribute("message_hash", message_hash_hex_str)
+        .add_attribute("forwarder_router_address", forwarder_router_address)
+        .add_attribute("forwarder", info.sender.to_string())
+        .add_attribute("nonce", deposit_nonce.to_string())
+        .add_attribute("deposit_id", deposit_id.to_string())
+        .add_attribute("src_chain_id", src_chain_id)
+        .add_attribute("dest_token", dest_token)      
+        .add_attribute("dest_amount", relay_amount)
+        .add_attribute("recipient_address", recipient);
+
+    Ok(Response::new().add_submessages(msgs)
+        .add_event(event))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -771,10 +776,6 @@ pub fn relay_with_message(
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
-    if amount > Uint128::from(MAX_TRANSFER_SIZE) {
-        return Err(ContractError::Custom { err: "amount too large".to_string() });
-    }
-    
     // calculate the hash value of the message
     let amount_token = Token::Uint(U256::from(amount.u128()));
     
@@ -819,50 +820,85 @@ pub fn relay_with_message(
         }
     }
 
-    let mut incentive = fund.amount;
-
     FORWARDER.save(deps.storage, &info.sender.to_string())?; 
     FORWARDER_ROUTER_ADDRESS.save(deps.storage, &forwarder_router_address)?;
     MESSAGE_HASH.save(deps.storage, &message_hash)?;
     SRC_CHAIN_ID.save(deps.storage, &src_chain_id)?;
 
-    if deps.api.addr_validate(&dest_token).is_err() {
-        if fund.denom != dest_token {
-            return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+    let relay_amount: Uint128;
+    let incentive: Uint128;
+
+    match deps.api.addr_validate(&dest_token) {
+        Ok(addr) => {
+            if fund.amount < relayer_incentive {
+                return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+            }
+    
+            incentive = fund.amount;
+
+            let cw20_contract = Cw20Contract(addr);
+            let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
+
+            if amount == Uint128::MAX {
+                relay_amount = balance;
+            } else {
+                if amount > balance {
+                    return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", amount, balance)});
+                }
+                relay_amount = amount;
+            }
+
+            let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
+                owner: info.sender.to_string(),
+                recipient: recipient.clone(),
+                amount: relay_amount,
+            };
+    
+            let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
+            msgs.push(SubMsg::new(msg));
+
+            let handle_msg = HandlerExecMsg::HandleMessage { 
+                message,
+            };
+            let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![])?;
+            let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
+
+            msgs.push(submsg);
+        }, 
+        _ => {
+            if fund.denom != dest_token {
+                return Err(ContractError::Custom { err: "mismatch between denominations".to_string()});
+            }
+    
+            if amount == Uint128::MAX {
+                if fund.amount < relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+                }
+    
+                relay_amount = fund.amount - relayer_incentive;
+                incentive = relayer_incentive
+            } else {
+                if fund.amount < amount + relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", dest_token, fund.amount, amount + relayer_incentive)});
+                }
+    
+                relay_amount = amount;
+                incentive = fund.amount - relay_amount;
+            }
+    
+            let handle_msg = HandlerExecMsg::HandleMessage { 
+                message,
+            };
+            let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![Coin {denom: fund.denom.clone(), amount: relay_amount}])?;
+            let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
+    
+            msgs.push(submsg);
         }
-        
-        if fund.amount < amount + relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
-
-        incentive -= amount;
-
-        let handle_msg = HandlerExecMsg::HandleMessage { 
-            message,
-        };
-        let handler_wasm_msg = wasm_execute(recipient.clone(), &handle_msg, vec![Coin {denom: fund.denom.clone(), amount}])?;
-        let submsg = SubMsg::reply_on_success(handler_wasm_msg, MsgReplyId::HandleMsg.repr());
-
-        msgs.push(submsg);
-    } else {
-        if fund.amount < relayer_incentive {
-            return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-        }
-
-        let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-            owner: info.sender.to_string(),
-            recipient: recipient.clone(),
-            amount,
-        };
-
-        let msg: WasmMsg = wasm_execute(dest_token.clone(), &transfer_msg, vec![])?;
-
-        msgs.push(SubMsg::new(msg));
     }
 
     PAID_INFO.save(deps.storage, &message_hash_hex_str, &PaidInfo {
         dest_token,
-        dest_amount: amount.to_string(),
+        dest_amount: relay_amount.to_string(),
         denom: fund.denom,
         deposit_id,
         recipient,
@@ -949,18 +985,15 @@ fn deposit_info_update(
     src_token: String,
     fee_amount: Uint128,
     deposit_id: u64,
-    depositor: Option<String>,
+    depositor: Option<Addr>,
     initiate_withdrawal: bool,
     max_relayer_fee: Option<Uint128>,
 ) -> Result<Response, ContractError> {
     is_chain_unpaused_modifier(deps.as_ref())?;
 
     let depositor_addr = match depositor {
-        Some(addr) => {
-            deps.api.addr_validate(&addr)?;
-            addr
-        },
-        _ => info.sender.to_string()
+        Some(addr) => addr.to_string(),
+        _ => info.sender.to_string(),
     };
 
     let mut msgs: Vec<SubMsg> = Vec::new();
@@ -973,7 +1006,8 @@ fn deposit_info_update(
         }
     }
 
-    let mut incentive = fund.amount;
+    let incentive: Uint128;
+    let fee: Uint128;
 
     if fund.amount < relayer_incentive {
         return Err(ContractError::Custom { err: "insufficient relayer incentive".to_string() });
@@ -982,32 +1016,62 @@ fn deposit_info_update(
     if initiate_withdrawal {
         if fee_amount.ne(&Uint128::zero()) {
             return Err(ContractError::Custom { err: "fee amount should be zero for withdrawal request".to_string() });
-        };
-    } else {
-        if fee_amount > Uint128::from(MAX_TRANSFER_SIZE) {
-            return Err(ContractError::Custom { err: "amount too large".to_string() });
         }
 
-        if deps.api.addr_validate(&src_token).is_err(){
-            if src_token != fund.denom {
-                return Err(ContractError::Custom { err: "incorrect src token".to_string() });
-            }
-
-            if fund.amount < fee_amount + relayer_incentive {
-                return Err(ContractError::Custom { err: "insufficient funds".to_string() });
-            }
+        incentive = fund.amount;
+        fee = Uint128::zero();
+    } else {
+        match deps.api.addr_validate(&src_token) {
+            Ok(addr) => {
+                if fund.amount < relayer_incentive {
+                    return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+                }
+        
+                incentive = fund.amount;
     
-            incentive -= fee_amount;
-        } else {
-            let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
-                owner: info.sender.to_string(),
-                recipient: env.contract.address.to_string(),
-                amount: fee_amount,
-            };
+                let cw20_contract = Cw20Contract(addr);
+                let balance = cw20_contract.balance(&deps.querier, &info.sender)?;
     
-            let msg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
-            
-            msgs.push(SubMsg::new(msg));
+                if fee_amount == Uint128::MAX {
+                    fee = balance;
+                } else {
+                    if fee_amount > balance {
+                        return Err(ContractError::Custom { err: format!("Transfer amount {:?} exceeds the balance {:?}", fee_amount, balance)});
+                    }
+                    fee = fee_amount;
+                }
+        
+                let transfer_msg = Cw20ExecuteMsg::TransferFrom { 
+                    owner: info.sender.to_string(),
+                    recipient: env.contract.address.to_string(),
+                    amount: fee,
+                };
+        
+                let msg = wasm_execute(src_token.clone(), &transfer_msg, vec![])?;
+                
+                msgs.push(SubMsg::new(msg));
+            },
+            _ => {
+                if src_token != fund.denom {
+                    return Err(ContractError::Custom { err: "incorrect src token".to_string() });
+                }
+    
+                if fee_amount == Uint128::MAX {
+                    if fund.amount < relayer_incentive {
+                        return Err(ContractError::Custom { err: format!("Insufficient funds. transfer amount: {:?}, incentive: {:?}", fund.amount, relayer_incentive)});
+                    }
+        
+                    fee = fund.amount - relayer_incentive;
+                    incentive = relayer_incentive
+                } else {
+                    if fund.amount < fee_amount + relayer_incentive {
+                        return Err(ContractError::Custom { err: format!("Insufficient funds. src_token: {:?}, transfer_amount: {:?}, required_amount: {:?}", src_token, fund.amount, fee_amount + relayer_incentive)});
+                    }
+        
+                    fee = fee_amount;
+                    incentive = fund.amount - fee;
+                }
+            }
         }
     }
 
@@ -1023,7 +1087,7 @@ fn deposit_info_update(
         src_chain_id,
         contract: env.contract.address.to_string(),
         src_token: src_token.clone(), 
-        fee_amount: fee_amount.to_string(), 
+        fee_amount: fee.to_string(), 
         deposit_id, 
         event_nonce: deposit_nonce, 
         initiate_withdrawal, 
@@ -1036,7 +1100,7 @@ fn deposit_info_update(
     let memo = include_callback_inside_memo(&packet, env, true)?;
 
     // load channel_id and send a packet via that channel
-    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     let receiver = config.voyager_module_account;
 
     let ibc_transfer = MsgTransfer {
@@ -1072,7 +1136,7 @@ fn deposit_info_update(
 
     let event = Event::new("DepositInfoUpdate")
         .add_attribute("src_token", src_token)
-        .add_attribute("fee_amount", fee_amount)
+        .add_attribute("fee_amount", fee)
         .add_attribute("deposit_id", deposit_id.to_string())
         .add_attribute("event_nonce", deposit_nonce.to_string())
         .add_attribute("initiate_withdrawal", initiate_withdrawal.to_string())
@@ -1105,7 +1169,7 @@ pub fn send_pending_event(
     let memo = include_callback_inside_memo(&pending_event.packet, &env, true)?;
 
     // load channel_id, which was stored at ibc_channel_connect()
-    let channel_id = get_channel(deps.as_ref(), ROUTER_PREFIX.to_string())?;
+    let channel_id = CHANNEL_ID.load(deps.storage)?;
     
     let config = CONFIG.load(deps.storage)?;
     let receiver = config.voyager_module_account;
@@ -1267,7 +1331,7 @@ pub fn rescue(
 
             let balance = cw20_contract.balance(&deps.querier, &env.contract.address)?;
             if amount > balance {
-                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} is exceeds the balance {:?}", amount, balance)});
+                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} exceeds the balance {:?}", amount, balance)});
             }
 
             CosmosMsg::Wasm(WasmMsg::Execute {
@@ -1284,7 +1348,7 @@ pub fn rescue(
             let balance = deps.querier.query_balance(&env.contract.address, token.clone())?;
 
             if amount > balance.amount {
-                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} is exceeds the balance {:?}", amount, balance.amount)});
+                return Err(ContractError::Custom { err: format!("Withdrawal amount {:?} exceeds the balance {:?}", amount, balance.amount)});
             }
 
             CosmosMsg::Bank(BankMsg::Send {
@@ -1306,12 +1370,11 @@ pub fn update_channel(
     deps: DepsMut,
     _env: &Env,
     info: &MessageInfo,
-    prefix: String,
     channel: String,
 ) -> Result<Response, ContractError> {
     has_default_admin_role_modifier(deps.as_ref(), info)?;
 
-    TOKEN_TRANSFER_CHANNELS.save(deps.storage, &prefix, &channel)?;
+    CHANNEL_ID.save(deps.storage, &channel)?;
 
     Ok(Response::default())
 }

@@ -26,7 +26,7 @@ pub enum ExecuteMsg {
         dest_amount: Uint128,
         src_token: String,
         dest_token: String,
-        depositor: Option<String>,
+        depositor: Option<Addr>,
         max_relayer_fee: Option<Uint128>,
     },
     IDepositMessage {
@@ -38,7 +38,7 @@ pub enum ExecuteMsg {
         src_token: String,
         dest_token: String,
         message: Binary,
-        depositor: Option<String>,
+        depositor: Option<Addr>,
         max_relayer_fee: Option<Uint128>,
     },
     IRelay {
@@ -69,7 +69,7 @@ pub enum ExecuteMsg {
         src_token: String,
         fee_amount: Uint128,
         deposit_id: u64,
-        depositor: Option<String>,
+        depositor: Option<Addr>,
         initiate_withdrawal: bool,
         max_relayer_fee: Option<Uint128>,
     },
@@ -86,7 +86,6 @@ pub enum ExecuteMsg {
         amount: Uint128,
     },
     UpdateChannel {
-        prefix: String,
         channel: String,
     },
     UpdateConfig {
@@ -158,9 +157,7 @@ pub enum QueryMsg {
         denom: String,
     },
     TotalStakeAmount {},
-    TransferChannel {
-        prefix: String,
-    },
+    Channel {},
     PacketStatus {
         nonce: u64,
     },

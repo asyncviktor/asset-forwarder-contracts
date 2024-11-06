@@ -2,8 +2,8 @@ use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 
 use crate::state::{
     EXECUTE_RECORD, IS_PAUSED, IBC_RELAYER_INCENTIVE, CONFIG,
-    TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
-    PACKET_STATUS, PacketInfo,
+    TOTAL_STAKE_AMOUNT, IS_COMMUNITY_PAUSED_ENABLED,
+    PACKET_STATUS, PacketInfo, CHANNEL_ID,
 };
 use crate::contract::DEFAULT_INCENTIVE;
 use hex;
@@ -23,7 +23,7 @@ pub fn handle_query_msg(
         QueryMsg::IsCommunityPausedEnabled {} => to_json_binary(&is_community_paused_enabled(deps)),
         QueryMsg::RelayerIncentive { denom } => to_json_binary(&relayer_incentive(deps, denom)?),
         QueryMsg::TotalStakeAmount {} => to_json_binary(&get_total_stake_amount(deps)?),
-        QueryMsg::TransferChannel { prefix } => to_json_binary(&get_channel(deps, prefix)?),
+        QueryMsg::Channel {} => to_json_binary(&get_channel(deps)?),
         QueryMsg::PacketStatus { nonce } => to_json_binary(&get_packet_status(deps, nonce)?),
         QueryMsg::Config {} => to_json_binary(&get_config(deps)?),
     }
@@ -60,8 +60,8 @@ pub fn get_total_stake_amount(deps: Deps) -> StdResult<Uint128> {
     TOTAL_STAKE_AMOUNT.load(deps.storage)
 }
 
-pub fn get_channel(deps: Deps, prefix: String) -> StdResult<String> {
-    let channel = TOKEN_TRANSFER_CHANNELS.load(deps.storage, &prefix)?;
+pub fn get_channel(deps: Deps) -> StdResult<String> {
+    let channel = CHANNEL_ID.load(deps.storage)?;
 
     Ok(channel)
 }
