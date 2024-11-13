@@ -711,7 +711,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     ) internal returns (uint256 returnAmount) {
         // Ring Protocol docs - https://ringprotocol.gitbook.io/ring/docs/deployments
         // TODO: @ring-init if flagCode == 13 i.e Ring dex, wrap into FewWrapped token. Then do swap
-
+        // use fwFactory's getWrappedToken method: https://blastscan.io/address/0x455b20131D59f01d082df1225154fDA813E8CeE9#readContract
+        // ex: weth (0x4300000000000000000000000000000000000004) -> fwWEth (0x66714DB8F3397c767d0A602458B5b4E3C0FE7dd1)
         if (fromToken.isETH()) {
             wnativeAddress.deposit{value: amount}();
         }
