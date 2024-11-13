@@ -756,6 +756,6 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             pool.swap(returnAmount, 0, address(this), "");
         }
 
-        // TODO: @ring-init after swap unwrap into actual token
+        // TODO: @ring-init after swap unwrap into actual token. FewWrapped token have method called unwrapTo
     }
 }
