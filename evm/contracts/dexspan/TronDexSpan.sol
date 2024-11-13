@@ -670,11 +670,16 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
 
         if(flag == 0x0FA5) {
-        /** ***********TODO: Make the following changes*****
+        /** ***********TODO: Review the following changes*****
         * a:-> Here first get the the proxy address from the dexaddress, ex: proxyAddress = IOkxDex(aggregatorFactoryAddress).approveProxy();
         * b:-> Then using the proxy address, we need to figure out the approval address, ex: approvalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();
         * c:-> give approval to this ex: fromTokenReal.universalApprove(address(), amount);
         */
+            address proxyAddress = IOkxDex(address(aggregatorFactoryAddress)).approveProxy();
+            require(proxyAddress != address(0), "ZeroAddress OkxProxy");
+            address appovalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();
+            require(appovalAddress != address(0), "ZeroAddress OkxApproval");
+            fromTokenReal.universalApprove(appovalAddress, amount);
         } else {
             fromTokenReal.universalApprove(address(aggregatorFactoryAddress), amount);
         }
