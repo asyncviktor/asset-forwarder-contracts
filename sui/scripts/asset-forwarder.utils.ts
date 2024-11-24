@@ -201,6 +201,7 @@ export async function i_relay(
       txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
       txb.object(coin),
       //  new
+      txb.pure.u64(args.dest_amount),
       txb.pure(
         bcs
           .vector(bcs.u8())
@@ -256,6 +257,7 @@ export async function i_relay_message(
       txb.object(af_object_id ? af_object_id : afArgs.af_object_id),
       txb.object(coinId),
       //  new
+      txb.pure.u64(args.dest_amount),
       txb.pure(
         bcs
           .vector(bcs.u8())

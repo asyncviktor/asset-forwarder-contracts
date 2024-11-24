@@ -19,6 +19,7 @@ module asset_forwarder::asset_forwarder {
     const ERR_NOT_IN_LIMIT: u64 = 5;
     const ERR_UNKNOWN_ROLE: u64 = 6;
     const ERR_ONLY_CREATOR: u64 = 7;
+    const ERR_SLIPPAGE_TOLERANCE_EXCEEDED: u64 = 8;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  AdminCap | ResourceSetterCap | PauseCap
@@ -47,6 +48,7 @@ module asset_forwarder::asset_forwarder {
         message_hash: vector<u8>,
         forwarder: address,
         deposit_id: u256,
+        min_return: u64,
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         packet: vector<u8>,
@@ -62,6 +64,7 @@ module asset_forwarder::asset_forwarder {
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         amount: u64,
+        min_return: u64,
         forwarder_router_address: String,
     }
 
@@ -261,6 +264,7 @@ module asset_forwarder::asset_forwarder {
         self: &mut AssetForwarder,
         coin: Coin<T>,
         // Relay Data 
+        min_return: u64,
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
         recipient: address,
@@ -270,12 +274,13 @@ module asset_forwarder::asset_forwarder {
     ) {
         when_not_paused(self);
         let amount = coin::value(&coin);
+        assert!(amount >= min_return, ERR_SLIPPAGE_TOLERANCE_EXCEEDED);
         is_in_limit(self, amount);
         let dest_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
         //TODO: need to figure out dest_token validation, as forwarder can pass random token while passing correct dest_token as input, 
         // can be done via taking CoinMetadata<T> but let's data old token dont't have it then it will cause issue
         let message_hash = helper::get_i_relay_msg_hash(
-            amount,
+            min_return,
             src_chain_id,
             deposit_id,
             dest_token,
@@ -294,6 +299,7 @@ module asset_forwarder::asset_forwarder {
             deposit_id,
             src_chain_id, // Bytes32
             dest_token,
+            min_return,
             amount,
             forwarder_router_address,
         )
@@ -303,6 +309,7 @@ module asset_forwarder::asset_forwarder {
         self: &mut AssetForwarder,
         coin: Coin<T>,
         // Relay Data
+        min_return: u64,
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
         recipient: vector<u8>,
@@ -313,12 +320,13 @@ module asset_forwarder::asset_forwarder {
     ) {
         when_not_paused(self);
         let amount = coin::value(&coin);
+        assert!(amount >= min_return, ERR_SLIPPAGE_TOLERANCE_EXCEEDED);
         is_in_limit(self, amount);
         let dest_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
         //TODO: need to figure out dest_token validation, as forwarder can pass random token while passing correct dest_token as input, 
         // can be done via taking CoinMetadata<T> but let's data old token dont't have it then it will cause issue
         let message_hash = helper::get_i_relay_message_msg_hash(
-            amount,
+            min_return,
             src_chain_id,
             deposit_id,
             dest_token,
@@ -336,6 +344,7 @@ module asset_forwarder::asset_forwarder {
             message_hash,
             forwarder: tx_context::sender(ctx),
             deposit_id,
+            min_return,
             src_chain_id,
             dest_token,
             packet: message,
@@ -357,6 +366,7 @@ module asset_forwarder::asset_forwarder {
             message_hash,
             forwarder,
             deposit_id,
+            min_return,
             src_chain_id,
             dest_token,
             packet,
@@ -372,6 +382,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id,
             dest_token,
             amount: coin::value(&coin),
+            min_return,
             forwarder_router_address,
         };
         (iargs, coin, dest_token, packet)
@@ -396,6 +407,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id,
             dest_token,
             amount,
+            min_return,
             forwarder_router_address,
         } = iargs;
         id.delete();
@@ -408,6 +420,7 @@ module asset_forwarder::asset_forwarder {
             deposit_id,
             src_chain_id, // Bytes32
             dest_token,
+            min_return,
             amount,
             exec_data,
             exec_flag,
@@ -528,6 +541,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id: _,
             dest_token:_,
             packet: _,
+            min_return: _,
             forwarder_router_address: _,
             coin,
         } = iargs;
