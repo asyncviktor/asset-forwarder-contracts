@@ -1,5 +1,4 @@
 pub mod access_control;
-pub mod args_account;
 pub mod i_deposit;
 pub mod i_deposit_info;
 pub mod i_deposit_message;
@@ -10,9 +9,10 @@ pub mod initialize;
 pub mod pausable;
 pub mod rescue;
 pub mod setter;
+pub mod swap_and_i_deposit;
+pub mod swap_and_i_relay;
 
 pub use access_control::*;
-pub use args_account::*;
 pub use i_deposit::*;
 pub use i_deposit_info::*;
 pub use i_deposit_message::*;
@@ -23,3 +23,5 @@ pub use initialize::*;
 pub use pausable::*;
 pub use rescue::*;
 pub use setter::*;
+pub use swap_and_i_deposit::*;
+pub use swap_and_i_relay::*;

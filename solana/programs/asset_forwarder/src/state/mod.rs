@@ -47,3 +47,15 @@ pub struct IRelayMessageExecution {
     // len + accounts
     pub remaining_accounts_pub_keys: [u8; 2053], // 4: (length) + 64 * 32 accounts
 }
+
+#[account]
+#[derive(InitSpace)]
+pub struct UserAccount {
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct UserTokenAccount {
+    pub bump: u8,
+}

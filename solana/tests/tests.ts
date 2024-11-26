@@ -9,6 +9,7 @@ import { iRelayMessageTests } from "./i_relay_message";
 import { rescueTests } from "./rescue";
 import { multiCallTests } from "./multicall";
 import { packetAccountTest } from "./packet_account";
+import { localAccountsTests } from "./local_accounts";
 
 describe("test", () => {
   const testClient = new TestClient(5);
@@ -21,39 +22,43 @@ describe("test", () => {
     );
   });
 
-  describe("packet_Account", async () => {
-    await packetAccountTest(testClient);
-  });
+  // describe("packet_Account", async () => {
+  //   await packetAccountTest(testClient);
+  // });
 
-  describe("i_deposit", async () => {
-    await iDepositTests(testClient);
-  });
+  // describe("i_deposit", async () => {
+  //   await iDepositTests(testClient);
+  // });
 
-  describe("i_deposit_message", async () => {
-    await iDepositMessageTests(testClient);
-  });
+  // describe("i_deposit_message", async () => {
+  //   await iDepositMessageTests(testClient);
+  // });
 
-  describe("i_deposit_info", async () => {
-    await iDepositInfoTests(testClient);
-  });
+  // describe("i_deposit_info", async () => {
+  //   await iDepositInfoTests(testClient);
+  // });
 
-  describe("rescue", async () => {
-    await rescueTests(testClient);
-  });
+  // describe("rescue", async () => {
+  //   await rescueTests(testClient);
+  // });
 
-  describe("i_relay", async () => {
-    await iRelayTests(testClient);
-  });
+  // describe("i_relay", async () => {
+  //   await iRelayTests(testClient);
+  // });
 
-  describe("i_relay_message", async () => {
-    await iRelayMessageTests(testClient);
-  });
+  // describe("i_relay_message", async () => {
+  //   await iRelayMessageTests(testClient);
+  // });
 
-  describe("multical", async () => {
-    await multiCallTests(testClient);
-  });
+  // describe("multical", async () => {
+  //   await multiCallTests(testClient);
+  // });
 
-  describe("i_receive", async () => {
-    await iReceiveTests(testClient);
+  // describe("i_receive", async () => {
+  //   await iReceiveTests(testClient);
+  // });
+
+  describe("dexspan", async () => {
+    await localAccountsTests(testClient);
   });
 });

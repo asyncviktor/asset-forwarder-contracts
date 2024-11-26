@@ -85,6 +85,7 @@ pub(crate) fn handle(
             mint.to_account_info(),
             fee_amount,
             src_token_decimals.unwrap(),
+            &[]
         )?;
     }
     emit_cpi!(DepositInfoUpdate {

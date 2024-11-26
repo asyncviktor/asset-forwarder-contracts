@@ -4,6 +4,7 @@ pub mod constants;
 pub mod error;
 pub mod events;
 pub mod instructions;
+pub mod local_account;
 pub mod state;
 pub mod types;
 
@@ -37,8 +38,8 @@ pub use types::*;
 pub mod asset_forwarder {
     use super::*;
     use _internal::_when_not_pause;
-    // pub use _impl::*;
     pub use instructions::*;
+    pub use local_account::*;
 
     // pub use _internal::*;
 
@@ -55,16 +56,6 @@ pub mod asset_forwarder {
     /// Execute
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    pub fn i_deposit(
-        ctx: Context<IDeposit>,
-        deposit_data: DepositData,
-        dst_token: Vec<u8>,
-        recipient: Vec<u8>,
-    ) -> Result<u128> {
-        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit::handle(ctx, deposit_data, dst_token, recipient)
-    }
-
     pub fn i_deposit_info(
         ctx: Context<IDepositInfo>,
         fee_amount: u64,
@@ -80,6 +71,25 @@ pub mod asset_forwarder {
             initiate_withdrawal,
             src_token_decimals,
         )
+    }
+
+    pub fn i_deposit(
+        ctx: Context<IDeposit>,
+        deposit_data: DepositData,
+        dst_token: Vec<u8>,
+        recipient: Vec<u8>,
+    ) -> Result<u128> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        i_deposit::handle(ctx, deposit_data, dst_token, recipient)
+    }
+
+    pub fn swap_and_i_deposit(
+        ctx: Context<SwapAndIDeposit>,
+        deposit_data: SwapDepositData,
+        dst_token: Vec<u8>,
+        recipient: Vec<u8>,
+    ) -> Result<u128> {
+        swap_and_i_deposit::handle(ctx, deposit_data, dst_token, recipient)
     }
 
     pub fn i_deposit_message(
@@ -101,6 +111,15 @@ pub mod asset_forwarder {
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_evm_address)
+    }
+
+    pub fn swap_and_i_relay(
+        ctx: Context<SwapAndIRelay>,
+        claim_msg_hash: [u8; 32],
+        relay_data: RelayData,
+        forwarder_evm_address: [u8; 20],
+    ) -> Result<()> {
+        swap_and_i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_evm_address)
     }
 
     pub fn i_relay_message<'info>(
@@ -286,5 +305,37 @@ pub mod asset_forwarder {
         _seed: Vec<u8>,
     ) -> Result<()> {
         Ok(())
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////
+    /// User ACCOUNTS
+    ////////////////////////////////////////////////////////////////////////////////////
+
+    pub fn create_user_account(ctx: Context<CreateUserAccount>) -> Result<()> {
+        local_account::user::create_user_account(ctx)
+    }
+
+    pub fn withdraw_lamport(ctx: Context<WithdrawLamport>, amount: u64) -> Result<()> {
+        local_account::user::withdraw_lamport(ctx, amount)
+    }
+
+    pub fn close_user_account(_ctx: Context<CloseUserAccount>) -> Result<()> {
+        Ok(())
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////
+    /// User Token ACCOUNTS
+    ////////////////////////////////////////////////////////////////////////////////////
+
+    pub fn create_user_token_account(_ctx: Context<CreateUserTokenAccount>) -> Result<()> {
+        Ok(())
+    }
+
+    pub fn withdraw_spl_token(ctx: Context<WithdrawSplToken>, amount: u64) -> Result<()> {
+        local_account::user_token_account::withdraw_spl_token(ctx, amount)
+    }
+
+    pub fn close_user_token_account(ctx: Context<CloseUserTokenAccount>) -> Result<()> {
+        local_account::user_token_account::close_user_token_account(ctx)
     }
 }

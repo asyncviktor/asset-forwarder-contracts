@@ -55,10 +55,10 @@ pub(crate) fn handle(
             .as_ref()
             .unwrap();
         let depositor_associate_token = ctx.accounts.depositor_associate_token.as_ref().unwrap();
-        let mint_info = mint.unwrap().to_account_info();
+        let mint = mint.as_ref().unwrap();
         src_token[0..32].copy_from_slice(token_program.key.as_ref());
-        src_token[32..64].copy_from_slice(mint_info.key.as_ref());
-        if depositor_associate_token.mint != mint_info.key()
+        src_token[32..64].copy_from_slice(mint.key().as_ref());
+        if depositor_associate_token.mint != mint.key()
             || depositor_associate_token.owner != ctx.accounts.depositor.key()
         {
             return Err(AssetForwarderError::MismatchOwnerOrMint.into());
@@ -68,9 +68,10 @@ pub(crate) fn handle(
             depositor_associate_token.to_account_info(),
             asset_forwarder_associate_token.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
-            mint_info,
+            mint.to_account_info(),
             deposit_data.amount,
-            deposit_data.decimals.unwrap(),
+            mint.decimals,
+            &[],
         )?;
     }
     af_account.deposit_nonce = af_account.deposit_nonce + 1;

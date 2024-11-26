@@ -58,6 +58,8 @@ pub enum AssetForwarderError {
     WrongRequestSender,
     #[msg("only account manager")]
     OnlyAccountManager,
+    #[msg("slippage tolerance exceeded")]
+    SlippageToleranceExceed,
 }
 
 #[error_code]
