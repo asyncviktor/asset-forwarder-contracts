@@ -143,6 +143,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
     // IWETH public wnativeAddress;
 
+    address public ringFwWrapper = "0x455b20131D59f01d082df1225154fDA813E8CeE9";
+
     mapping(uint256 => address) public flagToAddress;
 
     event Swap(
@@ -709,10 +711,6 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 amount,
         uint256 flagCode
     ) internal returns (uint256 returnAmount) {
-        // Ring Protocol docs - https://ringprotocol.gitbook.io/ring/docs/deployments
-        // TODO: @ring-init if flagCode == 13 i.e Ring dex, wrap into FewWrapped token. Then do swap
-        // use fwFactory's getWrappedToken method: https://blastscan.io/address/0x455b20131D59f01d082df1225154fDA813E8CeE9#readContract
-        // ex: weth (0x4300000000000000000000000000000000000004) -> fwWEth (0x66714DB8F3397c767d0A602458B5b4E3C0FE7dd1)
         if (fromToken.isETH()) {
             wnativeAddress.deposit{value: amount}();
         }
@@ -731,6 +729,21 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         if (fromTokenReal == toTokenReal) {
             return amount;
         }
+
+        // custom wrap-unwrap to handle Ring Protocol swaps
+        // Ring Protocol docs - https://ringprotocol.gitbook.io/ring/docs/deployments
+        // using fwFactory's getWrappedToken method: https://blastscan.io/address/0x455b20131D59f01d082df1225154fDA813E8CeE9#readContract
+        if (flagCode == 13) {
+            fromTokenReal = ringFwWrapper.getWrappedToken(fromTokenReal);
+            toTokenReal = ringFwWrapper.getWrappedToken(toTokenReal);
+
+            if (fromTokenReal == address(0) || toTokenReal == address(0)) {
+                revert WrongTokenSent();
+            }
+
+            fromTokenReal.wrap(amount); // Ring fwWrap all input amount
+        }
+
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
         if (address(pool) == address(0)) revert InavlidPool();
         bool needSync;
@@ -756,6 +769,9 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             pool.swap(returnAmount, 0, address(this), "");
         }
 
-        // TODO: @ring-init after swap unwrap into actual token. FewWrapped token have method called unwrapTo
+        // Custom unwrap to handle Ring Protocol swaps. Unwrap ringFwWrapper token
+        if (flagCode == 13) {
+            toToken.unwrap(returnAmount);
+        }
     }
 }
