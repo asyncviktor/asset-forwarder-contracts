@@ -24,6 +24,7 @@ import {
   transferSOL,
 } from "../utils/utils";
 import { ethers } from "ethers";
+import { discriminator } from "@coral-xyz/anchor/dist/cjs/coder/borsh/discriminator";
 
 const forwarderEvmAddress = Array.from(
   ethers.getBytes("0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639")
@@ -570,8 +571,7 @@ export const localAccountsTests = async (testClient: TestClient) => {
       .signers([testClient.deployer])
       .rpc({
         commitment: "confirmed",
-      })
-      .catch(console.log);
+      });
     const iRelayEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],

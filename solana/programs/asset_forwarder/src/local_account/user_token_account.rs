@@ -138,17 +138,19 @@ pub(crate) fn close_user_token_account(
     let token_program = &ctx.accounts.token_program;
 
     let signer_seeds: &[&[&[u8]]] = &[&[USER_ACCOUNT, &ctx.accounts.user.key.as_ref(), &[user_account.bump]]];
-    let ctx = CpiContext::new_with_signer(
-        token_program.to_account_info(),
-        TransferChecked {
-            from: user_token_account.to_account_info(),
-            to: recipient_token_account.to_account_info(),
-            authority: user_account.to_account_info(),
-            mint: mint.to_account_info(),
-        },
-        signer_seeds,
-    );
-    transfer_checked(ctx, user_token_account.amount, mint.decimals)?;
+    if user_token_account.amount > 0 {
+        let ctx = CpiContext::new_with_signer(
+            token_program.to_account_info(),
+            TransferChecked {
+                from: user_token_account.to_account_info(),
+                to: recipient_token_account.to_account_info(),
+                authority: user_account.to_account_info(),
+                mint: mint.to_account_info(),
+            },
+            signer_seeds,
+        );
+        transfer_checked(ctx, user_token_account.amount, mint.decimals)?;
+    }
     let ctx = CpiContext::new_with_signer(
         token_program.to_account_info(),
         CloseAccount {
