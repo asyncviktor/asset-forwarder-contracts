@@ -12,6 +12,8 @@ import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
 import "./interface/IEthHandler.sol";
 import "./IDexSpan.sol";
+import "./IBlastFewWrappedToken.sol";
+import "./IBlastFewWrapper.sol";
 import "./UniversalERC20.sol";
 import "./interface/IWETH.sol";
 import "./libraries/TransferHelper.sol";
@@ -143,7 +145,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
     // IWETH public wnativeAddress;
 
-    address public ringFwWrapper = "0x455b20131D59f01d082df1225154fDA813E8CeE9";
+    IBlastFewWrapper public ringFwWrapper = "0x455b20131D59f01d082df1225154fDA813E8CeE9";
 
     mapping(uint256 => address) public flagToAddress;
 
@@ -741,7 +743,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                 revert WrongTokenSent();
             }
 
-            fromTokenReal.wrap(amount); // Ring fwWrap all input amount
+            IBlastFewWrappedToken(fromTokenReal).wrap(amount); // Ring fwWrap all input amount
         }
 
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
@@ -771,7 +773,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
         // Custom unwrap to handle Ring Protocol swaps. Unwrap ringFwWrapper token
         if (flagCode == 13) {
-            toToken.unwrap(returnAmount);
+            IBlastFewWrappedToken(toTokenReal).unwrap(returnAmount);
         }
     }
 }
