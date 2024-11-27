@@ -6,6 +6,8 @@ module external_bridge::external_bridge {
     use sui::event;
     use std::type_name;
 
+    public struct Auth has drop { }
+
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  Errors
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -115,15 +117,22 @@ module external_bridge::external_bridge {
 
         let amount = sui::coin::value(&usdc_coins);
         let token = string::from_ascii(type_name::into_string(type_name::get<T>()));
-        let (burn_message, message)=  token_messenger_minter::deposit_for_burn::deposit_for_burn(
-            usdc_coins, 
-            dst_detail.domain_id, 
-            mint_recipient, 
+        
+        let ticket = token_messenger_minter::deposit_for_burn::create_deposit_for_burn_ticket(
+            Auth{},
+            usdc_coins,
+            dst_detail.domain_id,
+            mint_recipient
+        );
+        let (burn_message, message)=  token_messenger_minter::deposit_for_burn::deposit_for_burn_with_package_auth(
+            ticket, 
             token_messenger_minter_state, 
             message_transmitter_state, 
-            deny_list, treasury, 
-            ctx
+            deny_list, 
+            treasury,
+             ctx
         );
+
         event::emit(
             IUSDCDeposited {
                 tx_type,

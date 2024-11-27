@@ -126,7 +126,10 @@ export class DeploymentStore {
 const tmp = require("tmp");
 const { execSync } = require("child_process");
 const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
-import { Transaction } from "@mysten/sui/transactions";
+import {
+  Transaction,
+  TransactionObjectArgument,
+} from "@mysten/sui/transactions";
 import { SuiClient } from "@mysten/sui/client";
 const fs = require("fs");
 
@@ -345,13 +348,13 @@ export function getUsdcConfig(net: string) {
         stableCoin:
           "0x346e3233f61eb0055713417bfaddda7dc3bf26816faad1f7606994a368b92917",
         message_transmitter_id:
-          "0x4741a96a5903c80613f2d013492a47741cf10c6246ea38a724d354a09895cf8f",
+          "0x4931e06dce648b3931f890035bd196920770e913e43e45990b383f6486fdd0a5",
         message_transmitter_state:
-          "0x18855ad15df31f43aa3e5c23433a3c62b15a9297716de66756f06d1464a0a6f7",
+          "0x98234bd0fa9ac12cc0a20a144a22e36d6a32f7e0a97baaeaf9c76cdc6d122d2e",
         token_messenger_minter_id:
-          "0x4e16078afc5ebfc244a8107ded4044970df5d84db384e7194b7fc444090683fd",
+          "0x31cc14d80c175ae39777c0238f20594c6d4869cfab199f40b69f3319956b8beb",
         token_messenger_minter_state:
-          "0xf410286d2c2d11722e8ef90260b942e8dd598d1b7dc9c72214ef814a4e2220b8",
+          "0x5252abd1137094ed1db3e0d75bc36abcd287aee4bc310f8e047727ef5682e7c2",
         domainId: 8,
         treasury:
           "0x7170137d4a6431bf83351ac025baf462909bffe2877d87716374fb42b9629ebe",

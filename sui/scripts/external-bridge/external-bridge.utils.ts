@@ -295,27 +295,43 @@ export async function receive_message(
       receiveMessageTx.object(config.message_transmitter_state), // message_transmitter state
     ],
   });
-  const [stampedReceipt] = receiveMessageTx.moveCall({
+  const [stampReceiptTicketWithBurnMessage] = receiveMessageTx.moveCall({
     target: `${config.token_messenger_minter_id}::handle_receive_message::handle_receive_message`,
     arguments: [
       receipt, // Receipt object returned from receive_message call
       receiveMessageTx.object(config.token_messenger_minter_state), // token_messenger_minter state
-      receiveMessageTx.object(config.message_transmitter_state), // message_transmitter state
       receiveMessageTx.object("0x403"), // deny list, fixed address
       receiveMessageTx.object(config.treasury), // usdc treasury object Treasury<T>
     ],
     typeArguments: [`${config.usdc}::usdc::USDC`],
   });
+  const [stampReceiptTicket, burnMessage] = receiveMessageTx.moveCall({
+    target: `${config.token_messenger_minter_id}::handle_receive_message::deconstruct_stamp_receipt_ticket_with_burn_message`,
+    arguments: [
+      stampReceiptTicketWithBurnMessage, // Receipt object returned from receive_message call
+    ],
+    typeArguments: [],
+  });
+  const [stampedReceipt] = receiveMessageTx.moveCall({
+    target: `${config.message_transmitter_id}::receive_message::stamp_receipt`,
+    arguments: [
+      stampReceiptTicket,
+      receiveMessageTx.object(config.message_transmitter_state), // token_messenger_minter state
+    ],
+    typeArguments: [
+      `${config.token_messenger_minter_id}::message_transmitter_authenticator::MessageTransmitterAuthenticator`,
+    ],
+  });
   receiveMessageTx.moveCall({
     target: `${config.message_transmitter_id}::receive_message::complete_receive_message`,
     arguments: [
-      stampedReceipt, // Stamped receipt object returned from handle_receive_message call
+      stampedReceipt,
       receiveMessageTx.object(config.message_transmitter_state), // message_transmitter state
     ],
   });
   // Manually set the gas budget. This is sometimes required
   // for PTBs that pass objects between transaction calls.
-  //   receiveMessageTx.setGasBudget(GAS_BUDGET);
+  // receiveMessageTx.setGasBudget(GAS_BUDGET);
 
   console.log("Broadcasting Sui receive_message tx...");
   const receiveMessageOutput = await signAndSendTx(
