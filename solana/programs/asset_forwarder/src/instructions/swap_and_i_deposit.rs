@@ -52,7 +52,8 @@ pub(crate) fn handle(
     } else {
         ctx.accounts.depositor_local_associate_token.as_ref().unwrap().amount
     };
-    if swap_deposit_data.amount < amount {
+    // if  min_return > total_amount
+    if swap_deposit_data.amount > amount {
         return Err(AssetForwarderError::SlippageToleranceExceed.into());
     }
     _is_in_limit(amount)?;

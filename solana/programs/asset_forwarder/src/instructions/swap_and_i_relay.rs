@@ -58,7 +58,8 @@ pub(crate) fn handle(
     } else {
         ctx.accounts.depositor_local_associate_token.as_ref().unwrap().amount
     };
-    if relay_data.amount < amount {
+    // if total_amount < min_return  
+    if  amount < relay_data.amount {
         return Err(AssetForwarderError::SlippageToleranceExceed.into());
     }
     _is_in_limit(relay_data.amount)?;
