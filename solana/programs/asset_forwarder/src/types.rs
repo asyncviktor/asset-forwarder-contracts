@@ -12,15 +12,7 @@ pub struct DepositData {
     pub dest_amount: u128,
     pub refund_recipient: Pubkey,
     pub dest_chain_id_bytes: [u8; 32],
-}
-
-#[derive(AnchorSerialize, AnchorDeserialize)]
-pub struct SwapDepositData {
-    pub partner_id: u64,
-    pub amount: u64,
-    pub dest_amount: u128,
-    pub refund_recipient: Pubkey,
-    pub dest_chain_id_bytes: [u8; 32],
+    pub decimals: Option<u8>,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize)]
@@ -28,6 +20,7 @@ pub struct RelayData {
     pub amount: u64,
     pub src_chain_id: [u8; 32],
     pub deposit_id: u128,
+    pub decimals: Option<u8>,
 }
 
 impl RelayData {

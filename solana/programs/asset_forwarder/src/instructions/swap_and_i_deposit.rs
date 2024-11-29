@@ -4,7 +4,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
 use crate::constants::USER_ACCOUNT;
 use crate::state::UserAccount;
-use crate::{AssetForwarderAccount, AssetForwarderError, FundsDeposited, SwapDepositData, ASSET_FORWARDER};
+use crate::{AssetForwarderAccount, AssetForwarderError, DepositData, FundsDeposited, ASSET_FORWARDER};
 
 #[event_cpi]
 #[derive(Accounts)]
@@ -41,7 +41,7 @@ pub struct SwapAndIDeposit<'info> {
 
 pub(crate) fn handle(
     ctx: Context<SwapAndIDeposit>,
-    swap_deposit_data: SwapDepositData,
+    swap_deposit_data: DepositData,
     dst_token: Vec<u8>,
     recipient: Vec<u8>,
 ) -> Result<u128> {

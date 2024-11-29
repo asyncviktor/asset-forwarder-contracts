@@ -85,10 +85,11 @@ pub mod asset_forwarder {
 
     pub fn swap_and_i_deposit(
         ctx: Context<SwapAndIDeposit>,
-        deposit_data: SwapDepositData,
+        deposit_data: DepositData,
         dst_token: Vec<u8>,
         recipient: Vec<u8>,
     ) -> Result<u128> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         swap_and_i_deposit::handle(ctx, deposit_data, dst_token, recipient)
     }
 
@@ -101,6 +102,17 @@ pub mod asset_forwarder {
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         i_deposit_message::handle(ctx, packet_seed, deposit_data, dst_token, recipient)
+    }
+
+    pub fn swap_and_i_deposit_message(
+        ctx: Context<SwapAndIDepositMessage>,
+        packet_seed: Vec<u8>,
+        deposit_data: DepositData,
+        dst_token: Vec<u8>,
+        recipient: Vec<u8>,
+    ) -> Result<u128> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
+        swap_and_i_deposit_message::handle(ctx, packet_seed, deposit_data, dst_token, recipient)
     }
 
     pub fn i_relay(
@@ -119,6 +131,7 @@ pub mod asset_forwarder {
         relay_data: RelayData,
         forwarder_evm_address: [u8; 20],
     ) -> Result<()> {
+        _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
         swap_and_i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_evm_address)
     }
 
