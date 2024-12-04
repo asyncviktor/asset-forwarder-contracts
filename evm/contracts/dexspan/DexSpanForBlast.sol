@@ -652,7 +652,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         }
 
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
-        if (address(pool) == address(0)) revert InavlidPool();
+        if (address(pool) == address(0)) revert InvalidPool();
         bool needSync;
         bool needSkim;
         (returnAmount, needSync, needSkim) = pool.getReturn(
