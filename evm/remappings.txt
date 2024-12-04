@@ -3,4 +3,4 @@ forge-std/=lib/forge-std/src/
 @openzeppelin/=node_modules/@openzeppelin/
 @openzeppelin/=node_modules/@openzeppelin/
 fx-portal/=lib/contracts/contracts/
-@routerprotocol/evm-gateway-contracts/=lib/router-gateway-contracts/evm/
+@routerprotocol=node_modules/@routerprotocol

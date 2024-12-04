@@ -22,7 +22,6 @@ contract AssetForwarderUpgradeable is
 {
     using SafeERC20 for IERC20;
 
-    IWETH public wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
 
@@ -57,9 +56,8 @@ contract AssetForwarderUpgradeable is
     }
 
     function initialize(
-        address _wrappedNativeTokenAddress,
         address _gatewayContract,
-        bytes memory _routerMiddlewareBase,
+        string memory _routerMiddlewareBase,
         uint _minGasThreshhold,
         uint256 _depositNonce
     ) external initializer {
@@ -67,9 +65,8 @@ contract AssetForwarderUpgradeable is
         __ReentrancyGuard_init();
         __AccessControl_init();
         __Pausable_init();
-        wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
         gatewayContract = _gatewayContract;
-        routerMiddlewareBase = keccak256(_routerMiddlewareBase);
+        routerMiddlewareBase = keccak256(bytes(_routerMiddlewareBase));
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
@@ -127,8 +124,6 @@ contract AssetForwarderUpgradeable is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -171,8 +166,6 @@ contract AssetForwarderUpgradeable is
         if (feeAmount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         if (isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -200,8 +193,6 @@ contract AssetForwarderUpgradeable is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,

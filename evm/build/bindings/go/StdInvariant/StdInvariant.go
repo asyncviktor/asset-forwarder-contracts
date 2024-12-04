@@ -29,6 +29,18 @@ var (
 	_ = abi.ConvertType
 )
 
+// StdInvariantFuzzArtifactSelector is an auto generated low-level Go binding around an user-defined struct.
+type StdInvariantFuzzArtifactSelector struct {
+	Artifact  string
+	Selectors [][4]byte
+}
+
+// StdInvariantFuzzInterface is an auto generated low-level Go binding around an user-defined struct.
+type StdInvariantFuzzInterface struct {
+	Addr      common.Address
+	Artifacts []string
+}
+
 // StdInvariantFuzzSelector is an auto generated low-level Go binding around an user-defined struct.
 type StdInvariantFuzzSelector struct {
 	Addr      common.Address
@@ -37,7 +49,7 @@ type StdInvariantFuzzSelector struct {
 
 // StdInvariantMetaData contains all meta data concerning the StdInvariant contract.
 var StdInvariantMetaData = &bind.MetaData{
-	ABI: "[{\"type\":\"function\",\"name\":\"excludeArtifacts\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedArtifacts_\",\"type\":\"string[]\",\"internalType\":\"string[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"excludeContracts\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedContracts_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"excludeSenders\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedSenders_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetArtifactSelectors\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedArtifactSelectors_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzSelector[]\",\"components\":[{\"name\":\"addr\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"selectors\",\"type\":\"bytes4[]\",\"internalType\":\"bytes4[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetArtifacts\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedArtifacts_\",\"type\":\"string[]\",\"internalType\":\"string[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetContracts\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedContracts_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetSelectors\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedSelectors_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzSelector[]\",\"components\":[{\"name\":\"addr\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"selectors\",\"type\":\"bytes4[]\",\"internalType\":\"bytes4[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetSenders\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedSenders_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"}]",
+	ABI: "[{\"type\":\"function\",\"name\":\"excludeArtifacts\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedArtifacts_\",\"type\":\"string[]\",\"internalType\":\"string[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"excludeContracts\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedContracts_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"excludeSelectors\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedSelectors_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzSelector[]\",\"components\":[{\"name\":\"addr\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"selectors\",\"type\":\"bytes4[]\",\"internalType\":\"bytes4[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"excludeSenders\",\"inputs\":[],\"outputs\":[{\"name\":\"excludedSenders_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetArtifactSelectors\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedArtifactSelectors_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzArtifactSelector[]\",\"components\":[{\"name\":\"artifact\",\"type\":\"string\",\"internalType\":\"string\"},{\"name\":\"selectors\",\"type\":\"bytes4[]\",\"internalType\":\"bytes4[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetArtifacts\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedArtifacts_\",\"type\":\"string[]\",\"internalType\":\"string[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetContracts\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedContracts_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetInterfaces\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedInterfaces_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzInterface[]\",\"components\":[{\"name\":\"addr\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"artifacts\",\"type\":\"string[]\",\"internalType\":\"string[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetSelectors\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedSelectors_\",\"type\":\"tuple[]\",\"internalType\":\"structStdInvariant.FuzzSelector[]\",\"components\":[{\"name\":\"addr\",\"type\":\"address\",\"internalType\":\"address\"},{\"name\":\"selectors\",\"type\":\"bytes4[]\",\"internalType\":\"bytes4[]\"}]}],\"stateMutability\":\"view\"},{\"type\":\"function\",\"name\":\"targetSenders\",\"inputs\":[],\"outputs\":[{\"name\":\"targetedSenders_\",\"type\":\"address[]\",\"internalType\":\"address[]\"}],\"stateMutability\":\"view\"}]",
 }
 
 // StdInvariantABI is the input ABI used to generate the binding from.
@@ -248,6 +260,37 @@ func (_StdInvariant *StdInvariantCallerSession) ExcludeContracts() ([]common.Add
 	return _StdInvariant.Contract.ExcludeContracts(&_StdInvariant.CallOpts)
 }
 
+// ExcludeSelectors is a free data retrieval call binding the contract method 0xb0464fdc.
+//
+// Solidity: function excludeSelectors() view returns((address,bytes4[])[] excludedSelectors_)
+func (_StdInvariant *StdInvariantCaller) ExcludeSelectors(opts *bind.CallOpts) ([]StdInvariantFuzzSelector, error) {
+	var out []interface{}
+	err := _StdInvariant.contract.Call(opts, &out, "excludeSelectors")
+
+	if err != nil {
+		return *new([]StdInvariantFuzzSelector), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new([]StdInvariantFuzzSelector)).(*[]StdInvariantFuzzSelector)
+
+	return out0, err
+
+}
+
+// ExcludeSelectors is a free data retrieval call binding the contract method 0xb0464fdc.
+//
+// Solidity: function excludeSelectors() view returns((address,bytes4[])[] excludedSelectors_)
+func (_StdInvariant *StdInvariantSession) ExcludeSelectors() ([]StdInvariantFuzzSelector, error) {
+	return _StdInvariant.Contract.ExcludeSelectors(&_StdInvariant.CallOpts)
+}
+
+// ExcludeSelectors is a free data retrieval call binding the contract method 0xb0464fdc.
+//
+// Solidity: function excludeSelectors() view returns((address,bytes4[])[] excludedSelectors_)
+func (_StdInvariant *StdInvariantCallerSession) ExcludeSelectors() ([]StdInvariantFuzzSelector, error) {
+	return _StdInvariant.Contract.ExcludeSelectors(&_StdInvariant.CallOpts)
+}
+
 // ExcludeSenders is a free data retrieval call binding the contract method 0x1ed7831c.
 //
 // Solidity: function excludeSenders() view returns(address[] excludedSenders_)
@@ -281,16 +324,16 @@ func (_StdInvariant *StdInvariantCallerSession) ExcludeSenders() ([]common.Addre
 
 // TargetArtifactSelectors is a free data retrieval call binding the contract method 0x66d9a9a0.
 //
-// Solidity: function targetArtifactSelectors() view returns((address,bytes4[])[] targetedArtifactSelectors_)
-func (_StdInvariant *StdInvariantCaller) TargetArtifactSelectors(opts *bind.CallOpts) ([]StdInvariantFuzzSelector, error) {
+// Solidity: function targetArtifactSelectors() view returns((string,bytes4[])[] targetedArtifactSelectors_)
+func (_StdInvariant *StdInvariantCaller) TargetArtifactSelectors(opts *bind.CallOpts) ([]StdInvariantFuzzArtifactSelector, error) {
 	var out []interface{}
 	err := _StdInvariant.contract.Call(opts, &out, "targetArtifactSelectors")
 
 	if err != nil {
-		return *new([]StdInvariantFuzzSelector), err
+		return *new([]StdInvariantFuzzArtifactSelector), err
 	}
 
-	out0 := *abi.ConvertType(out[0], new([]StdInvariantFuzzSelector)).(*[]StdInvariantFuzzSelector)
+	out0 := *abi.ConvertType(out[0], new([]StdInvariantFuzzArtifactSelector)).(*[]StdInvariantFuzzArtifactSelector)
 
 	return out0, err
 
@@ -298,15 +341,15 @@ func (_StdInvariant *StdInvariantCaller) TargetArtifactSelectors(opts *bind.Call
 
 // TargetArtifactSelectors is a free data retrieval call binding the contract method 0x66d9a9a0.
 //
-// Solidity: function targetArtifactSelectors() view returns((address,bytes4[])[] targetedArtifactSelectors_)
-func (_StdInvariant *StdInvariantSession) TargetArtifactSelectors() ([]StdInvariantFuzzSelector, error) {
+// Solidity: function targetArtifactSelectors() view returns((string,bytes4[])[] targetedArtifactSelectors_)
+func (_StdInvariant *StdInvariantSession) TargetArtifactSelectors() ([]StdInvariantFuzzArtifactSelector, error) {
 	return _StdInvariant.Contract.TargetArtifactSelectors(&_StdInvariant.CallOpts)
 }
 
 // TargetArtifactSelectors is a free data retrieval call binding the contract method 0x66d9a9a0.
 //
-// Solidity: function targetArtifactSelectors() view returns((address,bytes4[])[] targetedArtifactSelectors_)
-func (_StdInvariant *StdInvariantCallerSession) TargetArtifactSelectors() ([]StdInvariantFuzzSelector, error) {
+// Solidity: function targetArtifactSelectors() view returns((string,bytes4[])[] targetedArtifactSelectors_)
+func (_StdInvariant *StdInvariantCallerSession) TargetArtifactSelectors() ([]StdInvariantFuzzArtifactSelector, error) {
 	return _StdInvariant.Contract.TargetArtifactSelectors(&_StdInvariant.CallOpts)
 }
 
@@ -370,6 +413,37 @@ func (_StdInvariant *StdInvariantSession) TargetContracts() ([]common.Address, e
 // Solidity: function targetContracts() view returns(address[] targetedContracts_)
 func (_StdInvariant *StdInvariantCallerSession) TargetContracts() ([]common.Address, error) {
 	return _StdInvariant.Contract.TargetContracts(&_StdInvariant.CallOpts)
+}
+
+// TargetInterfaces is a free data retrieval call binding the contract method 0x2ade3880.
+//
+// Solidity: function targetInterfaces() view returns((address,string[])[] targetedInterfaces_)
+func (_StdInvariant *StdInvariantCaller) TargetInterfaces(opts *bind.CallOpts) ([]StdInvariantFuzzInterface, error) {
+	var out []interface{}
+	err := _StdInvariant.contract.Call(opts, &out, "targetInterfaces")
+
+	if err != nil {
+		return *new([]StdInvariantFuzzInterface), err
+	}
+
+	out0 := *abi.ConvertType(out[0], new([]StdInvariantFuzzInterface)).(*[]StdInvariantFuzzInterface)
+
+	return out0, err
+
+}
+
+// TargetInterfaces is a free data retrieval call binding the contract method 0x2ade3880.
+//
+// Solidity: function targetInterfaces() view returns((address,string[])[] targetedInterfaces_)
+func (_StdInvariant *StdInvariantSession) TargetInterfaces() ([]StdInvariantFuzzInterface, error) {
+	return _StdInvariant.Contract.TargetInterfaces(&_StdInvariant.CallOpts)
+}
+
+// TargetInterfaces is a free data retrieval call binding the contract method 0x2ade3880.
+//
+// Solidity: function targetInterfaces() view returns((address,string[])[] targetedInterfaces_)
+func (_StdInvariant *StdInvariantCallerSession) TargetInterfaces() ([]StdInvariantFuzzInterface, error) {
+	return _StdInvariant.Contract.TargetInterfaces(&_StdInvariant.CallOpts)
 }
 
 // TargetSelectors is a free data retrieval call binding the contract method 0x916a17c6.

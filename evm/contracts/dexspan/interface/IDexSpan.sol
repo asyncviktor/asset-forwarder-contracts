@@ -87,7 +87,7 @@ abstract contract IDexSpan is IDexSpanConsts {
         bytes32 destChainIdBytes,
         bytes calldata recipient,
         uint8 depositType,
-        uint256 feeAmount,
+        uint256 destAmount,
         bytes memory message,
         SwapParams memory swapData,
         address refundRecipient

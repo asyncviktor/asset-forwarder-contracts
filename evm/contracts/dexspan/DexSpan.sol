@@ -92,6 +92,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable[] tokens;
         uint256 amount;
         uint256 minReturn;
+        uint256 destAmount;
         uint256[] flags;
         bytes[] dataTx;
         bool isWrapper;
@@ -313,7 +314,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                 IAssetForwarder.DepositData(
                     partnerId,
                     swapData.minReturn,
-                    swapData.minReturn - feeAmount,
+                    swapData.destAmount,
                     address(reserveToken),
                     refundRecipient,
                     destChainIdBytes
@@ -328,6 +329,23 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount - swapData.minReturn
                 );
             }
+            return;
+        }
+        if (depositType == 2) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
+            reserveToken.universalApprove(address(assetForwarder), amount);
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    swapData.destAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
+                swapData.destToken,
+                recipient
+            );
             return;
         }
         revert InvalidDepositType();
