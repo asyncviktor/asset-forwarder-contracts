@@ -35,6 +35,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
     // IWETH public wnativeAddress;
 
+    IBlastFewWrapper public ringFwWrapper = "0x455b20131D59f01d082df1225154fDA813E8CeE9";
+
     mapping(uint256 => address) public flagToAddress;
 
     event Swap(
@@ -634,6 +636,21 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         if (fromTokenReal == toTokenReal) {
             return amount;
         }
+
+        // custom wrap-unwrap to handle Ring Protocol swaps
+        // Ring Protocol docs - https://ringprotocol.gitbook.io/ring/docs/deployments
+        // using fwFactory's getWrappedToken method: https://blastscan.io/address/0x455b20131D59f01d082df1225154fDA813E8CeE9#readContract
+        if (flagCode == 13) {
+            fromTokenReal = ringFwWrapper.getWrappedToken(fromTokenReal);
+            toTokenReal = ringFwWrapper.getWrappedToken(toTokenReal);
+
+            if (fromTokenReal == address(0) || toTokenReal == address(0)) {
+                revert WrongTokenSent();
+            }
+
+            IBlastFewWrappedToken(fromTokenReal).wrap(amount); // Ring fwWrap all input amount
+        }
+
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
         if (address(pool) == address(0)) revert InvalidPool();
         bool needSync;
@@ -658,5 +675,11 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         } else {
             pool.swap(returnAmount, 0, address(this), "");
         }
+
+        // Custom unwrap to handle Ring Protocol swaps. Unwrap ringFwWrapper token
+        if (flagCode == 13) {
+            IBlastFewWrappedToken(toTokenReal).unwrap(returnAmount);
+        }
     }
+    
 }
