@@ -647,7 +647,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             if (fromTokenReal == address(0) || toTokenReal == address(0)) {
                 revert WrongTokenSent();
             }
-
+            fromToken.universalApprove(address(fromTokenReal),amount);
             IBlastFewWrappedToken(fromTokenReal).wrap(amount); // Ring fwWrap all input amount
         }
 
