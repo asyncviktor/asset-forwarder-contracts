@@ -38,7 +38,7 @@ pub struct IRelayMessageExecution {
     pub dst_token: Pubkey,
     pub msg_hash: [u8; 32],
     pub forwarder_router_address: [u8; 20],
-    pub decimals: u8, // 0 in case of
+    pub unwrap: u8, // 0 in case of
 
     // pub src_chain_id: [u8; 32],
     // pub amount: u64,

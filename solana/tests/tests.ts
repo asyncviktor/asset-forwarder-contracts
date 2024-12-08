@@ -50,7 +50,7 @@ describe("test", () => {
     await iRelayMessageTests(testClient);
   });
 
-  describe("multical", async () => {
+  describe("multicall", async () => {
     await multiCallTests(testClient);
   });
 

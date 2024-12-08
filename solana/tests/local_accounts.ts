@@ -13,6 +13,13 @@ import {
   getAssociatedTokenAddressSync,
   transfer,
   getOrCreateAssociatedTokenAccount,
+  NATIVE_MINT,
+  createSyncNativeInstruction,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddress,
+  createAssociatedTokenAccountInstruction,
+  createTransferInstruction,
+  getAccount,
 } from "@solana/spl-token";
 import { BN, min } from "bn.js";
 import assert from "assert";
@@ -25,6 +32,7 @@ import {
 } from "../utils/utils";
 import { ethers } from "ethers";
 import { discriminator } from "@coral-xyz/anchor/dist/cjs/coder/borsh/discriminator";
+import { wrapSol } from "./test-utils/utils";
 
 const forwarderEvmAddress = Array.from(
   ethers.getBytes("0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639")
@@ -434,10 +442,12 @@ export const localAccountsTests = async (testClient: TestClient) => {
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
+      decimals: null,
     };
     const signature = await testClient.asset_forwarder_program.methods
       .swapAndIDeposit(
         depositData,
+        new anchor.BN(0),
         Buffer.from("dst_token"),
         Buffer.from("recipient")
       )
@@ -492,7 +502,9 @@ export const localAccountsTests = async (testClient: TestClient) => {
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
+      unwrap: false,
       depositId: new anchor.BN(123190),
+      decimals: null,
     };
 
     await transfer(
@@ -508,7 +520,7 @@ export const localAccountsTests = async (testClient: TestClient) => {
     );
 
     const beforeDepositorBalance = await testClient.tokenBalance(
-      tokenInfo.deployerAssociatePda
+      tokensAccounts[tokenInfo.mint.toString()]
     );
     const srcChainId = Array.from(
       ethers.getBytes(
@@ -554,7 +566,7 @@ export const localAccountsTests = async (testClient: TestClient) => {
     }
 
     const signature = await testClient.asset_forwarder_program.methods
-      .swapAndIRelay(msg_hash, relayData, forwarderEvmAddress)
+      .swapAndIRelay(msg_hash, relayData, new anchor.BN(0), forwarderEvmAddress)
       .accounts({
         assetForwarderAccount: testClient.assetForwarderAccount,
         msgHashAccount,
@@ -572,6 +584,7 @@ export const localAccountsTests = async (testClient: TestClient) => {
       .rpc({
         commitment: "confirmed",
       });
+
     const iRelayEvent = await testClient.getEvent(
       signature,
       [testClient.asset_forwarder_program],
@@ -579,14 +592,153 @@ export const localAccountsTests = async (testClient: TestClient) => {
     );
     console.log(iRelayEvent);
     const afterDepositorBalance = await testClient.tokenBalance(
-      tokenInfo.deployerAssociatePda
+      tokensAccounts[tokenInfo.mint.toString()]
     );
     const afterRecipientBalance = await testClient.tokenBalance(
       recipientAssociateAccount.address
     );
-    // assert(beforeRecipientBalance.add(amount).eq(afterRecipientBalance));
-    // assert(beforeDepositorBalance.sub(amount).eq(afterDepositorBalance));
 
+    assert(
+      beforeRecipientBalance.add(relayData.amount).eq(afterRecipientBalance)
+    );
+    assert(
+      beforeDepositorBalance.sub(relayData.amount).eq(afterDepositorBalance)
+    );
+
+    assert(
+      Array.from(msg_hash).toString() ==
+        Array.from(iRelayEvent.messageHash).toString(),
+      "Wrong Message Calulated"
+    );
+
+    await testClient.asset_forwarder_program.account.emptyAccount.fetch(
+      msgHashAccount
+    );
+  });
+
+  it("swap_and_i_relay_unwrapped_native", async () => {
+    const recipient = anchor.web3.Keypair.generate();
+    const deployerWrappedAtaAccountAddress = getAssociatedTokenAddressSync(
+      NATIVE_MINT,
+      testClient.deployer.publicKey
+    );
+    const relayData = {
+      amount: new anchor.BN(1000000),
+      srcChainId: Array.from(
+        ethers.getBytes(
+          "0x3500000000000000000000000000000000000000000000000000000000000000"
+        )
+      ),
+      unwrap: true,
+      depositId: new anchor.BN(123190),
+      decimals: null,
+    };
+    await wrapSol(testClient.provider, testClient.deployer, relayData.amount);
+
+    const wrappedUserAccountAta = getAssociatedTokenAddressSync(
+      NATIVE_MINT,
+      userAccount,
+      true
+    );
+    const recipientAssociateAccountAddress = getAssociatedTokenAddressSync(
+      NATIVE_MINT,
+      recipient.publicKey,
+      true
+    );
+
+    const beforeRecipientBalance =
+      await testClient.provider.connection.getBalance(recipient.publicKey, {
+        commitment: "confirmed",
+      });
+
+    const msg_hash = getIRelayMsgHash(
+      relayData.amount.toNumber(),
+      Uint8Array.from(relayData.srcChainId),
+      relayData.depositId,
+      new PublicKey(0),
+      recipient.publicKey,
+      testClient.asset_forwarder_program.programId
+    );
+    const [msgHashAccount] = anchor.web3.PublicKey.findProgramAddressSync(
+      [CLAIM_MSG_HASH_SEED_PREFIX, msg_hash],
+      testClient.asset_forwarder_program.programId
+    );
+    try {
+      await testClient.asset_forwarder_program.account.emptyAccount.fetch(
+        msgHashAccount
+      );
+      assert(false);
+    } catch (error) {
+      assert(true);
+    }
+
+    let ixs = [
+      await testClient.asset_forwarder_program.methods
+        .createUserTokenAccount()
+        .accounts({
+          user: testClient.deployer.publicKey,
+          userAccount,
+          userTokenAccount: wrappedUserAccountAta,
+          mint: NATIVE_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction(),
+      // kind a swap
+      createTransferInstruction(
+        deployerWrappedAtaAccountAddress,
+        wrappedUserAccountAta,
+        testClient.deployer.publicKey,
+        relayData.amount.toNumber(),
+        []
+      ),
+      await testClient.asset_forwarder_program.methods
+        .swapAndIRelay(
+          msg_hash,
+          relayData,
+          new anchor.BN(0),
+          forwarderEvmAddress
+        )
+        .accounts({
+          assetForwarderAccount: testClient.assetForwarderAccount,
+          msgHashAccount,
+          depositor: testClient.deployer.publicKey,
+          depositorLocalAccount: userAccount,
+          depositorLocalAssociateToken: wrappedUserAccountAta,
+          recipient: recipient.publicKey,
+          recipientAssociateToken: recipientAssociateAccountAddress,
+          mint: NATIVE_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction(),
+    ];
+    const signature = await sendAndConfirmTransaction(
+      testClient.provider.connection,
+      new Transaction().add(...ixs),
+      [testClient.deployer],
+      {
+        commitment: "confirmed",
+      }
+    );
+
+    const iRelayEvent = await testClient.getEvent(
+      signature,
+      [testClient.asset_forwarder_program],
+      "FundsPaid"
+    );
+    console.log(iRelayEvent);
+    const afterRecipientBalance =
+      await testClient.provider.connection.getBalance(recipient.publicKey, {
+        commitment: "confirmed",
+      });
+
+    assert(
+      beforeRecipientBalance + relayData.amount.toNumber() ==
+        afterRecipientBalance
+    );
     assert(
       Array.from(msg_hash).toString() ==
         Array.from(iRelayEvent.messageHash).toString(),

@@ -155,7 +155,7 @@ pub(crate) fn close_user_token_account(
         token_program.to_account_info(),
         CloseAccount {
             account: user_token_account.to_account_info(),
-            destination: recipient_token_account.to_account_info(),
+            destination: ctx.accounts.user.to_account_info(),
             authority: user_account.to_account_info(),
         },
         signer_seeds,

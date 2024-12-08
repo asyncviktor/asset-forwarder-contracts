@@ -1,6 +1,6 @@
-use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
+use crate::_internal::{_is_in_limit, _transfer_token_from};
 use crate::{
-    AssetForwarderAccount, AssetForwarderError, DepositInfoUpdate, ASSET_FORWARDER, NATIVE_TOKEN,
+    AssetForwarderAccount, AssetForwarderError, DepositInfoUpdate, ASSET_FORWARDER, 
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -35,13 +35,12 @@ pub(crate) fn handle(
     fee_amount: u64,
     deposit_id: u128,
     initiate_withdrawal: bool,
-    src_token_decimals: Option<u8>,
 ) -> Result<u128> {
     let af_account = &mut ctx.accounts.asset_forwarder_account;
     af_account.deposit_nonce = af_account.deposit_nonce + 1;
     if initiate_withdrawal {
         emit_cpi!(DepositInfoUpdate {
-            src_token: Pubkey::from([0; 32]),
+            src_token: [0; 64],
             fee_amount: 0,
             deposit_id,
             event_nonce: af_account.deposit_nonce,
@@ -51,43 +50,32 @@ pub(crate) fn handle(
         return Ok(af_account.deposit_nonce);
     }
     _is_in_limit(fee_amount)?;
-    let mint = &ctx.accounts.mint;
-    let src_token: Pubkey;
-    if mint.is_none() {
-        src_token = Pubkey::from(NATIVE_TOKEN);
-        _transfer_native_from(
-            ctx.accounts.system_program.to_account_info(),
-            ctx.accounts.depositor.to_account_info(),
-            af_account.to_account_info(),
-            fee_amount,
-            false,
-        )?;
-    } else {
-        let depositor_associate_token = &ctx.accounts.depositor_associate_token.clone().unwrap();
-        let token_program: Interface<TokenInterface> = ctx.accounts.token_program.clone().unwrap();
-        let asset_forwarder_associate_token = ctx
-            .accounts
-            .asset_forwarder_associate_token
-            .clone()
-            .unwrap();
-        let mint = mint.as_ref().unwrap();
-        if depositor_associate_token.mint != mint.key()
-            || depositor_associate_token.owner != ctx.accounts.depositor.key()
-        {
-            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
-        }
-        src_token = mint.key();
-        _transfer_token_from(
-            token_program.to_account_info(),
-            depositor_associate_token.to_account_info(),
-            asset_forwarder_associate_token.to_account_info(),
-            ctx.accounts.depositor.to_account_info(),
-            mint.to_account_info(),
-            fee_amount,
-            src_token_decimals.unwrap(),
-            &[]
-        )?;
+
+    let token_program  = ctx.accounts.token_program.as_ref().unwrap();
+    let mint  = ctx.accounts.mint.as_ref().unwrap();
+    let depositor_associate_token  = ctx.accounts.depositor_associate_token.as_ref().unwrap();
+    let asset_forwarder_associate_token  = ctx.accounts.asset_forwarder_associate_token.as_ref().unwrap();
+
+    let mut  src_token: [u8; 64] = [0;64];
+    src_token[0..32].copy_from_slice(token_program.key.as_ref());
+    src_token[32..64].copy_from_slice(mint.key().as_ref());
+
+    if depositor_associate_token.mint != mint.key() 
+        || depositor_associate_token.owner != ctx.accounts.depositor.key() {
+        return Err(AssetForwarderError::MismatchOwnerOrMint.into());
     }
+
+    _transfer_token_from(
+        token_program.to_account_info(),
+        depositor_associate_token.to_account_info(),
+        asset_forwarder_associate_token.to_account_info(),
+        ctx.accounts.depositor.to_account_info(),
+        mint.to_account_info(),
+        fee_amount,
+        mint.decimals,
+        &[],
+    )?;
+
     emit_cpi!(DepositInfoUpdate {
         src_token,
         fee_amount,

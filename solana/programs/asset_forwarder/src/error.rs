@@ -2,6 +2,10 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum AssetForwarderError {
+    #[msg("missing tmp account")]
+    MissingKeypair,
+    #[msg("not wrapped native mint")]
+    NotWrappedNative,
     #[msg("mismatch owner or mint")]
     MismatchOwnerOrMint,
     #[msg("Un Authorized")]
@@ -30,8 +34,8 @@ pub enum AssetForwarderError {
     SolTransferFailed,
     #[msg("wrong program passed")]
     WrongDappProgramPassed,
-    #[msg("amount too large")]
-    AmountToLarge,
+    #[msg("amount too large or zero")]
+    AmountToLargeOrZero,
     #[msg("irelay already handled")]
     IRelayAlreadyHandled,
     #[msg("wrong pda generated while creating")]

@@ -1,4 +1,4 @@
-use crate::_internal::{_is_in_limit, _transfer_native_from, _transfer_token_from};
+use crate::_internal::{_is_in_limit, _transfer_token_from};
 use crate::{
     AssetForwarderAccount, AssetForwarderError, DepositData, FundsDepositedWithMessage,
     PacketAccount, ASSET_FORWARDER, PACKET_SEED_PREFIX,
@@ -15,8 +15,13 @@ pub struct IDepositMessage<'info> {
     pub asset_forwarder_account: Account<'info, AssetForwarderAccount>,
     #[account(mut)]
     pub depositor: Signer<'info>,
-    #[account(mut, token::token_program = token_program)]
-    pub depositor_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    #[account(
+        mut, 
+        token::token_program = token_program,
+        constraint = depositor_associate_token.mint.key() == mint.key() @AssetForwarderError::MismatchOwnerOrMint,
+        constraint = depositor_associate_token.owner.key() == depositor.key() @AssetForwarderError::MismatchOwnerOrMint,
+    )]
+    pub depositor_associate_token: InterfaceAccount<'info, TokenAccount>,
     #[account(
         init_if_needed, 
         associated_token::mint = mint,
@@ -24,14 +29,14 @@ pub struct IDepositMessage<'info> {
         token::token_program = token_program,
         payer = depositor
     )]
-    pub asset_forwarder_associate_token: Option<InterfaceAccount<'info, TokenAccount>>,
+    pub asset_forwarder_associate_token: InterfaceAccount<'info, TokenAccount>,
     ///CHECK: loading not required
     #[account(mut, seeds = [PACKET_SEED_PREFIX, &packet_seed], bump)]
     pub packet_account: UncheckedAccount<'info>,
     #[account(mut)]
-    pub mint: Option<InterfaceAccount<'info, Mint>>,
-    pub token_program: Option<Interface<'info, TokenInterface>>,
-    pub associated_token_program: Option<Program<'info, AssociatedToken>>,
+    pub mint: InterfaceAccount<'info, Mint>,
+    pub token_program: Interface<'info, TokenInterface>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
 
@@ -55,43 +60,22 @@ pub(crate) fn handle(
         return Err(AssetForwarderError::AlreadyBlocked.into());
     }
     packet_data.block(1)?;
-    let mint = &ctx.accounts.mint;
-    let mut src_token: [u8; 64] = [0; 64];
-    if mint.is_none() {
-        _transfer_native_from(
-            ctx.accounts.system_program.to_account_info(),
-            ctx.accounts.depositor.to_account_info(),
-            af_account.to_account_info(),
-            deposit_data.amount,
-            false,
-        )?;
-    } else {
-        let token_program = ctx.accounts.token_program.clone().unwrap();
-        let asset_forwarder_associate_token = ctx
-            .accounts
-            .asset_forwarder_associate_token
-            .clone()
-            .unwrap();
-        let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
-        let mint = mint.as_ref().unwrap();
-        src_token[0..32].copy_from_slice(token_program.key.as_ref());
-        src_token[32..64].copy_from_slice(mint.key().as_ref());
-        if depositor_associate_token.mint != mint.key()
-            || depositor_associate_token.owner != ctx.accounts.depositor.key()
-        {
-            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
-        }
-        _transfer_token_from(
-            token_program.to_account_info(),
-            depositor_associate_token.to_account_info(),
-            asset_forwarder_associate_token.to_account_info(),
-            ctx.accounts.depositor.to_account_info(),
-            mint.to_account_info(),
-            deposit_data.amount,
-            mint.decimals,
-            &[]
-        )?;
-    }
+
+    let mut  src_token: [u8; 64] = [0;64];
+    src_token[0..32].copy_from_slice(ctx.accounts.token_program.key.as_ref());
+    src_token[32..64].copy_from_slice(ctx.accounts.mint.key().as_ref());
+
+    _transfer_token_from(
+        ctx.accounts.token_program.to_account_info(),
+        ctx.accounts.depositor_associate_token.to_account_info(),
+        ctx.accounts.asset_forwarder_associate_token.to_account_info(),
+        ctx.accounts.depositor.to_account_info(),
+        ctx.accounts.mint.to_account_info(),
+        deposit_data.amount,
+        ctx.accounts.mint.decimals,
+        &[],
+    )?;
+
     af_account.deposit_nonce = af_account.deposit_nonce + 1;
     emit_cpi!(FundsDepositedWithMessage {
         partner_id: deposit_data.partner_id,

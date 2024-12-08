@@ -61,16 +61,9 @@ pub mod asset_forwarder {
         fee_amount: u64,
         deposit_id: u128,
         initiate_withdrawal: bool,
-        src_token_decimals: Option<u8>,
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        i_deposit_info::handle(
-            ctx,
-            fee_amount,
-            deposit_id,
-            initiate_withdrawal,
-            src_token_decimals,
-        )
+        i_deposit_info::handle(ctx, fee_amount, deposit_id, initiate_withdrawal)
     }
 
     pub fn i_deposit(
@@ -86,11 +79,12 @@ pub mod asset_forwarder {
     pub fn swap_and_i_deposit(
         ctx: Context<SwapAndIDeposit>,
         deposit_data: DepositData,
+        max_amount: u64,
         dst_token: Vec<u8>,
         recipient: Vec<u8>,
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        swap_and_i_deposit::handle(ctx, deposit_data, dst_token, recipient)
+        swap_and_i_deposit::handle(ctx, deposit_data, max_amount, dst_token, recipient)
     }
 
     pub fn i_deposit_message(
@@ -108,11 +102,19 @@ pub mod asset_forwarder {
         ctx: Context<SwapAndIDepositMessage>,
         packet_seed: Vec<u8>,
         deposit_data: DepositData,
+        max_amount: u64,
         dst_token: Vec<u8>,
         recipient: Vec<u8>,
     ) -> Result<u128> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        swap_and_i_deposit_message::handle(ctx, packet_seed, deposit_data, dst_token, recipient)
+        swap_and_i_deposit_message::handle(
+            ctx,
+            packet_seed,
+            deposit_data,
+            max_amount,
+            dst_token,
+            recipient,
+        )
     }
 
     pub fn i_relay(
@@ -129,10 +131,17 @@ pub mod asset_forwarder {
         ctx: Context<SwapAndIRelay>,
         claim_msg_hash: [u8; 32],
         relay_data: RelayData,
+        max_amount: u64,
         forwarder_evm_address: [u8; 20],
     ) -> Result<()> {
         _when_not_pause(&ctx.accounts.asset_forwarder_account)?;
-        swap_and_i_relay::handle(ctx, claim_msg_hash, relay_data, forwarder_evm_address)
+        swap_and_i_relay::handle(
+            ctx,
+            claim_msg_hash,
+            relay_data,
+            max_amount,
+            forwarder_evm_address,
+        )
     }
 
     pub fn i_relay_message<'info>(

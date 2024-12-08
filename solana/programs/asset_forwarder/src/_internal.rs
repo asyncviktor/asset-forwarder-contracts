@@ -1,6 +1,9 @@
+use std::str::FromStr;
+
 use crate::state::AssetForwarderAccount;
 use crate::{AssetForwarderError, Bytes32, PausableError, ASSET_FORWARDER, MAX_TRANSFER_SIZE};
 use anchor_lang::accounts::account::Account;
+use anchor_lang::prelude::Pubkey;
 use anchor_lang::solana_program::program_error::ProgramError;
 use anchor_lang::solana_program::rent::Rent;
 use anchor_lang::solana_program::sysvar::Sysvar;
@@ -156,8 +159,15 @@ pub(crate) fn _when_pause(dapp_acc: &Account<'_, AssetForwarderAccount>) -> Resu
 }
 
 pub(crate) fn _is_in_limit(amount: u64) -> Result<(), Error> {
-    if amount > MAX_TRANSFER_SIZE {
-        return Err(AssetForwarderError::AmountToLarge.into());
+    if amount > MAX_TRANSFER_SIZE || amount == 0 {
+        return Err(AssetForwarderError::AmountToLargeOrZero.into());
+    }
+    Ok(())
+}
+
+pub(crate) fn _should_wsol(mint: Pubkey) -> Result<(), Error> {
+    if mint != Pubkey::from_str("So11111111111111111111111111111111111111112").unwrap() {
+        return Err(AssetForwarderError::NotWrappedNative.into());
     }
     Ok(())
 }
