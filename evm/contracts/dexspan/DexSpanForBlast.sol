@@ -22,8 +22,10 @@ import "./interface/IEthHandler.sol";
 import "./DexSpanRoot.sol";
 import { IDexSpanView } from "./DexSpanView.sol";
 import "../interfaces/IMessageHandler.sol";
+import { IBlastFewWrapper } from "./interface/IBlastFewWrapper.sol";
+import { IBlastFewWrappedToken } from "./interface/IBlastFewWrappedToken.sol";
 
-contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
+contract DexSpanBlast is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -35,7 +37,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
     // IWETH public wnativeAddress;
 
-    IBlastFewWrapper public ringFwWrapper = "0x455b20131D59f01d082df1225154fDA813E8CeE9";
+    IBlastFewWrapper public ringFwWrapper = IBlastFewWrapper(address(0x455b20131D59f01d082df1225154fDA813E8CeE9));
 
     mapping(uint256 => address) public flagToAddress;
 
@@ -641,14 +643,16 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         // Ring Protocol docs - https://ringprotocol.gitbook.io/ring/docs/deployments
         // using fwFactory's getWrappedToken method: https://blastscan.io/address/0x455b20131D59f01d082df1225154fDA813E8CeE9#readContract
         if (flagCode == 13) {
-            fromTokenReal = ringFwWrapper.getWrappedToken(fromTokenReal);
-            toTokenReal = ringFwWrapper.getWrappedToken(toTokenReal);
+            IERC20Upgradeable fromRing = IERC20Upgradeable(ringFwWrapper.getWrappedToken(address(fromTokenReal)));
+            IERC20Upgradeable toRing = IERC20Upgradeable(ringFwWrapper.getWrappedToken(address(toTokenReal)));
 
-            if (fromTokenReal == address(0) || toTokenReal == address(0)) {
+            if (address(fromRing) == address(0) || address(toRing) == address(0)) {
                 revert WrongTokenSent();
             }
-            fromToken.universalApprove(address(fromTokenReal),amount);
-            IBlastFewWrappedToken(fromTokenReal).wrap(amount); // Ring fwWrap all input amount
+            fromTokenReal.universalApprove(address(fromRing),amount);
+            IBlastFewWrappedToken(address(fromRing)).wrap(amount); // Ring fwWrap all input amount
+            fromTokenReal = fromRing;
+            toTokenReal = toRing;
         }
 
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
@@ -678,7 +682,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
         // Custom unwrap to handle Ring Protocol swaps. Unwrap ringFwWrapper token
         if (flagCode == 13) {
-            IBlastFewWrappedToken(toTokenReal).unwrap(returnAmount);
+            IBlastFewWrappedToken(address(toTokenReal)).unwrap(returnAmount);
         }
     }
     
