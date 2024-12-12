@@ -171,12 +171,10 @@ impl<'a, 'info: 'a> PacketAccount<'a, 'info> {
         payer: AccountInfo<'info>,
         system_program: AccountInfo<'info>,
     ) -> Result<()> {
-        if (to as usize) > self.data.try_borrow_data()?.len() {
-            return Err(AssetForwarderError::OverFlow.into());
-        }
-        if self.data.try_borrow_data()?.len() < to as usize {
+        let till = to + Self::PACKET_OFFSET as u64 + 4;
+        if self.data.try_borrow_data()?.len() < till as usize {
             _realloc_packet_account(
-                to as usize,
+                till as usize,
                 self.data.to_account_info(),
                 payer,
                 system_program,
@@ -188,8 +186,8 @@ impl<'a, 'info: 'a> PacketAccount<'a, 'info> {
                 .copy_from_slice(&(to as u32).to_le_bytes());
         }
         // Update packet data
-        self.data.try_borrow_mut_data()?[(from + Self::PACKET_OFFSET as u64 + 4) as usize
-            ..(to + Self::PACKET_OFFSET as u64 + 4) as usize]
+        self.data.try_borrow_mut_data()?
+            [(from + Self::PACKET_OFFSET as u64 + 4) as usize..till as usize]
             .copy_from_slice(&slice);
         Ok(())
     }

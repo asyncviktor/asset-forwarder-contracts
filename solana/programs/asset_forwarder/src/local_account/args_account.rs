@@ -60,7 +60,7 @@ pub struct UpdatePacketAccount<'info> {
         bump, 
     )]
     pub packet_account: UncheckedAccount<'info>,
-    #[account()]
+    #[account(mut)]
     pub signer: Signer<'info>,
     pub system_program: Program<'info, System>,
 }

@@ -15,8 +15,8 @@ use anchor_lang::{
     Key, Result, ToAccountInfo,
 };
 
-pub const AUTHORIZED_DEPLOYER: &str = "AcSZ7ECK7yQk9TedzsjkT8dzhyuxi7TzXNhwuGADD9N";
-declare_id!("3rexFGP7LYszqCRZR78Bo6XNGZNLZekA2Lpgh9fAdaeY");
+pub const AUTHORIZED_DEPLOYER: &str = "5joV91erMJiWcNNVErXQXauddTpDF5EvDCY3LKrduTZj";
+declare_id!("8UusJQn5C2yZ7Ft2dHfDnXqeSQdUzhiEe3gvLw35gQ8F");
 
 #[cfg(not(feature = "no-entrypoint"))]
 solana_security_txt::security_txt! {
