@@ -366,13 +366,13 @@ export function getUsdcConfig(net: string) {
         stableCoin:
           "0xecf47609d7da919ea98e7fd04f6e0648a0a79b337aaad373fa37aac8febf19c8",
         message_transmitter_id:
-          "0x34c884874be4cb4b84e79fa280d7b041f186f4d1ef08be1dc74b20e94376951a",
+          "0x08d87d37ba49e785dde270a83f8e979605b03dc552b5548f26fdf2f49bf7ed1b",
         message_transmitter_state:
-          "0xd89e73191571cd3de6247ec00d6af48d89c245a7582c39fde20d08456c9b52f8",
+          "0xf68268c3d9b1df3215f2439400c1c4ea08ac4ef4bb7d6f3ca6a2a239e17510af",
         token_messenger_minter_id:
-          "0x410d70c8baad60f310f45c13b9656ecbfed46fdf970e051f0cac42891a848856",
+          "0x2aa6c5d56376c371f88a6cc42e852824994993cb9bab8d3e6450cbe3cb32b94e",
         token_messenger_minter_state:
-          "0x9887393d8c9eccad3e25d7ac04d7b5a1fb53b557df2f84e48d2846903b109b32",
+          "0x45993eecc0382f37419864992c12faee2238f5cfe22b98ad3bf455baf65c8a2f",
         domainId: 8,
         treasury:
           "0x57d6725e7a8b49a7b2a612f6bd66ab5f39fc95332ca48be421c3229d514a6de7",

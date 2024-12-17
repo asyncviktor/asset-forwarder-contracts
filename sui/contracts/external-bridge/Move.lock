@@ -2,7 +2,7 @@
 
 [move]
 version = 3
-manifest_digest = "C22C6C68BA69BB22B6D1080D3F68D60FF8FFE4F75198C66005CF74C7568DDAC5"
+manifest_digest = "BB75376A8B3031F5C848A030275B2AD044512F3E2E2492E3C8B6AEE737804EFF"
 deps_digest = "F9B494B64F0615AED0E98FC12A85B85ECD2BC5185C22D30E7F67786BB52E507C"
 dependencies = [
   { id = "MessageTransmitter", name = "MessageTransmitter" },
@@ -13,7 +13,7 @@ dependencies = [
 
 [[move.package]]
 id = "MessageTransmitter"
-source = { git = "https://github.com/dpowxconsensus/sui-cctp", rev = "testnet", subdir = "packages/message_transmitter" }
+source = { git = "https://github.com/dpowxconsensus/sui-cctp", rev = "mainnet", subdir = "packages/message_transmitter" }
 
 dependencies = [
   { id = "Sui", name = "Sui" },
@@ -34,7 +34,7 @@ dependencies = [
 
 [[move.package]]
 id = "TokenMessengerMinter"
-source = { git = "https://github.com/dpowxconsensus/sui-cctp", rev = "testnet", subdir = "packages/token_messenger_minter" }
+source = { git = "https://github.com/dpowxconsensus/sui-cctp", rev = "mainnet", subdir = "packages/token_messenger_minter" }
 
 dependencies = [
   { id = "MessageTransmitter", name = "MessageTransmitter" },

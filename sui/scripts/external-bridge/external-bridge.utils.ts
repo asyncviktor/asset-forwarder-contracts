@@ -333,6 +333,13 @@ export async function receive_message(
   // for PTBs that pass objects between transaction calls.
   // receiveMessageTx.setGasBudget(GAS_BUDGET);
 
+  // receiveMessageTx.setSender(signer.getPublicKey().toSuiAddress());
+  // await client.dryRunTransactionBlock({
+  //   transactionBlock: await receiveMessageTx.build({
+  //     client,
+  //   }),
+  // });
+
   console.log("Broadcasting Sui receive_message tx...");
   const receiveMessageOutput = await signAndSendTx(
     client,
@@ -437,4 +444,47 @@ export async function renounce_role(
   console.log(`Broadcasting Sui ${_fn} tx...`);
   const result = await signAndSendTx(client, txb, signer);
   console.log(`${_fn} transaction successful: ${result.digest} \n`);
+}
+
+export async function isNonceUsed(
+  client: SuiClient,
+  state: string,
+  sourceDomain: number,
+  nonce: number
+) {
+  let used_nonce_key = generateUsedNonceKey(sourceDomain, nonce);
+  const { data } = await client.getObject({
+    id: state,
+    options: {
+      showContent: true,
+    },
+  });
+  //@ts-ignore
+  const used_nonces = data.content.fields.used_nonces;
+  try {
+    const { data } = await client.getDynamicFieldObject({
+      parentId: used_nonces.fields.id.id,
+      name: {
+        type: "address",
+        value: used_nonce_key,
+      },
+    });
+    if (!data) return false;
+    //@ts-ignore
+    return data.content.fields.value;
+  } catch (error) {
+    //TODO: filter out error
+    return false;
+  }
+}
+
+export function generateUsedNonceKey(sourceDomain: number, nonce: number) {
+  // // // Create (source_domain, nonce) concatenated bytes vector
+  let used_nonce_key = bcs.u32().serialize(sourceDomain).toBytes();
+  used_nonce_key = Uint8Array.from([
+    ...used_nonce_key,
+    ...ethers.toUtf8Bytes("-"),
+    ...bcs.u64().serialize(nonce).toBytes(),
+  ]);
+  return ethers.keccak256(used_nonce_key);
 }
