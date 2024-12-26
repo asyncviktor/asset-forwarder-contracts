@@ -3,7 +3,6 @@ use casper_types::ApiError;
 pub enum AssetForwarderError {
     InvalidArgumentLength = 0,
     AmountTooLarge = 1,
-    AlreadyDeployed = 2,
     AdminError = 3,
     FatalError = 4,
     InvalidContractHash = 5,
@@ -20,6 +19,7 @@ pub enum AssetForwarderError {
     MissingPackageHashForUpgrade = 16,
     MissingContractHashForUpgrade = 17,
     FailedToDisableContractVersion = 18,
+    AlreadyInitialized = 19,
 }
 
 impl From<AssetForwarderError> for ApiError {

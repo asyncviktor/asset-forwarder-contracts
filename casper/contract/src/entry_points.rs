@@ -1,7 +1,7 @@
 extern crate alloc;
 use crate::{
     constants,
-    types::{bytes20_type, bytes32_type, bytes_type},
+    types::{bytes32_type, bytes_type},
 };
 use alloc::{boxed::Box, string::String, vec, vec::Vec};
 use casper_types::{
@@ -47,7 +47,6 @@ pub fn i_deposit() -> EntryPoint {
             Parameter::new("dest_token", CLType::Key),
             Parameter::new("dest_amount", CLType::U128),
             Parameter::new("recipient", CLType::Key),
-            Parameter::new("address", CLType::Key),
         ],
         CLType::Unit,
         EntryPointAccess::Public,
@@ -85,7 +84,7 @@ pub fn i_relay() -> EntryPoint {
             Parameter::new("src_chain_id", bytes32_type()),
             Parameter::new("deposit_id", CLType::U128),
             Parameter::new("dest_token", CLType::Key),
-            Parameter::new("recipient", CLType::Key),
+            Parameter::new("recipient", CLType::String),
             Parameter::new("forwarder_router_address", CLType::String),
         ],
         CLType::Unit,
@@ -103,7 +102,7 @@ pub fn i_relay_with_message() -> EntryPoint {
             Parameter::new("src_chain_id", bytes32_type()),
             Parameter::new("deposit_id", CLType::U128),
             Parameter::new("dest_token", CLType::Key),
-            Parameter::new("recipient", CLType::Key),
+            Parameter::new("recipient", CLType::String),
             Parameter::new("message", bytes_type()),
             Parameter::new("forwarder_router_address", CLType::String),
         ],

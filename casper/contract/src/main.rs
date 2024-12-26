@@ -1,5 +1,6 @@
 #![no_std]
 #![no_main]
+#![feature(core_intrinsics)]
 
 #[cfg(not(target_arch = "wasm32"))]
 compile_error!("target arch should be wasm32: compile with '--target wasm32-unknown-unknown'");
@@ -22,12 +23,12 @@ use casper_contract::{
     unwrap_or_revert::UnwrapOrRevert,
 };
 use casper_types::{
-    account::{self, AccountHash},
+    account::AccountHash,
     addressable_entity::{EntityKindTag, NamedKeys},
-    bytesrepr::{self, Bytes, FromBytes, ToBytes},
+    bytesrepr::{Bytes, FromBytes, ToBytes},
     contracts::ContractHash,
-    runtime_args, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key, PackageHash,
-    URef, U128, U256, U512,
+    runtime_args, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key, URef, U128,
+    U256, U512,
 };
 use contract::{
     constants::{
@@ -43,10 +44,10 @@ use contract::{entry_points::entry_points, events};
 use ethabi::{encode, ethereum_types::Address, ParamType, Token};
 use sha3::{Digest, Keccak256};
 
-use core::{ops::Add, panic::PanicInfo};
+use core::panic::PanicInfo;
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    loop {}
+pub fn panic(_info: &core::panic::PanicInfo) -> ! {
+    core::intrinsics::abort();
 }
 
 fn store_result<T: CLTyped + ToBytes>(result: T) {
@@ -59,10 +60,6 @@ fn store_result<T: CLTyped + ToBytes>(result: T) {
         }
     }
 }
-// extern crate wee_alloc;
-//
-// #[global_allocator]
-// static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
 
 pub fn keccak256(data: &[u8]) -> Box<[u8]> {
     let mut hasher = Keccak256::new();
@@ -82,8 +79,15 @@ pub fn get_stored_value<T: FromBytes + CLTyped>(key_name: &str) -> T {
         .unwrap_or_revert_with(ApiError::ValueNotFound)
 }
 
+pub fn get_uref(name: &str) -> URef {
+    let key = runtime::get_key(name).unwrap_or_else(|| runtime::revert(ApiError::GetKey));
+    key.into_uref()
+        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant))
+}
+
 #[no_mangle]
 pub extern "C" fn set_dest_details() {
+    check_admin_account();
     let dest_chain_id: Vec<String> = runtime::get_named_arg("dest_chain_id");
     let domain_ids: Vec<U128> = runtime::get_named_arg("domain_ids");
     let fees: Vec<U256> = runtime::get_named_arg("fees");
@@ -107,8 +111,10 @@ pub extern "C" fn set_dest_details() {
             fee: fees[i],
             is_set: is_set[i],
         };
-        dest_details.insert(dest_chain_id[i].clone(), new_detail.clone());
-
+        dest_details.insert(dest_chain_id[i].clone(), new_detail);
+        //write value in dest_details map
+        let dest_details_uref = get_uref(constants::DEST_DETAILS_KEY);
+        storage::write(dest_details_uref, dest_details.clone());
         let data = *dest_details
             .get(&dest_chain_id[i].clone())
             .unwrap_or(&new_detail);
@@ -146,10 +152,7 @@ pub extern "C" fn i_deposit() {
         runtime::revert(AssetForwarderError::AmountTooLarge);
     }
 
-    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
-        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
-        .into_uref()
-        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
+    let deposit_nonce_uref = get_uref(constants::DEPOSIT_NONCE_KEY);
 
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
@@ -407,17 +410,19 @@ pub extern "C" fn i_relay_with_message() {
         "amount" => amount,
     };
 
-    let _ = runtime::call_contract::<()>(
-        dest_token_hash.into(),
+    runtime::call_contract::<()>(
+        dest_token_hash,
         TRANSFER_FROM_ENTRYPOINT,
         transfer_from_args,
     );
 
     if !recipient_bytes.is_empty() && !message.is_empty() {
         let args = runtime_args! {
+            "token_hash" => dest_token_hash,
+            "amount" => amount,
             "message" => message.clone()
         };
-        runtime::call_contract(recipient_hash, "handle_message", args)
+        runtime::call_contract::<()>(recipient_hash, "handle_message", args);
     }
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
         .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
@@ -550,8 +555,23 @@ pub fn get_execute_record() {
 }
 
 #[no_mangle]
-pub fn init() {
+pub extern "C" fn init() {
+    ensure_not_init();
+
+    runtime::put_key(constants::INITIALIZED, storage::new_uref(true).into());
     events::init_events();
+}
+
+fn ensure_not_init() {
+    if let Some(initialized_key) = runtime::get_key(constants::INITIALIZED) {
+        let initialized: bool = storage::read(initialized_key.into_uref().unwrap_or_revert())
+            .unwrap_or_revert()
+            .unwrap_or_default();
+
+        if initialized {
+            runtime::revert(AssetForwarderError::AlreadyInitialized);
+        }
+    }
 }
 
 #[no_mangle]
@@ -589,13 +609,10 @@ pub fn upgrade() {
     storage::disable_contract_version(contract_package_hash, previous_contract_hash)
         .unwrap_or_revert_with(AssetForwarderError::FailedToDisableContractVersion);
     runtime::put_key(
-        &format!("{CONTRACT_NAME}"),
+        CONTRACT_NAME,
         Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash),
     );
-    runtime::put_key(
-        &format!("{VERSION_KEY}"),
-        storage::new_uref(contract_version).into(),
-    );
+    runtime::put_key(VERSION_KEY, storage::new_uref(contract_version).into());
 }
 
 fn install_contract() {
@@ -662,27 +679,20 @@ fn install_contract() {
         named_keys
     };
 
-    // let mut message_topics = BTreeMap::new();
-    // message_topics.insert(EVENTS.to_string(), MessageTopicOperation::Add);
-
-    // let package_hash_key = format!("{constants::contract::PACKAGE_NAME}{contract_name}");
-
-    let package_hash_key = format!("{PACKAGE_NAME}");
     let (contract_hash, contract_version) = storage::new_contract(
         entry_points(),
         Some(named_keys),
-        Some(package_hash_key),
-        Some(format!("{ACCESS_UREF}")),
+        Some(PACKAGE_NAME.to_string()),
+        Some(ACCESS_UREF.to_string()),
         None,
     );
 
     let contract_hash_key =
         Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash);
 
-    let contract_hash = format!("{CONTRACT_NAME}");
-    let version_key = format!("{VERSION_KEY}");
-    runtime::put_key(&contract_hash, contract_hash_key);
-    runtime::put_key(&version_key, storage::new_uref(contract_version).into());
+    runtime::put_key(CONTRACT_NAME, contract_hash_key);
+    runtime::put_key(VERSION_KEY, storage::new_uref(contract_version).into());
+    runtime::call_contract::<()>(contract_hash, "init", runtime_args! {});
 }
 
 pub fn get_key<T: FromBytes + CLTyped>(name: &str) -> T {

@@ -1,14 +1,12 @@
 //! Implementation details.
-use core::{convert::TryInto, mem::MaybeUninit};
+use core::mem::MaybeUninit;
 
 use casper_contract::{
     contract_api::{self},
     ext_ffi,
     unwrap_or_revert::UnwrapOrRevert,
 };
-use casper_types::{
-    api_error, bytesrepr, system::CallStackElement, ApiError, CLTyped, EntityAddr, Key, URef, U256,
-};
+use casper_types::{api_error, bytesrepr, system::CallStackElement, ApiError, Key};
 extern crate alloc;
 
 use alloc::vec::Vec;
