@@ -40,48 +40,6 @@ export async function i_deposit(client: Client) {
       : new PublicKey(afArgs.assetForwarder),
   });
 
-  const trecipient = new PublicKey(
-    "YVumnRgzQG3Qng2qiEaxTx4aZzSwZaUi3bv7L4W2YjK"
-  );
-  console.log(client.deployer.publicKey);
-  console.log(WRAPPED_SOL_MINT);
-  console.log(NATIVE_MINT);
-
-  const ba = await tokenBalance(
-    client.getAssociatedTokenAccount(
-      WRAPPED_SOL_MINT,
-      client.deployer.publicKey,
-      TOKEN_PROGRAM_ID
-    )
-  );
-  console.log(ba.toNumber());
-  return;
-
-  const t = await transferChecked(
-    client.provider.connection,
-    client.deployer,
-    client.getAssociatedTokenAccount(
-      WRAPPED_SOL_MINT,
-      client.deployer.publicKey,
-      TOKEN_PROGRAM_ID
-    ),
-    WRAPPED_SOL_MINT,
-    client.getAssociatedTokenAccount(
-      WRAPPED_SOL_MINT,
-      trecipient,
-      TOKEN_PROGRAM_ID
-    ),
-    client.deployer,
-    ba.toNumber(),
-    9,
-    [],
-    {
-      "commitment": "confirmed",
-    }
-  );
-  console.log(t);
-
-  return;
   const depositData = {
     partnerId: new anchor.BN(args.partner_id),
     amount: new anchor.BN(args.amount),
@@ -90,8 +48,8 @@ export async function i_deposit(client: Client) {
     refundRecipient: args.refund_recipient
       ? new PublicKey(args.refund_recipient)
       : args.src_token == "11111111111111111111111111111111"
-      ? client.deployer.publicKey
-      : (
+        ? client.deployer.publicKey
+        : (
           await client.getOrCreateAssociatedTokenAccount(
             new PublicKey(args.src_token),
             client.deployer.publicKey
@@ -133,8 +91,8 @@ export async function i_deposit_message(client: Client) {
     refundRecipient: args.refund_recipient
       ? new PublicKey(args.refund_recipient)
       : args.src_token == "11111111111111111111111111111111"
-      ? client.deployer.publicKey
-      : (
+        ? client.deployer.publicKey
+        : (
           await client.getOrCreateAssociatedTokenAccount(
             new PublicKey(args.src_token),
             client.deployer.publicKey

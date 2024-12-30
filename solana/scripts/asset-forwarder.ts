@@ -41,9 +41,7 @@ export async function ifn() {
             private_key.startsWith("0x") ? private_key : `0x${private_key}`
           )
         );
-    console.log(ethers.hexlify(deployer.secretKey));
 
-    return;
     const clustorConfig = getClustorConfig(net);
     const provider = anchor.AnchorProvider.local(clustorConfig.url);
     const client = new Client(provider, deployer);

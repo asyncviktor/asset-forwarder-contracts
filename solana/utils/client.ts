@@ -1013,6 +1013,7 @@ export class Client extends ArgsClient {
   }> {
     const isNative = new PublicKey(0) == srcToken;
     const signature = await this.assetForwarderInstance.methods
+      //@ts-ignore
       .iDepositInfo(feeAmount, depositId, withDraw, withDraw ? null : decimals)
       .accounts({
         assetForwarderAccount:
