@@ -1,0 +1,16 @@
+{
+  "name": "aptos-asset-forwarder-contracts",
+  "version": "1.0.0",
+  "main": "index.js",
+  "author": "Priyanshu Mishra <priyanshu@routerprotocol.com>",
+  "license": "MIT",
+  "dependencies": {
+    "@aptos-labs/ts-sdk": "^1.33.1",
+    "dotenv": "^16.4.7",
+    "ethers": "^6.13.5",
+    "fs-extra": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/fs-extra": "^11.0.4"
+  }
+}
