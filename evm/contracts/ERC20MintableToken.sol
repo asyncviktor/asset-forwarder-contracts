@@ -34,4 +34,8 @@ contract ERC20MintableToken is
     function mint(address to, uint256 amount) public onlyRole(MINTER_ROLE) {
         _mint(to, amount);
     }
+
+    function _burn(address account, uint256 amount) internal override onlyRole(MINTER_ROLE) {
+        super._burn(account, amount);
+    }
 }
