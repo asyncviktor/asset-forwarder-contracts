@@ -19,14 +19,13 @@ import "./libraries/TransferHelper.sol";
 import "./interface/IAugustusSwapper.sol";
 import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
-import "./DexSpanRoot.sol";
-import { IDexSpanView } from "./DexSpanView.sol";
+import "./DexSpanView.sol";
 import "../interfaces/IMessageHandler.sol";
 
 import "../interfaces/IOkxApprovalProxy.sol";
 import "../interfaces/IOkxDex.sol";
 
-contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
+contract TronDexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
     using SafeMath for uint256;
     using DisableFlags for uint256;
@@ -575,7 +574,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             : fromToken;
 
 
-        if(flag == 0x0FA5) {
+        if(flagCode == 0x0FA5) {
         /** ***********TODO: Review the following changes*****
         * a:-> Here first get the the proxy address from the dexaddress, ex: proxyAddress = IOkxDex(aggregatorFactoryAddress).approveProxy();
         * b:-> Then using the proxy address, we need to figure out the approval address, ex: approvalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();

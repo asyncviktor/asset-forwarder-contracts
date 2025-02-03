@@ -19,8 +19,7 @@ import "./libraries/TransferHelper.sol";
 import "./interface/IAugustusSwapper.sol";
 import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
-import "./DexSpanRoot.sol";
-import { IDexSpanView } from "./DexSpanView.sol";
+import "./DexSpanView.sol";
 import "../interfaces/IMessageHandler.sol";
 
 contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
