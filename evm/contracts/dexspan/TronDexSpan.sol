@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/Multicall.sol";
+// import "@openzeppelin/contracts/utils/Multicall.sol";
 import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
@@ -573,20 +573,24 @@ contract TronDexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             ? wnativeAddress
             : fromToken;
 
-
-        if(flagCode == 0x0FA5) {
-        /** ***********TODO: Review the following changes*****
-        * a:-> Here first get the the proxy address from the dexaddress, ex: proxyAddress = IOkxDex(aggregatorFactoryAddress).approveProxy();
-        * b:-> Then using the proxy address, we need to figure out the approval address, ex: approvalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();
-        * c:-> give approval to this ex: fromTokenReal.universalApprove(address(), amount);
-        */
-            address proxyAddress = IOkxDex(address(aggregatorFactoryAddress))._APPROVE_PROXY();
+        if (flagCode == 0x0FA5) {
+            /** ***********TODO: Review the following changes*****
+             * a:-> Here first get the the proxy address from the dexaddress, ex: proxyAddress = IOkxDex(aggregatorFactoryAddress).approveProxy();
+             * b:-> Then using the proxy address, we need to figure out the approval address, ex: approvalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();
+             * c:-> give approval to this ex: fromTokenReal.universalApprove(address(), amount);
+             */
+            address proxyAddress = IOkxDex(address(aggregatorFactoryAddress))
+                ._APPROVE_PROXY();
             require(proxyAddress != address(0), "ZeroAddress OkxProxy");
-            address appovalAddress = IOkxApprovalProxy(proxyAddress).tokenApprove();
+            address appovalAddress = IOkxApprovalProxy(proxyAddress)
+                .tokenApprove();
             require(appovalAddress != address(0), "ZeroAddress OkxApproval");
             fromTokenReal.universalApprove(appovalAddress, amount);
         } else {
-            fromTokenReal.universalApprove(address(aggregatorFactoryAddress), amount);
+            fromTokenReal.universalApprove(
+                address(aggregatorFactoryAddress),
+                amount
+            );
         }
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(aggregatorFactoryAddress).call(_data);

@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/utils/Multicall.sol";
+// import "@openzeppelin/contracts/utils/Multicall.sol";
 import "./interface/IUniswapFactory.sol";
 import "./interface/IUniswapV2Factory.sol";
 import "./interface/IHandlerReserve.sol";
@@ -570,7 +570,10 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             ? wnativeAddress
             : fromToken;
 
-        fromTokenReal.universalApprove(address(aggregatorFactoryAddress), amount);
+        fromTokenReal.universalApprove(
+            address(aggregatorFactoryAddress),
+            amount
+        );
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, ) = address(aggregatorFactoryAddress).call(_data);
         if (!success) revert ExcecutionFailed();
