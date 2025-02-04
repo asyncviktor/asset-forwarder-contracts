@@ -1,490 +1,290 @@
-import { SuiClient } from "@mysten/sui/client";
-import { Transaction } from "@mysten/sui/transactions";
-const { Ed25519Keypair } = require("@mysten/sui/keypairs/ed25519");
-import {
-  fetchMessageAndAssettation,
-  getAmountCoin,
-  getBoolean,
-  confirmOnceAgain,
-  getRoleName,
-  getRoleObject,
-  getUsdcConfig,
-  parseCommandLineArgs,
-  signAndSendTx,
-  getDestDetailsObject,
-} from "../utils";
-import { bcs } from "@mysten/bcs";
 import { ethers } from "ethers";
+import {
+  AccountAddress,
+  Aptos,
+  Ed25519Account,
+  MoveVector,
+  U128,
+  U32,
+  U64,
+  U8,
+} from "@aptos-labs/ts-sdk";
+import { getBoolean, parseCommandLineArgs } from "../utils/utils";
+import { buildAndPublishOrUpgradePackage } from "../aptos/publish";
+import * as fse from "fs-extra";
+import { fetchMessageAndAssettation, getUsdcConfig } from "./utils";
 
-const GAS_BUDGET = 1_000_000_000;
-export async function set_dest_details(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
+const filePath = "contracts";
+const packageName = "external-bridge";
+
+export async function publish_or_upgrade(
+  client: Aptos,
+  account: Ed25519Account
 ) {
+  let { net, upgrade, package_id } = parseCommandLineArgs();
+  // Artifacts to be generated when building the package
+
+  // Which artifacts to include in the package. This can be one of `none`, `sparse`, and `all`. `none` is
+  // the most compact form and does not allow to reconstruct a source package from chain; `sparse` is the
+  // minimal set of artifacts needed to reconstruct a source package; `all` includes all available
+  // artifacts. The choice of included artifacts heavily influences the size and therefore gas cost of
+  // publishing: `none` is the size of bytecode alone; `sparse` is roughly 2 times as much; and `all` 3-4 as
+  // much.
+  // [default: sparse]
+  // [possible values: none, sparse, all]
+
+  const config = getUsdcConfig(net);
+  const includedArtifacts = "sparse";
+  const response = await buildAndPublishOrUpgradePackage(
+    client,
+    `${filePath}/${packageName}/`,
+    account,
+    "external_bridge", //package name
+    [
+      {
+        name: "aptos_extensions",
+        address: config.aptos_extensions,
+      },
+      {
+        name: "message_transmitter",
+        address: config.message_transmitter,
+      },
+      {
+        name: "token_messenger_minter",
+        address: config.token_messenger_minter,
+      },
+      {
+        name: "stablecoin",
+        address: config.stablecoin,
+      },
+      {
+        name: "usdc",
+        address: config.usdc,
+      },
+      {
+        name: "deployer",
+        address: account.accountAddress.toString(),
+      },
+    ],
+    includedArtifacts,
+    getBoolean(upgrade),
+    package_id
+  );
+  console.log(
+    `${
+      getBoolean(upgrade) ? "Upgraded" : "Deployed"
+    } Successfully With TxHash: `,
+    response.result.hash,
+    " | PackageId: ",
+    response.package_id
+  );
+}
+
+export async function set_dest_details(client: Aptos, account: Ed25519Account) {
   let {
     package_id,
-    state_id,
     base_fee,
     ata_creation_fee,
     domain_id,
     dest_chain_id_bytes,
   } = parseCommandLineArgs();
-  const resourceSetterRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
+  const functionArguments = [
+    MoveVector.U8(ethers.getBytes(dest_chain_id_bytes)),
+    new U32(domain_id),
+    new U64(base_fee),
+    new U64(ata_creation_fee),
+  ];
+
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      function: `${package_id}::external_bridge::set_dest_details`,
+      functionArguments,
+      typeArguments: [],
     },
-    1
-  );
-  if (!resourceSetterRoleObject)
-    throw new Error("signer don't have resource_setter_cap role");
-  const txb = new Transaction();
-  txb.moveCall({
-    target: `${package_id}::external_bridge::set_dest_details`,
-    arguments: [
-      txb.object(state_id), // external bridge object id
-      txb.object(resourceSetterRoleObject.objectId), // resource_setter_cap
-      txb.pure(
-        bcs
-          .vector(bcs.u8())
-          .serialize(ethers.getBytes(dest_chain_id_bytes).map(Number))
-          .toBytes()
-      ), //   dest_chain_id_bytes
-      txb.pure.u32(domain_id),
-      txb.pure.u64(base_fee ? base_fee : 0),
-      txb.pure.u64(ata_creation_fee ? ata_creation_fee : 0),
-    ],
   });
-  console.log("Broadcasting Sui set_dest_details tx...");
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`set_dest_details transaction successful: ${result.digest} \n`);
+  console.log("Broadcasting set_dest_details tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`set_dest_details transaction successful: ${result.hash} \n`);
 }
 
 export async function unset_dest_details(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
+  client: Aptos,
+  account: Ed25519Account
 ) {
-  let { package_id, state_id, dest_chain_id_bytes } = parseCommandLineArgs();
-  const resourceSetterRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
+  let { package_id, dest_chain_id_bytes } = parseCommandLineArgs();
+  const functionArguments = [
+    MoveVector.U8(ethers.getBytes(dest_chain_id_bytes)),
+  ];
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      function: `${package_id}::external_bridge::unset_dest_details`,
+      functionArguments,
+      typeArguments: [],
     },
-    1
-  );
-  if (!resourceSetterRoleObject)
-    throw new Error("signer don't have resource_setter_cap role");
-
-  const txb = new Transaction();
-  txb.moveCall({
-    target: `${package_id}::external_bridge::unset_dest_details`,
-    arguments: [
-      txb.object(state_id), // external bridge object id
-      txb.object(resourceSetterRoleObject.objectId), // resource_setter_cap
-      txb.pure(
-        bcs
-          .vector(bcs.u8())
-          .serialize(ethers.getBytes(dest_chain_id_bytes).map(Number))
-          .toBytes()
-      ), //   dest_chain_id_bytes
-    ],
   });
-  console.log("Broadcasting Sui unset_dest_details tx...");
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`unset_dest_details transaction successful: ${result.digest} \n`);
+  console.log("Broadcasting unset_dest_details tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`unset_dest_details transaction successful: ${result.hash} \n`);
 }
 
-export async function pause_or_unpause(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
-) {
-  let { package_id, state_id, pause } = parseCommandLineArgs();
-  const pauserRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
-    },
-    2
-  );
-  if (!pauserRoleObject) throw new Error("signer don't have pauser role");
-  const txb = new Transaction();
+export async function pause_or_unpause(client: Aptos, account: Ed25519Account) {
+  let { package_id, pause } = parseCommandLineArgs();
+
   const _ = getBoolean(pause) ? "pause" : "unpause";
-  txb.moveCall({
-    target: `${package_id}::external_bridge::${_}`,
-    arguments: [
-      txb.object(state_id), // external bridge object id
-      txb.object(pauserRoleObject.objectId), // resource_setter_cap
-    ],
-  });
-  console.log(`Broadcasting Sui ${_} tx...`);
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`${_} transaction successful: ${result.digest} \n`);
-}
-
-export async function rescue_fee(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
-) {
-  let { package_id, state_id, recipient, amount } = parseCommandLineArgs();
-  const adminRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      function: `${package_id}::external_bridge::${_}`,
+      functionArguments: [],
+      typeArguments: [],
     },
-    0
-  );
-  if (!adminRoleObject) throw new Error("signer don't have admin role");
-  if (!amount) {
-    const externalBridgeObject = await client.getObject({
-      id: state_id,
-      options: {
-        showContent: true,
-      },
-    });
-    //@ts-ignore
-    amount = externalBridgeObject.data.content.fields.balance;
-  }
-  const txb = new Transaction();
-  txb.moveCall({
-    target: `${package_id}::external_bridge::rescue_fee`,
-    arguments: [
-      txb.object(state_id),
-      txb.object(adminRoleObject.objectId),
-      txb.pure.u64(amount),
-      txb.pure.address(
-        recipient ? recipient : signer.getPublicKey().toSuiAddress()
-      ),
-    ],
   });
-  console.log("Broadcasting Sui rescue_fee tx...");
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`rescue_fee transaction successful: ${result.digest} \n`);
+  console.log(`Broadcasting ${_} tx...`);
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`${_} transaction successful: ${result.hash} \n`);
 }
 
-export async function i_deposit_usdc(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair,
-  net?: string
-) {
+export async function i_deposit_usdc(client: Aptos, account: Ed25519Account) {
   let {
     package_id,
-    state_id,
     tx_type,
     partner_id,
     dest_chain_id_bytes,
     recipient,
     data,
     amount,
-    direct,
+    net,
   } = parseCommandLineArgs();
-  tx_type = Number(tx_type);
+  tx_type = Number(tx_type ? tx_type : 0);
+  partner_id = partner_id ? "999" : partner_id;
   amount = Number(amount);
-  const config = getUsdcConfig(net);
-  if (getBoolean(direct)) package_id = config.token_messenger_minter_id;
-  const usdcCoinType = `${config.usdc}::usdc::USDC`;
 
-  let [txb, finalUsdcCoins] = await getAmountCoin(
-    client,
-    new Transaction(),
-    signer.getPublicKey().toSuiAddress(),
-    amount,
-    usdcCoinType
+  const buffer = fse.readFileSync(
+    "precompiled-move-scripts/testnet/external-bridge/i_deposit_usdc.mv"
+    // "contracts/external-bridge/build/ExternalBridge/bytecode_scripts/i_deposit_usdc_0.mv"
   );
-  let farguments: any[] = [];
-  let target: string;
-  if (direct) {
-    target = `${package_id}::deposit_for_burn::deposit_for_burn`;
-    farguments = [
-      finalUsdcCoins, // usdc coins
-      txb.pure.u32(7), // destination_domain
-      txb.pure.address(recipient), // mint_recipient
-      txb.object(config.token_messenger_minter_state), // message_transmitter state
-      txb.object(config.message_transmitter_state), // message_transmitter state
-      txb.object("0x403"), // deny_list id, fixed address
-      txb.object(config.treasury), // treasury object Treasury<USDC>
-    ];
-  } else {
-    const { ata_creation_fee, base_fee, domain_id } =
-      await getDestDetailsObject(client, state_id, dest_chain_id_bytes);
-    let totalFee = Number(base_fee);
-    if (tx_type >= 2) totalFee += Number(ata_creation_fee);
-    if (tx_type > 0 && (!data || ethers.getBytes(data).length != 32))
-      throw new Error("data field cann't be empty for dst solana");
-    //NOTE: Handle it properly
-    const [txb1, finalFeeCoins] = await getAmountCoin(
-      client,
-      txb,
-      signer.getPublicKey().toSuiAddress(),
-      totalFee
-    );
-    txb = txb1;
-    target = `${package_id}::external_bridge::i_deposit_usdc`;
-    farguments = [
-      txb.object(state_id), // external bridge
-      finalFeeCoins, // fee_coins
-      finalUsdcCoins, // usdc coins
-      txb.pure.u8(tx_type ? tx_type : 0),
-      txb.pure.u128(partner_id ? partner_id : 999),
-      txb.pure(
-        bcs
-          .vector(bcs.u8())
-          .serialize(ethers.getBytes(dest_chain_id_bytes).map(Number))
-          .toBytes()
-      ), //   dest_chain_id_bytes
-      txb.pure.address(recipient), // mint_recipient
-      txb.pure(
-        bcs
-          .vector(bcs.u8())
-          .serialize(data ? ethers.getBytes(data).map(Number) : [])
-          .toBytes()
-      ), //   data
-      txb.object(config.token_messenger_minter_state), // message_transmitter state
-      txb.object(config.message_transmitter_state), // message_transmitter state
-      txb.object("0x403"), // deny_list id, fixed address
-      txb.object(config.treasury), // treasury object Treasury<USDC>
-    ];
-  }
-  txb.moveCall({
-    target,
-    arguments: farguments,
-    typeArguments: [usdcCoinType],
+  const bytecode = Uint8Array.from(buffer);
+  const config = getUsdcConfig(net);
+
+  const functionArguments: Array<any> = [
+    new U64(amount),
+    AccountAddress.from(config.usdc),
+    new U8(tx_type),
+    new U128(partner_id),
+    MoveVector.U8(ethers.getBytes(dest_chain_id_bytes)),
+    AccountAddress.from(recipient.replace("0x", "").padStart(64, "0")), // mint recipient
+    MoveVector.U8(ethers.getBytes(data ? data : "0x")),
+  ];
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      // function: `${package_id}::external_bridge::`,
+      bytecode,
+      functionArguments,
+    },
   });
-  console.log("Broadcasting Sui deposit_for_burn tx...");
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`deposit_for_burn transaction successful: ${result.digest} \n`);
-  console.log(
-    "IUSDCDepositedEvent: ",
-    result.events.filter(
-      (e) => e.type == `${package_id}::external_bridge::IUSDCDeposited`
-    )[0].parsedJson
-  );
+
+  console.log("Broadcasting deposit_for_burn tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`deposit_for_burn transaction successful: ${result.hash} \n`);
+  //@ts-ignore
+  const event = result.events.filter(
+    (e) => e.type == `${package_id}::external_bridge::IUSDCDeposited`
+  )[0];
+  //@ts-ignore
+  console.log("IUSDCDepositedEvent: ", {
+    type: event.type,
+    data: event.data,
+  });
 }
 
 export async function receive_message(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair,
+  client: Aptos,
+  account: Ed25519Account,
   net?: string
 ) {
   let { src_domain, tx_hash } = parseCommandLineArgs();
-  const config = getUsdcConfig(net);
   const { message, attestation } = await fetchMessageAndAssettation(
     net,
     tx_hash,
     Number(src_domain)
   );
-  const receiveMessageTx = new Transaction();
-  const [receipt] = receiveMessageTx.moveCall({
-    target: `${config.message_transmitter_id}::receive_message::receive_message`,
-    arguments: [
-      receiveMessageTx.pure.vector(
-        "u8",
-        Buffer.from(message.replace("0x", ""), "hex")
-      ), // message as byte array
-      receiveMessageTx.pure.vector(
-        "u8",
-        Buffer.from(attestation.replace("0x", ""), "hex")
-      ), // attestation as byte array
-      receiveMessageTx.object(config.message_transmitter_state), // message_transmitter state
-    ],
-  });
-  const [stampReceiptTicketWithBurnMessage] = receiveMessageTx.moveCall({
-    target: `${config.token_messenger_minter_id}::handle_receive_message::handle_receive_message`,
-    arguments: [
-      receipt, // Receipt object returned from receive_message call
-      receiveMessageTx.object(config.token_messenger_minter_state), // token_messenger_minter state
-      receiveMessageTx.object("0x403"), // deny list, fixed address
-      receiveMessageTx.object(config.treasury), // usdc treasury object Treasury<T>
-    ],
-    typeArguments: [`${config.usdc}::usdc::USDC`],
-  });
-  const [stampReceiptTicket, burnMessage] = receiveMessageTx.moveCall({
-    target: `${config.token_messenger_minter_id}::handle_receive_message::deconstruct_stamp_receipt_ticket_with_burn_message`,
-    arguments: [
-      stampReceiptTicketWithBurnMessage, // Receipt object returned from receive_message call
-    ],
-    typeArguments: [],
-  });
-  const [stampedReceipt] = receiveMessageTx.moveCall({
-    target: `${config.message_transmitter_id}::receive_message::stamp_receipt`,
-    arguments: [
-      stampReceiptTicket,
-      receiveMessageTx.object(config.message_transmitter_state), // token_messenger_minter state
-    ],
-    typeArguments: [
-      `${config.token_messenger_minter_id}::message_transmitter_authenticator::MessageTransmitterAuthenticator`,
-    ],
-  });
-  receiveMessageTx.moveCall({
-    target: `${config.message_transmitter_id}::receive_message::complete_receive_message`,
-    arguments: [
-      stampedReceipt,
-      receiveMessageTx.object(config.message_transmitter_state), // message_transmitter state
-    ],
-  });
-  // Manually set the gas budget. This is sometimes required
-  // for PTBs that pass objects between transaction calls.
-  // receiveMessageTx.setGasBudget(GAS_BUDGET);
 
-  // receiveMessageTx.setSender(signer.getPublicKey().toSuiAddress());
-  // await client.dryRunTransactionBlock({
-  //   transactionBlock: await receiveMessageTx.build({
-  //     client,
-  //   }),
-  // });
-
-  console.log("Broadcasting Sui receive_message tx...");
-  const receiveMessageOutput = await signAndSendTx(
-    client,
-    receiveMessageTx,
-    signer
+  const bytecode = Uint8Array.from(
+    fse.readFileSync(
+      "precompiled-move-scripts/testnet/cctp/handle_receive_message.mv"
+    )
   );
-  console.log(
-    `receive_message transaction successful: ${receiveMessageOutput.digest} \n`
-  );
-}
-
-export async function grant_role(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
-) {
-  let { package_id, role_type, grant_to } = parseCommandLineArgs();
-  grant_to = grant_to ? grant_to : signer.getPublicKey().toSuiAddress();
-  const roleName =
-    role_type == 0
-      ? "AdminCap"
-      : role_type == 1
-      ? "ResourceSetterCap"
-      : "PauseCap";
-  const adminRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
-    },
-    0
-  );
-  if (!adminRoleObject) throw new Error("signer don't have admin role");
-
-  const objects = (
-    await client.getOwnedObjects({
-      owner: grant_to,
-      filter: {
-        MoveModule: {
-          package: package_id,
-          module: "external_bridge",
-        },
-      },
-      options: {
-        showContent: true,
-      },
-    })
-  ).data;
-  const exist =
-    objects.filter(
-      ({ data }) =>
-        //@ts-ignore
-        data.content.type == `${package_id}::external_bridge::${roleName}`
-    ).length != 0;
-  if (exist) throw new Error("grantee already have role");
-  const txb = new Transaction();
-  txb.moveCall({
-    target: `${package_id}::external_bridge::grant_role`,
-    arguments: [
-      txb.object(adminRoleObject.objectId),
-      txb.pure.u8(role_type),
-      txb.pure.address(
-        grant_to ? grant_to : signer.getPublicKey().toSuiAddress()
-      ),
-    ],
-  });
-  console.log("Broadcasting Sui grant_role tx...");
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`grant_role transaction successful: ${result.digest} \n`);
-}
-
-export async function renounce_role(
-  client: SuiClient,
-  signer: typeof Ed25519Keypair
-) {
-  let { package_id, role_type } = parseCommandLineArgs();
-  role_type = Number(role_type);
-  const signerRoleObject = await getRoleObject(
-    client,
-    signer.getPublicKey().toSuiAddress(),
-    {
-      package_id,
-      module_name: "external_bridge",
-    },
-    role_type
-  );
-  if (!signerRoleObject) throw new Error("signer don't have admin role");
-  const txb = new Transaction();
-  const _fn =
-    role_type == 0
-      ? "renounce_admin_cap"
-      : role_type == 1
-      ? "renounce_resource_setter_cap"
-      : "renounce_pause_cap";
-  await confirmOnceAgain(
-    `are you sure to renounce ${getRoleName(role_type)} role?`
-  );
-  txb.moveCall({
-    target: `${package_id}::external_bridge::${_fn}`,
-    arguments: [txb.object(signerRoleObject.objectId)],
-  });
-  console.log(`Broadcasting Sui ${_fn} tx...`);
-  const result = await signAndSendTx(client, txb, signer);
-  console.log(`${_fn} transaction successful: ${result.digest} \n`);
-}
-
-export async function isNonceUsed(
-  client: SuiClient,
-  state: string,
-  sourceDomain: number,
-  nonce: number
-) {
-  let used_nonce_key = generateUsedNonceKey(sourceDomain, nonce);
-  const { data } = await client.getObject({
-    id: state,
-    options: {
-      showContent: true,
+  const functionArguments: Array<any> = [
+    MoveVector.U8(ethers.getBytes(message)),
+    MoveVector.U8(ethers.getBytes(attestation)),
+  ];
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      bytecode,
+      functionArguments,
     },
   });
-  //@ts-ignore
-  const used_nonces = data.content.fields.used_nonces;
-  try {
-    const { data } = await client.getDynamicFieldObject({
-      parentId: used_nonces.fields.id.id,
-      name: {
-        type: "address",
-        value: used_nonce_key,
-      },
-    });
-    if (!data) return false;
-    //@ts-ignore
-    return data.content.fields.value;
-  } catch (error) {
-    //TODO: filter out error
-    return false;
-  }
+  console.log("Broadcasting receive_message tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`receive_message transaction successful: ${result.hash} \n`);
 }
 
-export function generateUsedNonceKey(sourceDomain: number, nonce: number) {
-  // // // Create (source_domain, nonce) concatenated bytes vector
-  let used_nonce_key = bcs.u32().serialize(sourceDomain).toBytes();
-  used_nonce_key = Uint8Array.from([
-    ...used_nonce_key,
-    ...ethers.toUtf8Bytes("-"),
-    ...bcs.u64().serialize(nonce).toBytes(),
-  ]);
-  return ethers.keccak256(used_nonce_key);
+export async function rescue_fee(client: Aptos, account: Ed25519Account) {
+  let { package_id, recipient, amount } = parseCommandLineArgs();
+  recipient = recipient ? recipient : account.accountAddress.toString();
+
+  const functionArguments: Array<any> = [
+    AccountAddress.from(recipient),
+    new U64(amount),
+  ];
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      function: `${package_id}::external_bridge::rescue_fee`,
+      functionArguments,
+    },
+  });
+  console.log("Broadcasting rescue_fee tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`rescue_fee transaction successful: ${result.hash} \n`);
 }

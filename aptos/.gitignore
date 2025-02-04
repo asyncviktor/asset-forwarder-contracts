@@ -1,9 +1,8 @@
-build
+.aptos/
+build/
 
 .env
-
 node_modules
-
 
 deployment/deployments.json
 scripts/config/asset-forwarder.json
