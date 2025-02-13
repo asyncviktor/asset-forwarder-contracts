@@ -3,7 +3,7 @@ use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
 use crate::state::{
     EXECUTE_RECORD, IS_PAUSED, IBC_RELAYER_INCENTIVE, CONFIG,
     TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
-    PACKET_STATUS, PacketInfo,
+    PACKET_STATUS, PacketInfo, DEPOSIT_NONCE,
 };
 use crate::contract::DEFAULT_INCENTIVE;
 use hex;
@@ -26,6 +26,7 @@ pub fn handle_query_msg(
         QueryMsg::TransferChannel { prefix } => to_json_binary(&get_channel(deps, prefix)?),
         QueryMsg::PacketStatus { nonce } => to_json_binary(&get_packet_status(deps, nonce)?),
         QueryMsg::Config {} => to_json_binary(&get_config(deps)?),
+        QueryMsg::LatestDepositNonce {} => to_json_binary(&get_latest_deposit_nonce(deps)?),
     }
 }
 
@@ -76,4 +77,10 @@ pub fn get_config(deps: Deps) -> StdResult<Config> {
     let config = CONFIG.load(deps.storage)?;
 
     Ok(config)
+}
+
+pub fn get_latest_deposit_nonce(deps: Deps) -> StdResult<u64> {
+    let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
+
+    Ok(deposit_nonce)
 }

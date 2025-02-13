@@ -165,6 +165,7 @@ pub enum QueryMsg {
         nonce: u64,
     },
     Config {},
+    LatestDepositNonce {},
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
