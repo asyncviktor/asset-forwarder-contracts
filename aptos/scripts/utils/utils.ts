@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import fse from "fs-extra";
+import path from "path";
 
 export function getBoolean(str: string): boolean {
   if (!str) return false;
@@ -123,4 +124,40 @@ export class DeploymentStore {
 
     fse.writeFileSync(this.storePath, JSON.stringify(deploymentData));
   }
+}
+
+export async function moveBuildScripts(
+  package_name: string,
+  env: string = "testnet"
+) {
+  const srcDir = path.join(
+    __dirname,
+    `../../contracts/${package_name}/build/${package_name}/bytecode_scripts`
+  );
+  const destDir = path.join(
+    __dirname,
+    `../../precompiled-move-scripts/${env}/${package_name}`
+  );
+  if (!fse.existsSync(destDir)) {
+    fse.mkdirSync(destDir, { recursive: true });
+  }
+  fse.readdir(srcDir, (err, files) => {
+    if (err) {
+      console.error("Error reading source directory:", err);
+      return;
+    }
+    files.forEach((file) => {
+      const oldPath = path.join(srcDir, file);
+      const newFileName = file.replace(/_(\d+)(\.[^.]+)$/, "$2");
+      const newPath = path.join(destDir, newFileName);
+
+      fse.copyFile(oldPath, newPath, (err) => {
+        if (err) {
+          console.error(`Error moving file ${file}:`, err);
+        } else {
+          console.log(`Moved: ${file} -> ${newFileName}`);
+        }
+      });
+    });
+  });
 }

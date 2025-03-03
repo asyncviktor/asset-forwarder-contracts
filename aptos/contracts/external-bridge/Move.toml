@@ -1,5 +1,5 @@
 [package]
-name = "ExternalBridge"
+name = "external-bridge"
 version = "1.0.0"
 upgrade_policy = "compatible"
 authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
