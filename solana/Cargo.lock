@@ -862,17 +862,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dexspan"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "anchor-spl",
- "asset_forwarder",
- "num-derive",
- "num-traits",
-]
-
-[[package]]
 name = "digest"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

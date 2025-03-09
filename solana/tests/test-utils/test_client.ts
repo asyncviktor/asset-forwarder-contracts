@@ -544,13 +544,17 @@ export class TestClient {
     associate_pub_key: PublicKey,
     tokenProgram: PublicKey = TOKEN_2022_PROGRAM_ID
   ): Promise<anchor.BN> {
-    const associateAccount = await getAccount(
-      this.provider.connection,
-      associate_pub_key,
-      "confirmed",
-      tokenProgram
-    );
-    return new anchor.BN(associateAccount.amount.toString());
+    try {
+      const associateAccount = await getAccount(
+        this.provider.connection,
+        associate_pub_key,
+        "confirmed",
+        tokenProgram
+      );
+      return new anchor.BN(associateAccount.amount.toString());
+    } catch (error) {
+      return new anchor.BN(0);
+    }
   }
 
   async mintRoute(recipient: PublicKey, amount: anchor.BN) {

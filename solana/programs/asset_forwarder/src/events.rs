@@ -50,7 +50,7 @@ pub struct FundsPaidWithMessage {
 
 #[event]
 pub struct DepositInfoUpdate {
-    pub src_token: Pubkey,
+    pub src_token: [u8; 64],
     pub fee_amount: u64,
     pub deposit_id: u128,
     pub event_nonce: u128,

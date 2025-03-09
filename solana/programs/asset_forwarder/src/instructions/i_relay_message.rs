@@ -1,4 +1,4 @@
-use crate::_internal::{_is_in_limit, _keccak256, _transfer_native_from};
+use crate::_internal::{_is_in_limit, _keccak256, _should_wsol, _transfer_native_from, _transfer_token_from};
 use crate::{
     AssetForwarderAccount, AssetForwarderError, EmptyAccount, FundsPaidWithMessage,
     IRelayMessageExecution, PacketAccount, RelayDataMessage, ASSET_FORWARDER, AUTHORITY,
@@ -6,8 +6,6 @@ use crate::{
 };
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
-use anchor_spl::token_2022::transfer_checked;
-use anchor_spl::token_interface::TransferChecked;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
 //NOTE: While iDepositMessage From Other Chain [[HandlerProgram, HandlerAccount, Recipient, ...RemainingAccounts]]
@@ -36,8 +34,8 @@ pub(crate) fn i_relay_message<'info>(
     i_relay_message_execution.handler_program_pub_key = relay_data.handler_program;
     i_relay_message_execution.dst_token = relay_data.dst_token;
     i_relay_message_execution.recipient = relay_data.recipient;
-    i_relay_message_execution.decimals = if relay_data.decimals.is_some() {
-        relay_data.decimals.unwrap()
+    i_relay_message_execution.unwrap = if relay_data.unwrap {
+        1
     } else {
         0
     };
@@ -154,9 +152,11 @@ pub struct CompleteIRelayMessage<'info> {
     pub handler_account: UncheckedAccount<'info>,
     #[account(
         mut,
-        token::token_program = token_program
+        token::token_program = token_program,
+        constraint = depositor_associate_token.mint.key() == mint.key() @AssetForwarderError::MismatchOwnerOrMint,
+        constraint = depositor_associate_token.owner.key() == depositor.key() @AssetForwarderError::MismatchOwnerOrMint,
     )]
-    pub depositor_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
+    pub depositor_associate_token: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         init_if_needed, 
         associated_token::mint = mint,
@@ -166,9 +166,9 @@ pub struct CompleteIRelayMessage<'info> {
     )]
     pub recipient_associate_token: Option<Box<InterfaceAccount<'info, TokenAccount>>>,
     #[account(mut)]
-    pub mint: Option<Box<InterfaceAccount<'info, Mint>>>,
-    pub token_program: Option<Interface<'info, TokenInterface>>,
-    pub associated_token_program: Option<Program<'info, AssociatedToken>>,
+    pub mint: Box<InterfaceAccount<'info, Mint>>,
+    pub token_program: Interface<'info, TokenInterface>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
     /// CHECK: Can have different program id
     pub handler_program: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
@@ -201,8 +201,8 @@ pub(crate) fn complete_i_relay_message<'info>(
     if claim_msg_hash != i_relay_message_execution.msg_hash {
         return Err(AssetForwarderError::WrongPdaGenerated.into());
     }
-    let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
 
+    let asset_forwarder_account = &mut ctx.accounts.asset_forwarder_account;
     let signer_seeds: &[&[&[u8]]] = &[&[AUTHORITY, &[ctx.bumps.authority]]];
     let mut handle_message_ctx =
         CpiContext::<message_handler_interface::cpi::accounts::HandleMessage>::new_with_signer(
@@ -211,8 +211,6 @@ pub(crate) fn complete_i_relay_message<'info>(
                 message_handler_account: ctx.accounts.handler_account.to_account_info(),
                 packet_account: packet_account.to_account_info(),
                 af_authority: ctx.accounts.authority.to_account_info(),
-                // mint: token_mint_info,
-                // token_program: token_program_info,
                 system_program: ctx.accounts.system_program.to_account_info(),
             },
             signer_seeds,
@@ -220,44 +218,43 @@ pub(crate) fn complete_i_relay_message<'info>(
 
     let mut reference = 0usize;
     if i_relay_message_execution.dst_token == Pubkey::from([0; 32]) {
+        _should_wsol(ctx.accounts.mint.key())?;
+        anchor_spl::token_2022::close_account(
+            CpiContext::<anchor_spl::token_2022::CloseAccount>::new(
+                ctx.accounts.token_program.to_account_info(),
+                anchor_spl::token_2022::CloseAccount {
+                    account: ctx.accounts.depositor_associate_token.to_account_info() ,
+                    destination: ctx.accounts.depositor.to_account_info(),
+                    authority: ctx.accounts.depositor.to_account_info(),
+                },
+            )
+        )?;
         _transfer_native_from(
             ctx.accounts.system_program.to_account_info(),
             ctx.accounts.depositor.to_account_info(),
-            ctx.accounts.recipient.to_account_info(),
+            ctx.accounts.recipient.to_account_info(), 
             i_relay_message_execution.amount(),
-            false,
+false
         )?;
     } else {
-        let token_program = ctx.accounts.token_program.clone().unwrap();
-        let depositor_associate_token = ctx.accounts.depositor_associate_token.clone().unwrap();
-        let mint = ctx.accounts.mint.clone().unwrap();
-        let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
-        if i_relay_message_execution.dst_token != mint.key() {
+        if i_relay_message_execution.dst_token != ctx.accounts.mint.key() {
             return Err(AssetForwarderError::WrongAccountInfo.into());
         }
-        if depositor_associate_token.mint != mint.key()
-            || depositor_associate_token.owner != ctx.accounts.depositor.key()
-        {
-            return Err(AssetForwarderError::MismatchOwnerOrMint.into());
-        }
-        let ctx: CpiContext<TransferChecked> = CpiContext::new(
-            token_program.to_account_info(),
-            TransferChecked {
-                from: depositor_associate_token.to_account_info(),
-                to: recipient_associate_token.to_account_info(),
-                authority: ctx.accounts.depositor.to_account_info(),
-                mint: mint.to_account_info(),
-            },
-        );
-        transfer_checked(
-            ctx,
+        let recipient_associate_token = ctx.accounts.recipient_associate_token.clone().unwrap();
+        _transfer_token_from(
+            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.depositor_associate_token .to_account_info(),
+            recipient_associate_token.to_account_info(),
+            ctx.accounts.depositor.to_account_info(),
+            ctx.accounts.mint.to_account_info(),
             i_relay_message_execution.amount(),
-            i_relay_message_execution.decimals,
+            ctx.accounts.mint.decimals,
+            &[]
         )?;
         reference = 2;
         handle_message_ctx
             .remaining_accounts
-            .extend_from_slice(&[mint.to_account_info(), token_program.to_account_info()]);
+            .extend_from_slice(&[ctx.accounts.mint.to_account_info(), ctx.accounts.token_program.to_account_info()]);
     }
     asset_forwarder_account.deposit_nonce = asset_forwarder_account.deposit_nonce + 1;
     handle_message_ctx

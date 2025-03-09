@@ -1,6 +1,9 @@
+use std::str::FromStr;
+
 use crate::state::AssetForwarderAccount;
 use crate::{AssetForwarderError, Bytes32, PausableError, ASSET_FORWARDER, MAX_TRANSFER_SIZE};
 use anchor_lang::accounts::account::Account;
+use anchor_lang::prelude::Pubkey;
 use anchor_lang::solana_program::program_error::ProgramError;
 use anchor_lang::solana_program::rent::Rent;
 use anchor_lang::solana_program::sysvar::Sysvar;
@@ -31,6 +34,7 @@ pub(crate) fn _transfer_token_from<'info>(
     mint: AccountInfo<'info>,
     amount: u64,
     decimals: u8,
+    signer_seeds: &[&[&[u8]]],
 ) -> Result<(), Error> {
     let ctx = CpiContext::new(
         token_program.to_account_info(),
@@ -41,7 +45,7 @@ pub(crate) fn _transfer_token_from<'info>(
             mint,
         },
     );
-    transfer_checked(ctx, amount, decimals)
+    transfer_checked(ctx.with_signer(signer_seeds), amount, decimals)
 }
 
 pub(crate) fn _transfer_token_from_pda<'info>(
@@ -77,22 +81,26 @@ pub(crate) fn _transfer_native_from<'info>(
     amount: u64,
     is_from_pda: bool,
 ) -> Result<(), Error> {
-    if amount == 0 {
-        return Ok(());
-    }
     if is_from_pda {
+        let mut transfer_amount = amount;
         let current_balance = from.lamports();
         // required minimum balance for rent-exemption
         let rent = Rent::get()?;
         let rent_exempt_minimum = rent.minimum_balance(from.data_len());
-        if current_balance < amount + rent_exempt_minimum {
+        if current_balance < transfer_amount + rent_exempt_minimum {
             return Err(ProgramError::InsufficientFunds.into());
         }
+        if transfer_amount == 0 {
+            transfer_amount = current_balance - rent_exempt_minimum;
+        }
         // deduct amount
-        **from.try_borrow_mut_lamports()? -= amount;
-        **to.try_borrow_mut_lamports()? += amount;
+        **from.try_borrow_mut_lamports()? -= transfer_amount;
+        **to.try_borrow_mut_lamports()? += transfer_amount;
         return Ok(());
     } else {
+        if amount == 0 {
+            return Ok(());
+        }
         if from.lamports() < amount {
             return Err(ProgramError::InsufficientFunds.into());
         }
@@ -151,8 +159,15 @@ pub(crate) fn _when_pause(dapp_acc: &Account<'_, AssetForwarderAccount>) -> Resu
 }
 
 pub(crate) fn _is_in_limit(amount: u64) -> Result<(), Error> {
-    if amount > MAX_TRANSFER_SIZE {
-        return Err(AssetForwarderError::AmountToLarge.into());
+    if amount > MAX_TRANSFER_SIZE || amount == 0 {
+        return Err(AssetForwarderError::AmountToLargeOrZero.into());
+    }
+    Ok(())
+}
+
+pub(crate) fn _should_wsol(mint: Pubkey) -> Result<(), Error> {
+    if mint != Pubkey::from_str("So11111111111111111111111111111111111111112").unwrap() {
+        return Err(AssetForwarderError::NotWrappedNative.into());
     }
     Ok(())
 }
