@@ -1,0 +1,4 @@
+pub const DEFAULT_ADMIN_ROLE: &str = "DEFAULT_ADMIN_ROLE";
+pub const MINTER_ROLE: &str = "MINTER_ROLE";
+pub const PAUSER_ROLE: &str = "PAUSER_ROLE";
+pub const RESOURCE_SETTER_ROLE: &str = "RESOURCE_SETTER_ROLE";
