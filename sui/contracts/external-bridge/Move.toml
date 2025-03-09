@@ -1,0 +1,24 @@
+[package]
+name = "external_bridge"
+version = "1.0.0"
+edition = "2024.beta"                                                               # To use the Move 2024 edition, currently in alpha
+license = "MIT"                                                                     # e.g., "MIT", "GPL", "Apache 2.0"
+authors = ["Priyanshu Mishra (priyanshu@routerprotocol.com)"]
+published-at = "0x722da8d31fd0527ade46c62ba07d1161666aa5c848983f6cc1c6198e4d986484"
+
+[dependencies]
+Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "a4185da5659d8d299d34e1bb2515ff1f7e32a20a", override = true }
+# TokenMessengerMinter = { git = "https://github.com/circlefin/sui-cctp", subdir = "packages/token_messenger_minter", rev = "testnet", override = true }
+# MessageTransmitter = { git = "https://github.com/circlefin/sui-cctp", subdir = "packages/message_transmitter", rev = "testnet", override = true }
+# stablecoin = { git = "https://github.com/circlefin/stablecoin-sui", subdir = "packages/stablecoin", rev = "d0904ae", override = true }
+
+# TokenMessengerMinter = { git = "https://github.com/dpowxconsensus/sui-cctp", subdir = "packages/token_messenger_minter", rev = "testnet", override = true }
+# MessageTransmitter = { git = "https://github.com/dpowxconsensus/sui-cctp", subdir = "packages/message_transmitter", rev = "testnet", override = true }
+# stablecoin = { git = "https://github.com/dpowxconsensus/stablecoin-sui", subdir = "packages/stablecoin", rev = "master", override = true }
+
+TokenMessengerMinter = { git = "https://github.com/dpowxconsensus/sui-cctp", subdir = "packages/token_messenger_minter", rev = "mainnet", override = true }
+MessageTransmitter = { git = "https://github.com/dpowxconsensus/sui-cctp", subdir = "packages/message_transmitter", rev = "mainnet", override = true }
+stablecoin = { git = "https://github.com/dpowxconsensus/stablecoin-sui", subdir = "packages/stablecoin", rev = "master", override = true }
+
+[addresses]
+external_bridge = "0x722da8d31fd0527ade46c62ba07d1161666aa5c848983f6cc1c6198e4d986484"

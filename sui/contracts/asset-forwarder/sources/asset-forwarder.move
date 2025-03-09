@@ -5,9 +5,6 @@ module asset_forwarder::asset_forwarder {
     use sui::coin::{Self, Coin};
     use asset_forwarder::events;
     use asset_forwarder::helper;
-    use gateway::gateway_contract;
-    use sui::transfer::Receiving;
-    use router_protocol::reader;
     use std::type_name;
     
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -22,6 +19,7 @@ module asset_forwarder::asset_forwarder {
     const ERR_NOT_IN_LIMIT: u64 = 5;
     const ERR_UNKNOWN_ROLE: u64 = 6;
     const ERR_ONLY_CREATOR: u64 = 7;
+    const ERR_SLIPPAGE_TOLERANCE_EXCEEDED: u64 = 8;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     ///  AdminCap | ResourceSetterCap | PauseCap
@@ -50,6 +48,7 @@ module asset_forwarder::asset_forwarder {
         message_hash: vector<u8>,
         forwarder: address,
         deposit_id: u256,
+        min_return: u64,
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         packet: vector<u8>,
@@ -65,6 +64,7 @@ module asset_forwarder::asset_forwarder {
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         amount: u64,
+        min_return: u64,
         forwarder_router_address: String,
     }
 
@@ -85,7 +85,7 @@ module asset_forwarder::asset_forwarder {
         initialized: bool,
         // to store balances
         balances: ObjectBag,
-        users_balance: Table<String, u64>, // address + token_type => amount 
+        users_balance: Table<vector<u8>, u64>, // address + token_type => amount 
     }
 
     fun init(ctx: &mut TxContext) {
@@ -264,6 +264,7 @@ module asset_forwarder::asset_forwarder {
         self: &mut AssetForwarder,
         coin: Coin<T>,
         // Relay Data 
+        min_return: u64,
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
         recipient: address,
@@ -273,12 +274,13 @@ module asset_forwarder::asset_forwarder {
     ) {
         when_not_paused(self);
         let amount = coin::value(&coin);
+        assert!(amount >= min_return, ERR_SLIPPAGE_TOLERANCE_EXCEEDED);
         is_in_limit(self, amount);
         let dest_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
         //TODO: need to figure out dest_token validation, as forwarder can pass random token while passing correct dest_token as input, 
         // can be done via taking CoinMetadata<T> but let's data old token dont't have it then it will cause issue
         let message_hash = helper::get_i_relay_msg_hash(
-            amount,
+            min_return,
             src_chain_id,
             deposit_id,
             dest_token,
@@ -297,6 +299,7 @@ module asset_forwarder::asset_forwarder {
             deposit_id,
             src_chain_id, // Bytes32
             dest_token,
+            min_return,
             amount,
             forwarder_router_address,
         )
@@ -306,6 +309,7 @@ module asset_forwarder::asset_forwarder {
         self: &mut AssetForwarder,
         coin: Coin<T>,
         // Relay Data
+        min_return: u64,
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
         recipient: vector<u8>,
@@ -316,12 +320,13 @@ module asset_forwarder::asset_forwarder {
     ) {
         when_not_paused(self);
         let amount = coin::value(&coin);
+        assert!(amount >= min_return, ERR_SLIPPAGE_TOLERANCE_EXCEEDED);
         is_in_limit(self, amount);
         let dest_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
         //TODO: need to figure out dest_token validation, as forwarder can pass random token while passing correct dest_token as input, 
         // can be done via taking CoinMetadata<T> but let's data old token dont't have it then it will cause issue
         let message_hash = helper::get_i_relay_message_msg_hash(
-            amount,
+            min_return,
             src_chain_id,
             deposit_id,
             dest_token,
@@ -339,6 +344,7 @@ module asset_forwarder::asset_forwarder {
             message_hash,
             forwarder: tx_context::sender(ctx),
             deposit_id,
+            min_return,
             src_chain_id,
             dest_token,
             packet: message,
@@ -360,6 +366,7 @@ module asset_forwarder::asset_forwarder {
             message_hash,
             forwarder,
             deposit_id,
+            min_return,
             src_chain_id,
             dest_token,
             packet,
@@ -375,6 +382,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id,
             dest_token,
             amount: coin::value(&coin),
+            min_return,
             forwarder_router_address,
         };
         (iargs, coin, dest_token, packet)
@@ -399,6 +407,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id,
             dest_token,
             amount,
+            min_return,
             forwarder_router_address,
         } = iargs;
         id.delete();
@@ -411,6 +420,7 @@ module asset_forwarder::asset_forwarder {
             deposit_id,
             src_chain_id, // Bytes32
             dest_token,
+            min_return,
             amount,
             exec_data,
             exec_flag,
@@ -418,33 +428,9 @@ module asset_forwarder::asset_forwarder {
         );
     }
 
-    public entry fun i_receive(self: &mut AssetForwarder, gateway_contract_obj: &mut gateway_contract::GatewayContract, sent: Receiving<gateway_contract::ExecuteDappIReceive>, ctx: &mut TxContext) {
-        let execute_dapp: gateway_contract::ExecuteDappIReceive = transfer::public_receive(&mut self.id, sent);
-        let (_request_sender, packet, _src_chain_id) = gateway_contract::get_i_receive_args(&execute_dapp);
-        let reader = reader::new_reader(packet);
-        let recipient = reader::read_address(&reader, 0);
-        let tokens = reader::read_vector_bytes(&reader, 1);
-        let amounts = reader::read_vector_u256(&reader, 2);
-        let mut i = 0;
-        while(i < tokens.length()) {
-            // users_balance   
-            let token = string::utf8(*vector::borrow(&tokens,i));
-            let user_key = get_user_balances_key(recipient, &token);
-            let amount: u64 = *amounts.borrow(i) as u64;
-            if(table::contains(&self.users_balance, user_key)) {
-                let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, user_key);
-                *prev_amount = *prev_amount + amount;
-            } else {
-                table::add(&mut self.users_balance, user_key, amount);
-            };
-            i = i + 1;
-        };
-        gateway_contract::executed_i_receive_dapp(gateway_contract_obj, execute_dapp, vector[], true, ctx)
-    }
-
-    public entry fun withdraw_funds<T>(self: &mut AssetForwarder, amount: u64, ctx: &mut TxContext) {
+    public entry fun withdraw_funds<T>(self: &mut AssetForwarder, withdraw_for: address, amount: u64, ctx: &mut TxContext) {
         let src_token = string::from_ascii(type_name::into_string(type_name::get<T>()));
-        let user_key = get_user_balances_key(tx_context::sender(ctx), &src_token);
+        let user_key = helper::get_user_balances_key(withdraw_for, &src_token);
         let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, user_key);
         assert!(*prev_amount >= amount, ERR_INSUFFICIENT_BALANCE);
         *prev_amount = *prev_amount - amount;
@@ -455,7 +441,7 @@ module asset_forwarder::asset_forwarder {
         assert!(coin::value(coin_balance) >= amount, ERR_INSUFFICIENT_BALANCE);
         let take_amount = coin::split(coin_balance, amount, ctx);
         // sending to sender instead of taking recipient else some contract can take benefit to withdraw on behalf of user
-        transfer::public_transfer(take_amount, tx_context::sender(ctx)) 
+        transfer::public_transfer(take_amount, withdraw_for) 
     }
 
     //TODO: Not Required: Only Admin
@@ -511,20 +497,6 @@ module asset_forwarder::asset_forwarder {
         }
     }
     
-    public entry fun revoke_pause_role(_admin_cap: &mut AdminCap, pause_cap: PauseCap, _ctx: &mut TxContext) {
-        let PauseCap {
-            id
-        } = pause_cap;
-        id.delete()
-    }
-
-    public entry fun revoke_resource_setter_role(_admin_cap: &mut AdminCap, resource_setter_cap: ResourceSetterCap, _ctx: &mut TxContext) {
-        let ResourceSetterCap {
-            id
-        } = resource_setter_cap;
-        id.delete()
-    }
-
     public entry fun renounce_admin_cap(admin_cap : AdminCap, _ctx: &TxContext) {
         let AdminCap {
             id
@@ -569,6 +541,7 @@ module asset_forwarder::asset_forwarder {
             src_chain_id: _,
             dest_token:_,
             packet: _,
+            min_return: _,
             forwarder_router_address: _,
             coin,
         } = iargs;
@@ -597,10 +570,18 @@ module asset_forwarder::asset_forwarder {
     ///  Internals
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    fun get_user_balances_key(user: address, coin_type: &String): String {
-        let mut str = string::utf8(*string::as_bytes(coin_type));
-        string::append_utf8(&mut str, sui::address::to_bytes(user));
-        str
+
+    public(package) fun borrow_mut_id(self: &mut AssetForwarder): &mut UID {
+       &mut self.id
+    }
+
+    public(package) fun add_withdrawable_balance(self: &mut AssetForwarder, user_key: vector<u8>, amount: u64) {
+        if(table::contains(&self.users_balance, user_key)) {
+            let prev_amount: &mut u64 = table::borrow_mut(&mut self.users_balance, user_key);
+            *prev_amount = *prev_amount + amount;
+        } else {
+            table::add(&mut self.users_balance, user_key, amount);
+        };    
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
