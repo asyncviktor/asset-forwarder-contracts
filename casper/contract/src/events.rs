@@ -3,7 +3,7 @@ use crate::{
     constants::EVENTS,
     types::{Bytes, Bytes32},
 };
-use alloc::{string::String, vec::Vec};
+use alloc::string::String;
 use casper_contract::{contract_api::runtime, unwrap_or_revert::UnwrapOrRevert};
 use casper_event_standard::{emit, Event, Schemas};
 use casper_types::{U128, U512};
@@ -66,7 +66,6 @@ pub struct FundsPaidWithMessageEventLog {
     pub forwarder: String,
     pub nonce: U128,
     pub deposit_id: U128,
-    // pub exec_flag: bool,
     // pub exec_data: Vec<u8>,
     pub src_chain_id: Bytes32,
     pub dest_token: Bytes,
