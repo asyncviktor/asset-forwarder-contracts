@@ -3,7 +3,6 @@ members = [
     "programs/asset_forwarder",
     "programs/message_handler",
     "programs/external_bridge",
-    "programs/dexspan",
     "programs/multicall",
 ]
 

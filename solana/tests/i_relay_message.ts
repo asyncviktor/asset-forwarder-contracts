@@ -13,6 +13,8 @@ import {
   TOKEN_2022_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
+  NATIVE_MINT,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import assert from "assert";
 import { TestClient } from "./test-utils/test_client";
@@ -23,6 +25,7 @@ import {
   getIRelayMessageMsgHash,
   transferSOL,
 } from "../utils/utils";
+import { wrapSol } from "./test-utils/utils";
 
 const forwarderEvmAddress = Array.from(
   ethers.getBytes("0x4E27128CdEF7a3CFFdF800BE3Be6EE74639CB639")
@@ -49,19 +52,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       );
     } catch (err) {}
 
-    // const recipientAssociateAccount = await getOrCreateAssociatedTokenAccount(
-    //   testClient.provider.connection,
-    //   testClient.deployer,
-    //   tokenInfo.mint,
-    //   recipient.publicKey,
-    //   true,
-    //   "confirmed",
-    //   {
-    //     "commitment": "confirmed",
-    //   },
-    //   TOKEN_2022_PROGRAM_ID,
-    //   ASSOCIATED_TOKEN_PROGRAM_ID
-    // );
     const relayDataMessage = {
       handlerProgram: testClient.message_handler_program.programId,
       handlerAccount: testClient.messageHandlerAccount,
@@ -74,7 +64,7 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
       ),
       amount: new anchor.BN(10),
       depositId: new anchor.BN(1),
-      decimals: tokenInfo.decimal,
+      unwrap: false,
     };
     const message = new Array(7000).fill(1);
     // const beforeRecipientBalance = await testClient.tokenBalance(
@@ -216,13 +206,6 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
 
   it("i_relay_message_native", async () => {
     const recipient = anchor.web3.Keypair.generate();
-    await transferSOL(
-      testClient.provider,
-      testClient.deployer,
-      recipient.publicKey,
-      2000000000
-    );
-
     const relayDataMessage = {
       handlerProgram: testClient.message_handler_program.programId,
       handlerAccount: testClient.messageHandlerAccount,
@@ -233,11 +216,28 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
           "0x3500000000000000000000000000000000000000000000000000000000000000"
         )
       ),
-      amount: new anchor.BN(10),
+      amount: new anchor.BN(2000000000),
       depositId: new anchor.BN(1),
-      decimals: 0,
+      unwrap: true,
     };
     const message = [1, 2, 3, 4];
+
+    const deployerWrappedAtaAccountAddress = getAssociatedTokenAddressSync(
+      NATIVE_MINT,
+      testClient.deployer.publicKey
+    );
+    const assetForwarderAccounttAddress = getAssociatedTokenAddressSync(
+      NATIVE_MINT,
+      testClient.assetForwarderAccount,
+      true
+    );
+
+    await wrapSol(
+      testClient.provider,
+      testClient.deployer,
+      relayDataMessage.amount
+    );
+
     const {
       account: iRelayMessageExecutionAccount,
       seed: iRelayMessageExecutionSeed,
@@ -319,11 +319,11 @@ export const iRelayMessageTests = async (testClient: TestClient) => {
         recipient: recipient.publicKey,
         handlerProgram: testClient.message_handler_program.programId,
         handlerAccount: testClient.messageHandlerAccount,
-        depositorAssociateToken: null,
+        depositorAssociateToken: deployerWrappedAtaAccountAddress,
         recipientAssociateToken: null,
-        mint: null,
-        tokenProgram: null,
-        associatedTokenProgram: null,
+        mint: NATIVE_MINT,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
         systemProgram: SystemProgram.programId,
       })
       .remainingAccounts(remainingAccounts)

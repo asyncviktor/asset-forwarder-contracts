@@ -1,5 +1,6 @@
 #![no_std]
 #![no_main]
+#![feature(core_intrinsics)]
 
 #[cfg(not(target_arch = "wasm32"))]
 compile_error!("target arch should be wasm32: compile with '--target wasm32-unknown-unknown'");
@@ -9,7 +10,6 @@ extern crate alloc;
 
 use alloc::{
     boxed::Box,
-    collections::BTreeMap,
     format,
     string::{String, ToString},
     vec,
@@ -22,12 +22,12 @@ use casper_contract::{
     unwrap_or_revert::UnwrapOrRevert,
 };
 use casper_types::{
-    account::{self, AccountHash},
+    account::AccountHash,
     addressable_entity::{EntityKindTag, NamedKeys},
-    bytesrepr::{self, Bytes, FromBytes, ToBytes},
+    bytesrepr::{Bytes, FromBytes, ToBytes},
     contracts::ContractHash,
-    runtime_args, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key, PackageHash,
-    URef, U128, U256, U512,
+    runtime_args, AddressableEntityHash, ApiError, CLTyped, CLValue, EntityAddr, Key, URef, U128,
+    U256, U512,
 };
 use contract::{
     constants::{
@@ -43,10 +43,10 @@ use contract::{entry_points::entry_points, events};
 use ethabi::{encode, ethereum_types::Address, ParamType, Token};
 use sha3::{Digest, Keccak256};
 
-use core::{ops::Add, panic::PanicInfo};
+use core::panic::PanicInfo;
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    loop {}
+pub fn panic(_info: &core::panic::PanicInfo) -> ! {
+    core::intrinsics::abort();
 }
 
 fn store_result<T: CLTyped + ToBytes>(result: T) {
@@ -59,10 +59,6 @@ fn store_result<T: CLTyped + ToBytes>(result: T) {
         }
     }
 }
-// extern crate wee_alloc;
-//
-// #[global_allocator]
-// static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
 
 pub fn keccak256(data: &[u8]) -> Box<[u8]> {
     let mut hasher = Keccak256::new();
@@ -82,8 +78,15 @@ pub fn get_stored_value<T: FromBytes + CLTyped>(key_name: &str) -> T {
         .unwrap_or_revert_with(ApiError::ValueNotFound)
 }
 
+pub fn get_uref(name: &str) -> URef {
+    let key = runtime::get_key(name).unwrap_or_else(|| runtime::revert(ApiError::GetKey));
+    key.into_uref()
+        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant))
+}
+
 #[no_mangle]
 pub extern "C" fn set_dest_details() {
+    check_admin_account();
     let dest_chain_id: Vec<String> = runtime::get_named_arg("dest_chain_id");
     let domain_ids: Vec<U128> = runtime::get_named_arg("domain_ids");
     let fees: Vec<U256> = runtime::get_named_arg("fees");
@@ -97,8 +100,7 @@ pub extern "C" fn set_dest_details() {
         runtime::revert(AssetForwarderError::InvalidArgumentLength);
     }
 
-    let mut dest_details: BTreeMap<String, DestDetails> =
-        get_stored_value(constants::DEST_DETAILS_KEY);
+    let dest_details_uref = get_uref(constants::DEST_DETAILS_KEY);
 
     // Update the dest_details dictionary
     for i in 0..dest_chain_id.len() {
@@ -107,11 +109,11 @@ pub extern "C" fn set_dest_details() {
             fee: fees[i],
             is_set: is_set[i],
         };
-        dest_details.insert(dest_chain_id[i].clone(), new_detail.clone());
 
-        let data = *dest_details
-            .get(&dest_chain_id[i].clone())
-            .unwrap_or(&new_detail);
+        storage::dictionary_put(dest_details_uref, &dest_chain_id[i], new_detail.clone());
+        let data = storage::dictionary_get::<DestDetails>(dest_details_uref, &dest_chain_id[i])
+            .unwrap_or_revert()
+            .unwrap_or(new_detail);
         let format_string: String = format!(
             "dest_chain_id: {}, domain_id: {}, fee: {}, is_set: {}",
             dest_chain_id[i].clone(),
@@ -146,10 +148,7 @@ pub extern "C" fn i_deposit() {
         runtime::revert(AssetForwarderError::AmountTooLarge);
     }
 
-    let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
-        .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
-        .into_uref()
-        .unwrap_or_else(|| runtime::revert(ApiError::UnexpectedKeyVariant));
+    let deposit_nonce_uref = get_uref(constants::DEPOSIT_NONCE_KEY);
 
     let current_nonce: U256 = storage::read(deposit_nonce_uref)
         .unwrap_or_else(|_| runtime::revert(ApiError::Read))
@@ -288,19 +287,17 @@ pub extern "C" fn i_relay() {
         recipient_token,
     ]);
     let message = keccak256(&encoded).into_vec();
-    let mut execute_record: BTreeMap<Bytes, bool> = get_stored_value(constants::EXECUTE_RECORD_KEY);
+
+    let execute_record_uref = get_uref(constants::EXECUTE_RECORD_KEY);
     let key = Bytes::from(message.clone());
-    let is_already_executed = *execute_record.get(&key).unwrap_or(&false);
+    let is_already_executed =
+        storage::dictionary_get(execute_record_uref, &hex::encode(key.clone()))
+            .unwrap_or_revert()
+            .unwrap_or_default();
     if is_already_executed {
         runtime::revert(AssetForwarderError::MessageAlreadyExecuted)
     }
-    execute_record.insert(key, true);
-    let execute_record_key =
-        runtime::get_key(constants::EXECUTE_RECORD_KEY).unwrap_or_revert_with(ApiError::GetKey);
-    let execute_record_uref = execute_record_key
-        .into_uref()
-        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
-    storage::write(execute_record_uref, execute_record);
+    write_execute_record(&key, true);
 
     let transfer_from_args = runtime_args! {
         "owner" => sender,
@@ -387,19 +384,16 @@ pub extern "C" fn i_relay_with_message() {
         message_token,
     ]);
     let message_hash = keccak256(&encoded).into_vec();
-    let mut execute_record: BTreeMap<Bytes, bool> = get_stored_value(constants::EXECUTE_RECORD_KEY);
+    let execute_record_uref = get_uref(constants::EXECUTE_RECORD_KEY);
     let key = Bytes::from(message_hash.clone());
-    let is_already_executed = *execute_record.get(&key).unwrap_or(&false);
+    let is_already_executed =
+        storage::dictionary_get(execute_record_uref, &hex::encode(key.clone()))
+            .unwrap_or_revert()
+            .unwrap_or_default();
     if is_already_executed {
         runtime::revert(AssetForwarderError::MessageAlreadyExecuted)
     }
-    execute_record.insert(key, true);
-    let execute_record_key =
-        runtime::get_key(constants::EXECUTE_RECORD_KEY).unwrap_or_revert_with(ApiError::GetKey);
-    let execute_record_uref = execute_record_key
-        .into_uref()
-        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
-    storage::write(execute_record_uref, execute_record);
+    write_execute_record(&key, true);
 
     let transfer_from_args = runtime_args! {
         "owner" => sender,
@@ -407,17 +401,19 @@ pub extern "C" fn i_relay_with_message() {
         "amount" => amount,
     };
 
-    let _ = runtime::call_contract::<()>(
-        dest_token_hash.into(),
+    runtime::call_contract::<()>(
+        dest_token_hash,
         TRANSFER_FROM_ENTRYPOINT,
         transfer_from_args,
     );
 
     if !recipient_bytes.is_empty() && !message.is_empty() {
         let args = runtime_args! {
+            "token_hash" => dest_token_hash,
+            "amount" => amount,
             "message" => message.clone()
         };
-        runtime::call_contract(recipient_hash, "handle_message", args)
+        runtime::call_contract::<()>(recipient_hash, "handle_message", args);
     }
     let deposit_nonce_uref = runtime::get_key(constants::DEPOSIT_NONCE_KEY)
         .unwrap_or_else(|| runtime::revert(ApiError::GetKey))
@@ -529,29 +525,71 @@ pub extern "C" fn i_receive() {
 
 #[no_mangle]
 pub fn get_dest_details() -> Option<DestDetails> {
-    let dest_details_uref = runtime::get_key("dest_details")
-        .unwrap_or_revert()
-        .into_uref()
-        .unwrap_or_revert();
+    let dest_details_uref = get_uref(constants::DEST_DETAILS_KEY);
     let dest_chain_id: Bytes32 = runtime::get_named_arg("dest_chain_id");
-    let dest_details: BTreeMap<Vec<u8>, DestDetails> = storage::read(dest_details_uref)
-        .unwrap_or_revert()
-        .unwrap_or_default();
-    dest_details.get(&dest_chain_id.to_vec()).cloned()
+
+    let dest_chain_id_str = hex::encode(dest_chain_id.as_ref());
+    let dest_details_dict =
+        storage::dictionary_get(dest_details_uref, &dest_chain_id_str).unwrap_or_revert();
+    dest_details_dict
 }
 
 #[no_mangle]
-pub fn get_execute_record() {
+pub fn get_execute_record() -> bool {
     let message_hash: Bytes = runtime::get_named_arg("message");
-    let execute_record: BTreeMap<Bytes, bool> = get_stored_value(constants::EXECUTE_RECORD_KEY);
-    let result = execute_record.get(&message_hash).copied().unwrap_or(false);
-
+    let execute_record_uref = get_uref(constants::EXECUTE_RECORD_KEY);
+    let message_hash_str = bytes_to_hex_string(&message_hash);
+    let execute_record_dict =
+        storage::dictionary_get(execute_record_uref, &message_hash_str).unwrap_or_revert();
+    let result = execute_record_dict.unwrap_or(false);
     runtime::ret(CLValue::from_t(result).unwrap_or_revert());
 }
 
 #[no_mangle]
-pub fn init() {
+pub extern "C" fn init() {
+    ensure_not_init();
+
+    runtime::put_key(constants::INITIALIZED, storage::new_uref(true).into());
     events::init_events();
+}
+
+fn ensure_not_init() {
+    if let Some(initialized_key) = runtime::get_key(constants::INITIALIZED) {
+        let initialized: bool = storage::read(initialized_key.into_uref().unwrap_or_revert())
+            .unwrap_or_revert()
+            .unwrap_or_default();
+
+        if initialized {
+            runtime::revert(AssetForwarderError::AlreadyInitialized);
+        }
+    }
+}
+
+// Helper function to read and write a dictionary
+fn bytes_to_hex_string(bytes: &Bytes) -> String {
+    hex::encode(bytes.as_ref())
+}
+
+pub fn read_execute_record(key: &Bytes) -> Option<bool> {
+    let execute_dict = get_uref("execute_record");
+    let key_str = bytes_to_hex_string(key);
+    storage::dictionary_get(execute_dict, &key_str).unwrap_or_revert()
+}
+
+pub fn write_execute_record(key: &Bytes, value: bool) {
+    let execute_dict = get_uref(constants::EXECUTE_RECORD_KEY);
+    let key_str = bytes_to_hex_string(key);
+    storage::dictionary_put(execute_dict, &key_str, value);
+}
+
+pub fn read_dest_details(key: &str) -> Option<DestDetails> {
+    let dest_details_dict = get_uref(constants::DEST_DETAILS_KEY);
+    storage::dictionary_get(dest_details_dict, key).unwrap_or_revert()
+}
+
+pub fn write_dest_details(key: &str, value: DestDetails) {
+    let dest_details_dict = get_uref(constants::DEST_DETAILS_KEY);
+    storage::dictionary_put(dest_details_dict, key, value);
 }
 
 #[no_mangle]
@@ -589,13 +627,10 @@ pub fn upgrade() {
     storage::disable_contract_version(contract_package_hash, previous_contract_hash)
         .unwrap_or_revert_with(AssetForwarderError::FailedToDisableContractVersion);
     runtime::put_key(
-        &format!("{CONTRACT_NAME}"),
+        CONTRACT_NAME,
         Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash),
     );
-    runtime::put_key(
-        &format!("{VERSION_KEY}"),
-        storage::new_uref(contract_version).into(),
-    );
+    runtime::put_key(VERSION_KEY, storage::new_uref(contract_version).into());
 }
 
 fn install_contract() {
@@ -622,11 +657,8 @@ fn install_contract() {
     let deposit_nonce: U128 = U128::one();
     let deposit_nonce_uref = storage::new_uref(deposit_nonce);
 
-    let execute_record: BTreeMap<Bytes, bool> = BTreeMap::new();
-    let execute_record_uref = storage::new_uref(execute_record);
-
-    let dest_details: BTreeMap<String, DestDetails> = BTreeMap::new();
-    let dest_details_uref = storage::new_uref(dest_details);
+    let execute_record_dict = storage::new_dictionary("execute_record").unwrap_or_revert();
+    let dest_details_dict = storage::new_dictionary("dest_details").unwrap_or_revert();
 
     let named_keys = {
         let mut named_keys = NamedKeys::new();
@@ -639,14 +671,14 @@ fn install_contract() {
             constants::DEPOSIT_NONCE_KEY.to_string(),
             deposit_nonce_uref.into(),
         );
-        named_keys.insert(
-            constants::EXECUTE_RECORD_KEY.to_string(),
-            execute_record_uref.into(),
-        );
-        named_keys.insert(
-            constants::DEST_DETAILS_KEY.to_string(),
-            dest_details_uref.into(),
-        );
+        // named_keys.insert(
+        //     constants::EXECUTE_RECORD_KEY.to_string(),
+        //     execute_record_uref.into(),
+        // );
+        // named_keys.insert(
+        //     constants::DEST_DETAILS_KEY.to_string(),
+        //     dest_details_uref.into(),
+        // );
         // named_keys.insert(
         //     constants::ROUTER_MIDDLEWARE_KEY.to_string(),
         //     router_middleware_uref.into(),
@@ -659,30 +691,31 @@ fn install_contract() {
             constants::GATEWAY_CONTRACT_KEY.to_string(),
             gateway_contract_uref.into(),
         );
+        named_keys.insert(
+            constants::EXECUTE_RECORD_KEY.to_string(),
+            execute_record_dict.into(),
+        );
+        named_keys.insert(
+            constants::DEST_DETAILS_KEY.to_string(),
+            dest_details_dict.into(),
+        );
         named_keys
     };
 
-    // let mut message_topics = BTreeMap::new();
-    // message_topics.insert(EVENTS.to_string(), MessageTopicOperation::Add);
-
-    // let package_hash_key = format!("{constants::contract::PACKAGE_NAME}{contract_name}");
-
-    let package_hash_key = format!("{PACKAGE_NAME}");
     let (contract_hash, contract_version) = storage::new_contract(
         entry_points(),
         Some(named_keys),
-        Some(package_hash_key),
-        Some(format!("{ACCESS_UREF}")),
+        Some(PACKAGE_NAME.to_string()),
+        Some(ACCESS_UREF.to_string()),
         None,
     );
 
     let contract_hash_key =
         Key::addressable_entity_key(EntityKindTag::SmartContract, contract_hash);
 
-    let contract_hash = format!("{CONTRACT_NAME}");
-    let version_key = format!("{VERSION_KEY}");
-    runtime::put_key(&contract_hash, contract_hash_key);
-    runtime::put_key(&version_key, storage::new_uref(contract_version).into());
+    runtime::put_key(CONTRACT_NAME, contract_hash_key);
+    runtime::put_key(VERSION_KEY, storage::new_uref(contract_version).into());
+    runtime::call_contract::<()>(contract_hash, "init", runtime_args! {});
 }
 
 pub fn get_key<T: FromBytes + CLTyped>(name: &str) -> T {

@@ -6,9 +6,23 @@ import os from "os";
 import fs from "mz/fs";
 import path from "path";
 import yaml from "yaml";
-import { Connection, Keypair } from "@solana/web3.js";
+import {
+  Connection,
+  Keypair,
+  sendAndConfirmTransaction,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
 import { assert } from "chai";
 import * as anchor from "@coral-xyz/anchor";
+import {
+  createAssociatedTokenAccountInstruction,
+  createSyncNativeInstruction,
+  getAccount,
+  getAssociatedTokenAddressSync,
+  NATIVE_MINT,
+  TOKEN_PROGRAM_ID,
+} from "@solana/spl-token";
 
 /**
  * @private
@@ -149,4 +163,43 @@ export function getEvent(
     }
   }
   throw new Error("Event " + eventName + " not found");
+}
+
+export async function wrapSol(
+  provider: anchor.Provider,
+  signer: Keypair,
+  amount: anchor.BN
+) {
+  const ata = getAssociatedTokenAddressSync(NATIVE_MINT, signer.publicKey);
+  const ixs = [];
+  try {
+    await getAccount(provider.connection, ata, "confirmed");
+  } catch (err) {
+    ixs.push(
+      createAssociatedTokenAccountInstruction(
+        signer.publicKey,
+        ata,
+        signer.publicKey,
+        NATIVE_MINT
+      )
+    );
+  }
+  await sendAndConfirmTransaction(
+    provider.connection,
+    new Transaction().add(
+      ...[
+        ...ixs,
+        SystemProgram.transfer({
+          fromPubkey: signer.publicKey,
+          toPubkey: ata,
+          lamports: amount.toNumber(),
+        }),
+        createSyncNativeInstruction(ata, TOKEN_PROGRAM_ID),
+      ]
+    ),
+    [signer],
+    {
+      commitment: "confirmed",
+    }
+  ).catch(console.log);
 }

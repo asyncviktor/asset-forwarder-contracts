@@ -78,6 +78,7 @@ contract TronDexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     error InvalidCaller();
     error ZeroAddress();
     error ZeroFlag();
+
     error RestrictNativeToken();
     error WrongTokenSent();
     error WrongDataLength();

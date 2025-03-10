@@ -9,6 +9,7 @@ import { iRelayMessageTests } from "./i_relay_message";
 import { rescueTests } from "./rescue";
 import { multiCallTests } from "./multicall";
 import { packetAccountTest } from "./packet_account";
+import { localAccountsTests } from "./local_accounts";
 
 describe("test", () => {
   const testClient = new TestClient(5);
@@ -49,11 +50,15 @@ describe("test", () => {
     await iRelayMessageTests(testClient);
   });
 
-  describe("multical", async () => {
+  describe("multicall", async () => {
     await multiCallTests(testClient);
   });
 
   describe("i_receive", async () => {
     await iReceiveTests(testClient);
+  });
+
+  describe("dexspan", async () => {
+    await localAccountsTests(testClient);
   });
 });

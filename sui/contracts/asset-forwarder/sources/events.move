@@ -101,6 +101,7 @@ module asset_forwarder::events{
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         dest_amount: u64,
+        actual_amount: u64,
         forwarder_router_address: String,
     }
 
@@ -112,6 +113,7 @@ module asset_forwarder::events{
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         dest_amount: u64,
+        actual_amount: u64,
         forwarder_router_address: String,
     ) {
         event::emit(
@@ -123,6 +125,7 @@ module asset_forwarder::events{
                 src_chain_id, // Bytes32
                 dest_token,
                 dest_amount,
+                actual_amount,
                 forwarder_router_address,
             }
         )
@@ -140,6 +143,7 @@ module asset_forwarder::events{
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         dest_amount: u64,
+        actual_amount: u64,
         exec_data: vector<u8>,
         exec_flag: bool,
         forwarder_router_address: String,
@@ -153,6 +157,7 @@ module asset_forwarder::events{
         src_chain_id: vector<u8>, // Bytes32
         dest_token: String,
         dest_amount: u64,
+        actual_amount: u64,
         exec_data: vector<u8>,
         exec_flag: bool,
         forwarder_router_address: String,
@@ -166,6 +171,7 @@ module asset_forwarder::events{
                 src_chain_id, // Bytes32
                 dest_token,
                 dest_amount,
+                actual_amount,
                 exec_data,
                 exec_flag,
                 forwarder_router_address,

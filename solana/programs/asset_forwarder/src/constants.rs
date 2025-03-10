@@ -1,4 +1,5 @@
 pub const MAX_TRANSFER_SIZE: u64 = 10_u64.pow(19);
+pub const DISCRIMINATOR_SIZE: usize = 8;
 
 // Assumed: zero address as chain's native address
 pub const NATIVE_TOKEN: [u8; 32] = [0; 32];
@@ -20,3 +21,7 @@ pub const ACCOUNT_MANAGER: &[u8] = b"ACCOUNT_MANAGER"; // Manages external accou
 pub const PACKET_SEED_PREFIX: &[u8] = b"PA_";
 pub const I_RELAY_EXECUTION_SEED_PREFIX: &[u8] = b"RE_";
 pub const CLAIM_MSG_HASH_SEED_PREFIX: &[u8] = b"MH_";
+
+// PREFIXES: KEEPING PREFIX SMALLER LENGTH
+pub const USER_ACCOUNT: &[u8] = b"UA_";
+pub const USER_TOKEN_ACCOUNT: &[u8] = b"TA_";
