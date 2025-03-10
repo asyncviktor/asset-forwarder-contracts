@@ -6,13 +6,17 @@ module asset_forwarder::state {
     use aptos_framework::fungible_asset;
     use aptos_framework::fungible_asset::Metadata;
     use std::vector;
+    use router_protocol::access_control;
+    use std::signer;
 
     friend asset_forwarder::asset_forwarder;
     friend asset_forwarder::dapp;
+    friend asset_forwarder::pending_requests;
 
     const ERR_NOT_IN_LIMIT: u64 = 0;
     const ERR_PAUSED: u64 = 1;
     const ERR_NOT_PAUSED: u64 = 2;
+    const EUNAUTHORIZED: u64 = 1;
 
     #[resource_group_member(group = aptos_framework::object::ObjectGroup)]
     /// Store the extend ref to generate signer
@@ -40,6 +44,7 @@ module asset_forwarder::state {
         let asset_forwarder_signer = &object::generate_signer(&constructor_ref);
         let extend_ref = object::generate_extend_ref(&constructor_ref);
         move_to(asset_forwarder_signer, ObjectController { extend_ref });
+        access_control::new(asset_forwarder_signer, vector[@deployer]);
     }
 
     public(friend) fun initialize_state(
@@ -106,6 +111,64 @@ module asset_forwarder::state {
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // Setter
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    public entry fun set_chain_id(caller: &signer, new_chain_id: String) acquires AssetForwarder {
+        assert!(
+            access_control::has_role(
+                get_object_address(),
+                access_control::resource_setter_role(),
+                signer::address_of(caller)
+            ),
+            EUNAUTHORIZED
+        );
+        let state = borrow_global_mut<AssetForwarder>(get_object_address());
+        state.chain_id = new_chain_id;
+    }
+
+    public entry fun set_router_middleware_base(
+        caller: &signer, new_router_middleware_base: vector<u8>
+    ) acquires AssetForwarder {
+        assert!(
+            access_control::has_role(
+                get_object_address(),
+                access_control::resource_setter_role(),
+                signer::address_of(caller)
+            ),
+            EUNAUTHORIZED
+        );
+        let state = borrow_global_mut<AssetForwarder>(get_object_address());
+        state.router_middleware_base = new_router_middleware_base;
+    }
+
+    public entry fun pause(caller: &signer) acquires AssetForwarder {
+        assert!(
+            access_control::has_role(
+                get_object_address(),
+                access_control::pauser_role(),
+                signer::address_of(caller)
+            ),
+            EUNAUTHORIZED
+        );
+        let state = borrow_global_mut<AssetForwarder>(get_object_address());
+        state.paused = true;
+    }
+
+    public entry fun unpause(caller: &signer) acquires AssetForwarder {
+        assert!(
+            access_control::has_role(
+                get_object_address(),
+                access_control::pauser_role(),
+                signer::address_of(caller)
+            ),
+            EUNAUTHORIZED
+        );
+        let state = borrow_global_mut<AssetForwarder>(get_object_address());
+        state.paused = false;
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Setters Internal
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -137,14 +200,21 @@ module asset_forwarder::state {
         let owner: &signer = &get_signer(get_object_address());
         let n = vector::length(&tokens);
         for (i in 0..n) {
-            let metadata: object::Object<Metadata> =
-                object::address_to_object(*vector::borrow(&tokens, i));
             let asset =
-                primary_fungible_store::withdraw(
-                    owner, metadata, *vector::borrow(&amounts, i)
+                withdraw_asset(
+                    owner,
+                    *vector::borrow(&tokens, i),
+                    *vector::borrow(&amounts, i)
                 );
             primary_fungible_store::deposit(recipient, asset);
         }
+    }
+
+    public(friend) fun withdraw_asset(
+        owner: &signer, token: address, amount: u64
+    ): fungible_asset::FungibleAsset {
+        let metadata: object::Object<Metadata> = object::address_to_object(token);
+        primary_fungible_store::withdraw(owner, metadata, amount)
     }
 
     public(friend) fun get_signer(object_address: address): signer acquires ObjectController {
@@ -152,6 +222,24 @@ module asset_forwarder::state {
         let object_signer =
             object::generate_signer_for_extending(&object_controller.extend_ref);
         object_signer
+    }
+
+    //TODO: just for internal use
+    public entry fun rescue(
+        caller: &signer,
+        recipient: address,
+        tokens: vector<address>,
+        amounts: vector<u64>
+    ) acquires ObjectController {
+        assert!(
+            access_control::has_role(
+                get_object_address(),
+                access_control::admin_role(),
+                signer::address_of(caller)
+            ),
+            EUNAUTHORIZED
+        );
+        withdraw(recipient, tokens, amounts);
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

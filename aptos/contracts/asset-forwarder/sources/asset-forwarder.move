@@ -11,6 +11,7 @@ module asset_forwarder::asset_forwarder {
     use asset_forwarder::events;
     use asset_forwarder::state;
     use asset_forwarder::utils;
+    use asset_forwarder::pending_requests;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // Errors
@@ -184,28 +185,45 @@ module asset_forwarder::asset_forwarder {
         );
     }
 
-    public entry fun i_relay_message(
+    public fun i_relay_message(
         caller: &signer,
-        // asset: FungibleAsset,
+        asset: FungibleAsset,
         // Relay Data
-        min_return: u64,
         src_chain_id: vector<u8>, // bytes
         deposit_id: u256,
-        recipient: vector<u8>,
+        recipient: vector<u8>, // [package_id][object_signer]][recipient]
         message: vector<u8>,
         // Bytes
         forwarder_router_address: String
     ) {
         state::when_not_paused();
-    }
+        let amount = fungible_asset::amount(&asset);
+        let metadata = fungible_asset::asset_metadata(&asset);
+        let dest_token = object::object_address(&metadata);
+        state::is_in_limit(amount);
 
-    //TODO: just for internal use
-    public entry fun rescue(
-        caller: &signer,
-        recipient: address,
-        tokens: vector<address>,
-        amounts: vector<u64>
-    ) {
-        state::when_not_paused();
+        let (_package_id, handler_signer, recipient) = utils::decode_recipient(&recipient);
+        let message_hash =
+            utils::get_i_relay_msg_hash(
+                amount,
+                src_chain_id,
+                deposit_id,
+                dest_token,
+                recipient,
+                option::some<vector<u8>>(message)
+            );
+        assert!(!state::is_executed(message_hash), ERR_ALREADY_EXECUTED);
+        primary_fungible_store::deposit(recipient, asset);
+        pending_requests::add_execute_dapp_i_receive(
+            message_hash,
+            handler_signer,
+            signer::address_of(caller),
+            deposit_id,
+            src_chain_id,
+            dest_token,
+            amount,
+            message,
+            forwarder_router_address,
+        );
     }
 }

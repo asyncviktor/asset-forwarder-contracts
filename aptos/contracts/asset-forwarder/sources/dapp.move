@@ -2,25 +2,28 @@ module asset_forwarder::dapp {
     use asset_forwarder::state;
     use std::vector;
     use std::from_bcs;
+    use gateway::pending_request;
 
     #[test_only]
     use std::debug;
 
     const EINVALID_LENGTH: u64 = 0;
 
-    public entry fun i_receive(_caller: &signer, message_hash: vector<u8>) {
-        // let data =
-        //     pending_request::get_execute_dapp_i_receive(
-        //         &get_signer(get_object_address()), message_hash
-        //     );
-        let (recipient, tokens, amounts) = decode_packet(message_hash);
+    public entry fun i_receive(message_hash: vector<u8>) {
+        let object_address = state::get_object_address();
+        let (message_hash_receipt, _request_sender, packet, _src_chain_id) =
+            pending_request::get_execute_dapp_i_receive(
+                &state::get_signer(object_address), message_hash
+            );
+        let (recipient, tokens, amounts) = decode_packet(packet);
+
         state::withdraw(recipient, tokens, amounts);
-        // pending_request::complete_i_receive(
-        //     &get_signer(get_object_address()),
-        //     data,
-        //     vector[],
-        //     true
-        // );
+        pending_request::complete_i_receive(
+            &state::get_signer(object_address),
+            message_hash_receipt,
+            vector[],
+            true
+        );
     }
 
     fun decode_packet(packet: vector<u8>): (address, vector<address>, vector<u64>) {

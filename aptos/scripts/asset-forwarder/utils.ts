@@ -8,7 +8,7 @@ import {
 } from "@aptos-labs/ts-sdk";
 import { ethers } from "ethers";
 
-function getIReceivePacket(
+export function getIReceivePacket(
   recipient: string,
   tokens: string[],
   amounts: number[]

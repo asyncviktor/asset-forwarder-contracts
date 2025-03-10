@@ -1,0 +1,20 @@
+[package]
+name = "message-handler"
+version = "1.0.0"
+authors = ["Priyanshu Mishra(priyanshu@routerprotocol.com)"]
+upgrade_policy = "compatible"
+
+[addresses]
+deployer = "_"
+message_handler = "_"
+router_protocol = "_"
+
+
+[dev-addresses]
+message_handler = "0x2669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d65"
+deployer = "0x8669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d65"
+gateway = "0x8669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d75"
+router_protocol = "0x8669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44e75"
+
+[dependencies]
+AptosFramework = { git = "https://github.com/aptos-labs/aptos-framework.git", subdir = "aptos-framework", rev = "mainnet" }

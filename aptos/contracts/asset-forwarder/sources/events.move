@@ -3,6 +3,7 @@ module asset_forwarder::events {
     use aptos_framework::event;
 
     friend asset_forwarder::asset_forwarder;
+    friend asset_forwarder::pending_requests;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     //  FundsDeposited
@@ -141,12 +142,10 @@ module asset_forwarder::events {
     struct FundsPaidWithMessage has drop, store {
         message_hash: vector<u8>,
         forwarder: address,
-        nonce: u256,
         deposit_id: u256,
         src_chain_id: vector<u8>, // Bytes32
-        dest_token: String,
+        dest_token: address,
         dest_amount: u64,
-        actual_amount: u64,
         exec_data: vector<u8>,
         exec_flag: bool,
         forwarder_router_address: String
@@ -155,12 +154,10 @@ module asset_forwarder::events {
     public(friend) fun emit_funds_paid_with_message_event(
         message_hash: vector<u8>,
         forwarder: address,
-        nonce: u256,
         deposit_id: u256,
         src_chain_id: vector<u8>, // Bytes32
-        dest_token: String,
+        dest_token: address,
         dest_amount: u64,
-        actual_amount: u64,
         exec_data: vector<u8>,
         exec_flag: bool,
         forwarder_router_address: String
@@ -169,12 +166,10 @@ module asset_forwarder::events {
             FundsPaidWithMessage {
                 message_hash,
                 forwarder,
-                nonce,
                 deposit_id,
                 src_chain_id, // Bytes32
                 dest_token,
                 dest_amount,
-                actual_amount,
                 exec_data,
                 exec_flag,
                 forwarder_router_address

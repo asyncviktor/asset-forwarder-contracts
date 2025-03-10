@@ -3,9 +3,18 @@ module asset_forwarder::utils {
     use std::bcs;
     use std::aptos_hash;
     use std::option;
+    use std::from_bcs;
 
     #[test_only]
     use std::debug;
+
+    public fun decode_recipient(recipient: &vector<u8>): (address, address, address) {
+        (
+            from_bcs::to_address(vector::slice(recipient, 0, 32)), // package_id
+            from_bcs::to_address(vector::slice(recipient, 32, 64)), // object signer
+            from_bcs::to_address(vector::slice(recipient, 64, 96))  // recipient
+        ) 
+    }
 
     public fun get_i_relay_msg_hash(
         amount: u64,
@@ -39,6 +48,9 @@ module asset_forwarder::utils {
                 @0x9c87d99d43e8417c0c65990bbf6974926f76a0242e321444882050c49513c9f6,
                 option::none()
             );
-        assert!(message_hash == x"7563edd04a8fffbe487fdc2105e4d671686501d092232f1cb93d6e1957dffafd");
+        assert!(
+            message_hash
+                == x"7563edd04a8fffbe487fdc2105e4d671686501d092232f1cb93d6e1957dffafd"
+        );
     }
 }

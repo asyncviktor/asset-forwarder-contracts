@@ -16,7 +16,7 @@ import {
 import { getBoolean, parseCommandLineArgs } from "../utils/utils";
 import { buildAndPublishOrUpgradePackage } from "../aptos/publish";
 import * as fse from "fs-extra";
-import { getIRelayMessageHash } from "./utils";
+import { getIReceivePacket, getIRelayMessageHash } from "./utils";
 import assert from "assert";
 
 const filePath = "contracts";
@@ -340,4 +340,34 @@ export async function i_relay(
     iRelayMessageHash == event.data.message_hash,
     "message hash not calcualted correctly"
   );
+}
+
+export async function i_receive(client: Aptos, account: Ed25519Account) {
+  let { net, package_id, recipient, tokens, amounts } = parseCommandLineArgs();
+  recipient = recipient ? recipient : account.accountAddress;
+  tokens = tokens.toString().split(",");
+  amounts = amounts.toString().split(",");
+
+  const transaction = await client.transaction.build.simple({
+    sender: account.accountAddress,
+    data: {
+      function: `${package_id}::dapp::i_receive`,
+      functionArguments: [
+        MoveVector.U8(
+          ethers.getBytes(getIReceivePacket(recipient, tokens, amounts))
+        ),
+      ],
+      typeArguments: [],
+    },
+  });
+
+  console.log("Broadcasting i_receive tx...");
+  const pendingTxn = await client.signAndSubmitTransaction({
+    signer: account,
+    transaction,
+  });
+  const result = await client.waitForTransaction({
+    transactionHash: pendingTxn.hash,
+  });
+  console.log(`i_receive transaction successful: ${result.hash} \n`);
 }

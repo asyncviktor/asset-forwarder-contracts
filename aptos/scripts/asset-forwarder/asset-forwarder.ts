@@ -1,6 +1,7 @@
 import {
   i_deposit,
   i_deposit_info,
+  i_receive,
   i_relay,
   initialize,
   publish_or_upgrade,
@@ -65,6 +66,11 @@ export async function ifn() {
       //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "i_relay" --net testnet --package_id 0x68b8a0d95f59ca2631b59c2751331b196083bbab92f795301ab77a58c3029cc6
       case "i_relay": {
         await i_relay(client, keypair);
+        break;
+      }
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "i_receive" --net testnet --package_id 0x68b8a0d95f59ca2631b59c2751331b196083bbab92f795301ab77a58c3029cc6 --tokens 0xa --amounts 100000000 --recipient 0x0c30fb66e6a67fef5bfc6518943ae5c985d9ccae3a619f764f5aa08280b1610a
+      case "i_receive": {
+        await i_receive(client, keypair);
         break;
       }
       default:
