@@ -10,17 +10,12 @@ import "./interfaces/ICCTPBridge.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
-import "./MultiCaller.sol";
 
-contract CCTPBridge is
-    AccessControl,
-    ReentrancyGuard,
-    Pausable,
-    ICCTPBridge,
-    MultiCaller
-{
+contract CCTPBridge is AccessControl, ReentrancyGuard, Pausable, ICCTPBridge {
     using SafeERC20 for IERC20;
 
+    bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
+    bytes32 public constant PAUSER = keccak256("PAUSER");
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
 
@@ -30,9 +25,6 @@ contract CCTPBridge is
     // USDC token messenger
     ITokenMessenger public tokenMessenger;
     mapping(bytes32 => DestDetails) public destDetails;
-
-    bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
-    bytes32 public constant PAUSER = keccak256("PAUSER");
 
     constructor(
         address _usdcAddress,
@@ -51,8 +43,6 @@ contract CCTPBridge is
         _pause();
     }
 
-    /// @notice Unpauses deposits on the handler.
-    /// @notice Only callable by an address that currently has the PAUSER role.
     function unpause() external onlyRole(PAUSER) whenPaused {
         _unpause();
     }
@@ -80,33 +70,44 @@ contract CCTPBridge is
     }
 
     function iDepositUSDC(
+        uint8 txType, // 0: not to solana, 1: to solana but ata exist 2: to solana but ata not exist
         uint256 partnerId,
         bytes32 destChainIdBytes,
+        uint256 amount,
         bytes32 recipient,
-        uint256 amount
+        bytes memory data
     )
         external
         payable
         nonReentrant
         whenNotPaused
-        isValidRequest(destChainIdBytes)
+        isValidRequest(destChainIdBytes, txType)
     {
         IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
-        _depositForBurn(partnerId, destChainIdBytes, recipient, amount);
+        _depositForBurn(
+            txType,
+            partnerId,
+            destChainIdBytes,
+            recipient,
+            amount,
+            data
+        );
     }
 
     function swapAndIDepositUSDC(
+        uint8 txType,
         uint256 partnerId,
         bytes32 destChainIdBytes,
-        bytes32 recipient,
         uint256 amount,
+        bytes32 recipient,
+        bytes memory data,
         IDexSpan.SwapPayload memory swapPayload
     )
         external
         payable
         nonReentrant
         whenNotPaused
-        isValidRequest(destChainIdBytes)
+        isValidRequest(destChainIdBytes, txType)
     {
         // return token should be usdc token
         if (swapPayload.tokens[swapPayload.tokens.length - 1] != usdc)
@@ -115,7 +116,9 @@ contract CCTPBridge is
         uint256 value = 0;
         if (isNative(swapPayload.tokens[0])) {
             // left native after fee deduction
-            uint256 lvalue = msg.value - destDetails[destChainIdBytes].fee;
+            uint256 lvalue = msg.value - destDetails[destChainIdBytes].baseFee;
+            if (txType >= 2)
+                lvalue -= destDetails[destChainIdBytes].ataCreationFee;
             if (lvalue < amount) revert ICCTPBridge.InvalidAmount();
             value = amount;
         } else {
@@ -135,28 +138,42 @@ contract CCTPBridge is
             true,
             address(this)
         );
-        _depositForBurn(partnerId, destChainIdBytes, recipient, returnAmount);
+        _depositForBurn(
+            txType,
+            partnerId,
+            destChainIdBytes,
+            recipient,
+            returnAmount,
+            data
+        );
     }
 
     /// Modifiers
 
-    modifier isValidRequest(bytes32 destChainIdBytes) {
+    modifier isValidRequest(bytes32 destChainIdBytes, uint8 txType) {
         if (!destDetails[destChainIdBytes].isSet)
             revert ICCTPBridge.CCTPNotSupported();
-        if (
-            destDetails[destChainIdBytes].fee != 0 &&
-            msg.value < destDetails[destChainIdBytes].fee
+        if (txType == 0 || txType == 1) {
+            if (
+                destDetails[destChainIdBytes].baseFee != 0 &&
+                msg.value < destDetails[destChainIdBytes].baseFee
+            ) revert ICCTPBridge.InvalidFee();
+        } else if (
+            msg.value <
+            destDetails[destChainIdBytes].baseFee +
+                destDetails[destChainIdBytes].ataCreationFee
         ) revert ICCTPBridge.InvalidFee();
         _;
     }
 
     /// Internals
-
     function _depositForBurn(
+        uint8 txType,
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes32 recipient,
-        uint256 amount
+        uint256 amount,
+        bytes memory data
     ) internal {
         IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
         uint64 nonce = tokenMessenger.depositForBurn(
@@ -166,13 +183,15 @@ contract CCTPBridge is
             usdc
         ); // it will emit event DepositForBurn, returns nonce
         emit iUSDCDeposited(
+            txType,
             partnerId,
             amount,
             destChainIdBytes,
             nonce,
             usdc,
             recipient,
-            msg.sender
+            msg.sender,
+            data
         );
     }
 

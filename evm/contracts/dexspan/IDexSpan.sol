@@ -129,7 +129,6 @@ abstract contract IDexSpan is DexSpanFlags {
         uint256 flags
     ) public view virtual returns (uint256 returnAmount);
 
-
     function swapInSameChain(
         address[] memory tokens,
         uint256 amount,

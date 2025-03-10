@@ -27,12 +27,6 @@ async function deployContract() {
   //@ts-ignore
   const chainConfig = gchainConfig[chainId];
 
-  const usdc = chainConfig.usdc
-    ? chainConfig.usdc
-    : "0x0000000000000000000000000000000000000000";
-  const usdcTokenMessenger = chainConfig.tokenMessenger
-    ? chainConfig.tokenMessenger
-    : "0x0000000000000000000000000000000000000000";
   const middleware = gchainConfig.middleware;
   const weth = chainConfig.weth;
   const gateway = chainConfig.gateway;
@@ -49,21 +43,14 @@ async function deployContract() {
 
   const constructorArguements = new ethers.AbiCoder()
     .encode(
-      ["address", "address", "address", "address", "bytes", "uint"],
-      [weth, gateway, usdc, usdcTokenMessenger, middleware, 50000],
+      ["address", "address", "bytes", "uint"],
+      [weth, gateway, middleware, 50000],
     )
     .slice(2);
 
   // cast abi-encode "constructor(address,address,address,address,bytes,uint)" 0xa1ea0b2354f5a344110af2b6ad68e75545009a03 0xfbe6d1e711cc2bc241dfa682cbbff6d68bf62e67 0x0000000000000000000000000000000000000000 0x0000000000000000000000000000000000000000 0x726f757465723137686c656c7263637875746e7065367530677732746b35326636656b7277656e6d7a39616d796868667371327632346d686b7a71757577753939 50000
 
-  const contract = await Contract.deploy(
-    weth,
-    gateway,
-    usdc,
-    usdcTokenMessenger,
-    middleware,
-    50000,
-  );
+  const contract = await Contract.deploy(weth, gateway, middleware, 50000);
   await contract.waitForDeployment();
   const assetForwarderAddress = await contract.getAddress();
   console.log("Contract deployed to: ", assetForwarderAddress);
