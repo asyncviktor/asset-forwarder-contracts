@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/security/PausableUpgradeable.sol";
@@ -11,7 +11,6 @@ import "./interfaces/IAssetForwarder.sol";
 import "./interfaces/IWETH.sol";
 import "./interfaces/ITokenMessenger.sol";
 import "./interfaces/IMessageHandler.sol";
-import "./MultiCaller.sol";
 
 contract AssetForwarderUpgradeable is
     Initializable,
@@ -19,21 +18,14 @@ contract AssetForwarderUpgradeable is
     AccessControlUpgradeable,
     UUPSUpgradeable,
     ReentrancyGuardUpgradeable,
-    IAssetForwarder,
-    MultiCaller
+    IAssetForwarder
 {
     using SafeERC20 for IERC20;
 
-    IWETH public wrappedNativeToken;
     bytes32 public routerMiddlewareBase;
     address public gatewayContract;
-    // address of USDC
-    address public usdc;
-    // USDC token messenger
-    ITokenMessenger public tokenMessenger;
 
     uint256 public depositNonce;
-    mapping(bytes32 => DestDetails) public destDetails;
     uint256 public constant MAX_TRANSFER_SIZE = 1e36;
     bytes32 public constant RESOURCE_SETTER = keccak256("RESOURCE_SETTER");
     bytes32 public constant PAUSER = keccak256("PAUSER");
@@ -42,7 +34,7 @@ contract AssetForwarderUpgradeable is
     uint256 public pauseStakeAmountMin;
     uint256 public pauseStakeAmountMax;
     uint256 public totalStakedAmount;
-    bool public isCommunityPauseEnabled = true;
+    bool public isCommunityPauseEnabled;
 
     address private constant NATIVE_ADDRESS =
         0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
@@ -64,30 +56,29 @@ contract AssetForwarderUpgradeable is
     }
 
     function initialize(
-        address _wrappedNativeTokenAddress,
         address _gatewayContract,
-        address _usdcAddress,
-        address _tokenMessenger,
-        bytes memory _routerMiddlewareBase,
-        uint _minGasThreshhold
+        string memory _routerMiddlewareBase,
+        uint _minGasThreshhold,
+        uint256 _depositNonce
     ) external initializer {
         // ACTIONS
         __ReentrancyGuard_init();
         __AccessControl_init();
         __Pausable_init();
-        wrappedNativeToken = IWETH(_wrappedNativeTokenAddress);
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
         gatewayContract = _gatewayContract;
-        usdc = _usdcAddress;
-        routerMiddlewareBase = keccak256(_routerMiddlewareBase);
+        routerMiddlewareBase = keccak256(bytes(_routerMiddlewareBase));
         MIN_GAS_THRESHHOLD = _minGasThreshhold;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(RESOURCE_SETTER, msg.sender);
         _grantRole(PAUSER, msg.sender);
+        depositNonce = _depositNonce;
+        isCommunityPauseEnabled = true;
     }
 
-    function _authorizeUpgrade(address newImplementation) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}
-    
+    function _authorizeUpgrade(
+        address newImplementation
+    ) internal virtual override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
     function update(
         uint index,
         address _gatewayContract,
@@ -109,15 +100,6 @@ contract AssetForwarderUpgradeable is
         }
     }
 
-    /// @notice Function used to set usdc token messenger address
-    /// @notice Only RESOURCE_SETTER can call this function
-    /// @param  _tokenMessenger address of token messenger
-    function updateTokenMessenger(
-        address _tokenMessenger
-    ) external onlyRole(RESOURCE_SETTER) {
-        tokenMessenger = ITokenMessenger(_tokenMessenger);
-    }
-
     function pause() external onlyRole(PAUSER) whenNotPaused {
         _pause();
     }
@@ -132,53 +114,6 @@ contract AssetForwarderUpgradeable is
         return token == NATIVE_ADDRESS;
     }
 
-    function setDestDetails(
-        bytes32[] memory _destChainIdBytes,
-        DestDetails[] memory _destDetails
-    ) public onlyRole(RESOURCE_SETTER) {
-        require(
-            _destChainIdBytes.length == _destDetails.length,
-            "invalid length"
-        );
-        for (uint256 idx = 0; idx < _destDetails.length; idx++) {
-            destDetails[_destChainIdBytes[idx]] = _destDetails[idx];
-        }
-    }
-
-    function iDepositUSDC(
-        uint256 partnerId,
-        bytes32 destChainIdBytes,
-        bytes32 recipient,
-        uint256 amount
-    ) external payable nonReentrant whenNotPaused {
-        require(
-            destDetails[destChainIdBytes].isSet && usdc != address(0),
-            "usdc not supported either on src on dst chain"
-        );
-        if (msg.value != destDetails[destChainIdBytes].fee) revert InvalidFee();
-        if (amount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
-
-        IERC20(usdc).safeTransferFrom(msg.sender, address(this), amount);
-        IERC20(usdc).safeIncreaseAllowance(address(tokenMessenger), amount);
-
-        uint64 nonce = tokenMessenger.depositForBurn(
-            amount,
-            destDetails[destChainIdBytes].domainId,
-            recipient,
-            usdc
-        ); // it will emit event DepositForBurn, returns nonce
-
-        emit iUSDCDeposited(
-            partnerId,
-            amount,
-            destChainIdBytes,
-            nonce,
-            usdc,
-            recipient,
-            msg.sender
-        );
-    }
-
     // TODO: Docs Update
     function iDeposit(
         DepositData memory depositData,
@@ -189,8 +124,6 @@ contract AssetForwarderUpgradeable is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -233,8 +166,6 @@ contract AssetForwarderUpgradeable is
         if (feeAmount > MAX_TRANSFER_SIZE) revert AmountTooLarge();
         if (isNative(srcToken)) {
             if (feeAmount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            srcToken = address(wrappedNativeToken);
         } else {
             IERC20(srcToken).safeTransferFrom(
                 msg.sender,
@@ -262,8 +193,6 @@ contract AssetForwarderUpgradeable is
 
         if (isNative(depositData.srcToken)) {
             if (depositData.amount != msg.value) revert InvalidAmount();
-            wrappedNativeToken.deposit{value: msg.value}(); // only amount should be deposited
-            depositData.srcToken = address(wrappedNativeToken);
         } else {
             IERC20(depositData.srcToken).safeTransferFrom(
                 msg.sender,
@@ -308,7 +237,9 @@ contract AssetForwarderUpgradeable is
             if (relayData.amount != msg.value) revert InvalidAmount();
 
             //slither-disable-next-line arbitrary-send-eth
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -319,6 +250,61 @@ contract AssetForwarderUpgradeable is
         }
 
         emit FundsPaid(messageHash, msg.sender, ++depositNonce);
+    }
+
+    function iRelayBatched(
+        RelayData[] memory relayData
+    ) external payable nonReentrant whenNotPaused {
+        //total amount of native tokens
+        uint256 totalNative;
+        uint256 dataLength = relayData.length;
+
+        for (uint i = 0; i < dataLength; i++) {
+            // Check is message is already executed
+            if (relayData[i].amount > MAX_TRANSFER_SIZE)
+                revert AmountTooLarge();
+
+            bytes32 messageHash = keccak256(
+                abi.encode(
+                    relayData[i].amount,
+                    relayData[i].srcChainId,
+                    relayData[i].depositId,
+                    relayData[i].destToken,
+                    relayData[i].recipient,
+                    address(this)
+                )
+            );
+            if (executeRecord[messageHash]) continue;
+            executeRecord[messageHash] = true;
+
+            if (isNative(relayData[i].destToken)) {
+                if ((totalNative + relayData[i].amount) > msg.value)
+                    revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
+            if (isNative(relayData[i].destToken)) {
+                //slither-disable-next-line arbitrary-send-eth
+                (bool success, ) = payable(relayData[i].recipient).call{
+                    value: relayData[i].amount
+                }("");
+                assert(success == true);
+            } else {
+                IERC20(relayData[i].destToken).safeTransferFrom(
+                    msg.sender,
+                    relayData[i].recipient,
+                    relayData[i].amount
+                );
+            }
+
+            emit FundsPaid(messageHash, msg.sender, ++depositNonce);
+        }
+        if (msg.value > totalNative) {
+            //transfer back to forwarder
+            (bool success, ) = payable(msg.sender).call{
+                value: msg.value - totalNative
+            }("");
+            require(success);
+        }
     }
 
     function iRelayMessage(
@@ -343,7 +329,9 @@ contract AssetForwarderUpgradeable is
 
         if (isNative(relayData.destToken)) {
             if (relayData.amount != msg.value) revert InvalidAmount();
-            (bool success, ) = payable(relayData.recipient).call{value: relayData.amount}("");
+            (bool success, ) = payable(relayData.recipient).call{
+                value: relayData.amount
+            }("");
             require(success == true);
         } else {
             IERC20(relayData.destToken).safeTransferFrom(
@@ -376,6 +364,85 @@ contract AssetForwarderUpgradeable is
         );
     }
 
+    function iRelayMessageBatched(
+        RelayDataMessage[] memory relayData
+    ) external payable nonReentrant whenNotPaused {
+        uint256 totalNative;
+        uint256 dataLength = relayData.length;
+        for (uint i = 0; i < dataLength; i++) {
+            if (relayData[i].amount > MAX_TRANSFER_SIZE)
+                revert AmountTooLarge();
+
+            // Check is message is already executed
+            bytes32 messageHash = keccak256(
+                abi.encode(
+                    relayData[i].amount,
+                    relayData[i].srcChainId,
+                    relayData[i].depositId,
+                    relayData[i].destToken,
+                    relayData[i].recipient,
+                    address(this),
+                    relayData[i].message
+                )
+            );
+            if (executeRecord[messageHash]) continue;
+            executeRecord[messageHash] = true;
+
+            if (isNative(relayData[i].destToken)) {
+                if ((totalNative + relayData[i].amount) > msg.value)
+                    revert InvalidAmount();
+                totalNative += relayData[i].amount;
+            }
+            if (isNative(relayData[i].destToken)) {
+                (bool success, ) = payable(relayData[i].recipient).call{
+                    value: relayData[i].amount
+                }("");
+                assert(success == true);
+            } else {
+                IERC20(relayData[i].destToken).safeTransferFrom(
+                    msg.sender,
+                    relayData[i].recipient,
+                    relayData[i].amount
+                );
+            }
+
+            bytes memory execData;
+            bool execFlag;
+            if (
+                isContract(relayData[i].recipient) &&
+                relayData[i].message.length > 0
+            ) {
+                (execFlag, execData) = relayData[i].recipient.call{
+                    gas: gasleft()
+                }(
+                    abi.encodeWithSelector(
+                        IMessageHandler.handleMessage.selector,
+                        relayData[i].destToken,
+                        relayData[i].amount,
+                        relayData[i].message
+                    )
+                );
+                // if (!execFlag && gasleft() < MIN_GAS_THRESHHOLD)
+                //     revert MessageExcecutionFailedWithLowGas();//@TODO: this check will fail in case of batched messages
+            }
+
+            emit FundsPaidWithMessage(
+                messageHash,
+                msg.sender,
+                ++depositNonce,
+                execFlag,
+                execData
+            );
+        }
+        if (msg.value > totalNative) {
+            //transfer back to forwarder
+            (bool success, ) = payable(msg.sender).call{
+                value: msg.value - totalNative
+            }("");
+            require(success);
+        }
+    }
+
     function iReceive(
         string calldata requestSender,
         bytes memory packet,
@@ -396,17 +463,28 @@ contract AssetForwarderUpgradeable is
 
         for (uint256 i = 0; i < count; i++) {
             if (!isNative(tokens[i]))
-                // Tron USDT mainnet token
-                if (tokens[i] == address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)) {
+                if (
+                    tokens[i] ==
+                    address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)
+                ) // Tron USDT mainnet token
+                {
                     // balance check will be handled by require operation
-                    (bool success, ) = tokens[i].call(abi.encodeWithSignature("transfer(address,uint256)", recipient, amounts[i]));
+                    (bool success, ) = tokens[i].call(
+                        abi.encodeWithSignature(
+                            "transfer(address,uint256)",
+                            recipient,
+                            amounts[i]
+                        )
+                    );
                     require(success == true);
                 } else {
                     IERC20(tokens[i]).safeTransfer(recipient, amounts[i]);
                     //slither-disable-next-line arbitrary-send-eth
                 }
             else {
-                (bool success, ) = payable(recipient).call{value: amounts[i]}("");
+                (bool success, ) = payable(recipient).call{value: amounts[i]}(
+                    ""
+                );
                 require(success == true);
             }
         }
@@ -430,7 +508,13 @@ contract AssetForwarderUpgradeable is
             (bool success, ) = payable(msg.sender).call{value: amount}("");
             require(success == true);
         } else {
-            token.call(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
+            token.call(
+                abi.encodeWithSignature(
+                    "transfer(address,uint256)",
+                    msg.sender,
+                    amount
+                )
+            );
         }
     }
 
@@ -465,7 +549,9 @@ contract AssetForwarderUpgradeable is
         );
         uint256 withdrawalAmount = totalStakedAmount;
         totalStakedAmount = 0;
-        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}("");
+        (bool success, ) = payable(msg.sender).call{value: withdrawalAmount}(
+            ""
+        );
         require(success == true);
     }
 }

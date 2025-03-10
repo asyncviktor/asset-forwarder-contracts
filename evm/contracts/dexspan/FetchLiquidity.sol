@@ -15,15 +15,15 @@ contract FetchLiquidity {
     using DisableFlags for uint256;
 
     IUniswapV2Factory internal constant uniswapV2 =
-        IUniswapV2Factory(0x689AbaeeEd3F0BB3585773192e23224CAC25Dd41);
+        IUniswapV2Factory(0x24F5Ac9A706De0cF795A8193F6AB3966B14ECfE6);
     IUniswapV2Factory internal constant dfynExchange =
-        IUniswapV2Factory(0xd590cC180601AEcD6eeADD9B7f2B7611519544f4);
+        IUniswapV2Factory(0x0000000000000000000000000000000000000000);
     IUniswapV2Factory internal constant pancakeSwap =
-        IUniswapV2Factory(0x1cc79ECb3a6f9B6d6FaF7298ec6D8667E814d592);
+        IUniswapV2Factory(0x0000000000000000000000000000000000000000);
     IUniswapV2Factory internal constant quickSwap =
-        IUniswapV2Factory(0x462C98Cae5AffEED576c98A55dAA922604e2D875);
+        IUniswapV2Factory(0x0000000000000000000000000000000000000000);
     IUniswapV2Factory internal constant sushiSwap =
-        IUniswapV2Factory(0xc35DADB65012eC5796536bD9864eD8773aBc74C4);
+        IUniswapV2Factory(0x0000000000000000000000000000000000000000);
 
     uint256 internal constant FLAG_ENABLE_DFYN = 1;
     uint256 internal constant FLAG_ENABLE_UNISWAP_V2 = 2;
