@@ -1,0 +1,10 @@
+build
+
+.env
+
+node_modules
+
+
+scripts/config/gateway.json
+deployment/deployments.json
+scripts/config/asset-forwarder.json

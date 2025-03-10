@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/utils/math/SafeMath.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -19,117 +19,8 @@ import "./libraries/TransferHelper.sol";
 import "./interface/IAugustusSwapper.sol";
 import "../interfaces/IAssetForwarder.sol";
 import "./interface/IEthHandler.sol";
-
+import "./DexSpanView.sol";
 import "../interfaces/IMessageHandler.sol";
-
-abstract contract IDexSpanView is DexSpanFlags {
-    function getExpectedReturn(
-        IERC20Upgradeable fromToken,
-        IERC20Upgradeable destToken,
-        uint256 amount,
-        uint256 parts,
-        uint256 flags
-    )
-        public
-        view
-        virtual
-        returns (uint256 returnAmount, uint256[] memory distribution);
-
-    function getExpectedReturnWithGas(
-        IERC20Upgradeable fromToken,
-        IERC20Upgradeable destToken,
-        uint256 amount,
-        uint256 parts,
-        uint256 flags,
-        uint256 destTokenEthPriceTimesGasPrice
-    )
-        public
-        view
-        virtual
-        returns (
-            uint256 returnAmount,
-            uint256 estimateGasAmount,
-            uint256[] memory distribution
-        );
-}
-
-library DisableFlags {
-    function check(uint256 flags, uint256 flag) internal pure returns (bool) {
-        return (flags & flag) != 0;
-    }
-}
-
-contract DexSpanRoot {
-    using SafeMath for uint256;
-    using DisableFlags for uint256;
-
-    using UniversalERC20 for IERC20Upgradeable;
-    using UniversalERC20 for IWETH;
-    using UniswapV2ExchangeLib for IUniswapV2Exchange;
-
-    uint256 internal constant DEXES_COUNT = 4;
-    uint256 internal constant DEXES_COUNT_UPDATED = 1;
-    IERC20Upgradeable internal ZERO_ADDRESS;
-
-    int256 internal constant VERY_NEGATIVE_VALUE = -1e72;
-    IWETH public wnativeAddress;
-    IERC20Upgradeable public nativeAddress;
-
-    function _findBestDistribution(
-        uint256 s, // parts
-        int256[][] memory amounts // exchangesReturns
-    )
-        internal
-        pure
-        returns (int256 returnAmount, uint256[] memory distribution)
-    {
-        uint256 n = amounts.length;
-
-        int256[][] memory answer = new int256[][](n); // int[n][s+1]
-        uint256[][] memory parent = new uint256[][](n); // int[n][s+1]
-
-        for (uint256 i; i < n; i++) {
-            answer[i] = new int256[](s + 1);
-            parent[i] = new uint256[](s + 1);
-        }
-
-        for (uint256 j; j <= s; j++) {
-            answer[0][j] = amounts[0][j];
-            for (uint256 i = 1; i < n; i++) {
-                answer[i][j] = -1e72;
-            }
-            parent[0][j] = 0;
-        }
-
-        for (uint256 i = 1; i < n; i++) {
-            for (uint256 j; j <= s; j++) {
-                answer[i][j] = answer[i - 1][j];
-                parent[i][j] = j;
-
-                for (uint256 k = 1; k <= j; k++) {
-                    if (answer[i - 1][j - k] + amounts[i][k] > answer[i][j]) {
-                        answer[i][j] = answer[i - 1][j - k] + amounts[i][k];
-                        parent[i][j] = j - k;
-                    }
-                }
-            }
-        }
-
-        distribution = new uint256[](DEXES_COUNT_UPDATED);
-
-        uint256 partsLeft = s;
-        for (uint256 curExchange = n - 1; partsLeft > 0; curExchange--) {
-            distribution[curExchange] =
-                partsLeft -
-                parent[curExchange][partsLeft];
-            partsLeft = parent[curExchange][partsLeft];
-        }
-
-        returnAmount = (answer[n - 1][s] == VERY_NEGATIVE_VALUE)
-            ? int256(0)
-            : answer[n - 1][s];
-    }
-}
 
 contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     using UniversalERC20 for IERC20Upgradeable;
@@ -180,17 +71,17 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
     event TransferOwnership(address newOwner);
     event ClaimOwnership(address newOwner);
 
-    error InavlidPool();
-    error InavlidCaller();
+    error InvalidPool();
+    error InvalidCaller();
     error ZeroAddress();
     error ZeroFlag();
-    error InvalidCaller();
     error RestrictNativeToken();
     error WrongTokenSent();
     error WrongDataLength();
     error AmountTooLow();
     error ExcecutionFailed();
     error AlreadyFactorySetter();
+    error InvalidDepositType();
     struct DexesArgs {
         IERC20Upgradeable factoryAddress;
         uint256 _exchangeCode;
@@ -200,6 +91,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable[] tokens;
         uint256 amount;
         uint256 minReturn;
+        uint256 destAmount;
         uint256[] flags;
         bytes[] dataTx;
         bool isWrapper;
@@ -240,7 +132,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
 
     function claimOwnership() external {
         if (newOwner != msg.sender) {
-            revert InavlidCaller();
+            revert InvalidCaller();
         }
         _setupRole(DEFAULT_ADMIN_ROLE, msg.sender);
         emit ClaimOwnership(msg.sender);
@@ -370,9 +262,9 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         uint256 partnerId,
         bytes32 destChainIdBytes,
         bytes calldata recipient,
+        uint8 depositType,
         uint256 feeAmount,
         bytes memory message,
-        bool isMessage,
         SwapParams memory swapData,
         address refundRecipient
     ) public payable {
@@ -388,8 +280,29 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         IERC20Upgradeable reserveToken = swapData.tokens[
             swapData.tokens.length - 1
         ];
-        uint256 amount = reserveToken.universalBalanceOf(address(this));
-        if (isMessage) {
+
+        // swapAndDeposit
+        if (depositType == 0) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
+            reserveToken.universalApprove(address(assetForwarder), amount);
+            assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
+                IAssetForwarder.DepositData(
+                    partnerId,
+                    amount,
+                    amount - feeAmount,
+                    address(reserveToken),
+                    refundRecipient,
+                    destChainIdBytes
+                ),
+                swapData.destToken,
+                recipient
+            );
+            return;
+        }
+
+        // swapAndDepositWithMessage
+        if (depositType == 1) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(
                 address(assetForwarder),
                 swapData.minReturn
@@ -400,7 +313,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                 IAssetForwarder.DepositData(
                     partnerId,
                     swapData.minReturn,
-                    swapData.minReturn - feeAmount,
+                    swapData.destAmount,
                     address(reserveToken),
                     refundRecipient,
                     destChainIdBytes
@@ -415,13 +328,16 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                     amount - swapData.minReturn
                 );
             }
-        } else {
+            return;
+        }
+        if (depositType == 2) {
+            uint256 amount = reserveToken.universalBalanceOf(address(this));
             reserveToken.universalApprove(address(assetForwarder), amount);
             assetForwarder.iDeposit{value: reserveToken.isETH() ? amount : 0}(
                 IAssetForwarder.DepositData(
                     partnerId,
                     amount,
-                    amount - feeAmount,
+                    swapData.destAmount,
                     address(reserveToken),
                     refundRecipient,
                     destChainIdBytes
@@ -429,7 +345,9 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
                 swapData.destToken,
                 recipient
             );
+            return;
         }
+        revert InvalidDepositType();
     }
 
     function messageHandler(
@@ -614,12 +532,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             return _swapOnUniswapV2;
         } else if (flag == 0x07D2) {
             return _swapOnParaswap; // 2002
-        } else if (flag == 0x03EA) {
-            return _swapOnOneInch; // 1002
-        } else if (flag == 0x0FA2) {
-            return _swapOnOpenocean; // 4002
-        } else if (flag == 0x0BBA) {
-            return _swapOnUniswapV3; // 3002
+        } else {
+            return _swapOnGenericAggregator;
         }
         revert("RA: Exchange not found");
     }
@@ -634,7 +548,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         _swapOnExchangeInternal(fromToken, destToken, amount, flags);
     }
 
-    function _swapOnUniswapV3(
+    function _swapOnGenericAggregator(
         IERC20Upgradeable fromToken,
         IERC20Upgradeable destToken,
         uint256 amount,
@@ -644,8 +558,8 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
         if (_data.length < 0) {
             revert WrongDataLength();
         }
-        address uniswapv3router = flagToAddress[flagCode];
-        if (uniswapv3router == address(0)) {
+        address aggregatorFactoryAddress = flagToAddress[flagCode];
+        if (aggregatorFactoryAddress == address(0)) {
             revert ZeroAddress();
         }
         if (fromToken.isETH()) {
@@ -656,68 +570,10 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             ? wnativeAddress
             : fromToken;
 
-        fromTokenReal.universalApprove(address(uniswapv3router), amount);
+        fromTokenReal.universalApprove(address(aggregatorFactoryAddress), amount);
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, ) = address(uniswapv3router).call(_data);
+        (bool success, ) = address(aggregatorFactoryAddress).call(_data);
         if (!success) revert ExcecutionFailed();
-    }
-
-    function _swapOnOpenocean(
-        IERC20Upgradeable fromToken,
-        IERC20Upgradeable destToken,
-        uint256 amount,
-        bytes memory _data,
-        uint256 flagCode
-    ) internal {
-        if (_data.length < 0) {
-            revert WrongDataLength();
-        }
-        address openoceanSwap = flagToAddress[flagCode];
-        if (openoceanSwap == address(0)) {
-            revert ZeroAddress();
-        }
-
-        if (fromToken.isETH()) {
-            wnativeAddress.deposit{value: amount}();
-        }
-        IERC20Upgradeable fromTokenReal = fromToken.isETH()
-            ? wnativeAddress
-            : fromToken;
-        fromTokenReal.universalApprove(address(openoceanSwap), amount);
-        // solhint-disable-next-line avoid-low-level-calls
-        (bool success, ) = address(openoceanSwap).call(_data);
-        if (!success) {
-            revert ExcecutionFailed();
-        }
-    }
-
-    function _swapOnOneInch(
-        IERC20Upgradeable fromToken,
-        IERC20Upgradeable destToken,
-        uint256 amount,
-        bytes memory _data,
-        uint256 flagCode
-    ) internal {
-        if (_data.length < 0) {
-            revert WrongDataLength();
-        }
-        address oneInchSwap = flagToAddress[flagCode];
-        if (oneInchSwap == address(0)) {
-            revert ZeroAddress();
-        }
-
-        if (fromToken.isETH()) {
-            wnativeAddress.deposit{value: amount}();
-        }
-        IERC20Upgradeable fromTokenReal = fromToken.isETH()
-            ? wnativeAddress
-            : fromToken;
-        fromTokenReal.universalApprove(address(oneInchSwap), amount);
-        // solhint-disable-next-line avoid-low-level-calls
-        (bool success, ) = address(oneInchSwap).call(_data);
-        if (!success) {
-            revert ExcecutionFailed();
-        }
     }
 
     function _swapOnParaswap(
@@ -778,7 +634,7 @@ contract DexSpan is DexSpanFlags, DexSpanRoot, AccessControl, Multicall {
             return amount;
         }
         IUniswapV2Exchange pool = factory.getPair(fromTokenReal, toTokenReal);
-        if (address(pool) == address(0)) revert InavlidPool();
+        if (address(pool) == address(0)) revert InvalidPool();
         bool needSync;
         bool needSkim;
         (returnAmount, needSync, needSkim) = pool.getReturn(

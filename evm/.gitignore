@@ -25,5 +25,10 @@ build/contracts
 
 temp.txt
 
-artifacts-zk
+artifacts
+artifacts-zk/
 cache-zk
+typechain-types
+
+
+artifacts

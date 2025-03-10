@@ -215,6 +215,7 @@ async fn test_token_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), anyh
         token.id().clone(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
     );
 
     root_account
@@ -313,6 +314,7 @@ async fn cannot_deposit_if_contract_is_paused(
         token.id().clone(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
     );
 
     root_account
@@ -410,6 +412,7 @@ async fn cannot_deposit_if_amount_too_large(
         token.id().clone(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
     );
 
     root_account
@@ -589,6 +592,7 @@ async fn cannot_deposit_if_invalid_tx_type(
         token.id().clone(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
     );
 
     let tx = root_account
@@ -664,6 +668,7 @@ async fn test_native_deposit(worker: &Worker<Sandbox>) -> anyhow::Result<(), any
         AccountId::from_str("native").unwrap(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
     );
 
     root_account
@@ -729,6 +734,7 @@ async fn test_deposit_with_message(worker: &Worker<Sandbox>) -> anyhow::Result<(
         AccountId::from_str("native").unwrap(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
         message,
     );
 
@@ -817,6 +823,7 @@ async fn test_deposit_token_with_message(
         token.id().clone(),
         dest_amount,
         dest_token,
+        root_account.id().clone(),
         vec![1, 2, 3, 4, 55],
     );
 
@@ -1178,6 +1185,7 @@ fn get_isend_payload(
     src_token: AccountId,
     dest_amount: U128,
     dest_token: Vec<u8>,
+    refund_recipient: AccountId,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
     let partner_id_token: Token = Token::Uint(U256::from(u128::from(partner_id.clone())));
@@ -1186,15 +1194,19 @@ fn get_isend_payload(
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
     let dest_token_token: Token = Token::Bytes(dest_token);
+    let refund_recipient_token: Token = Token::String(refund_recipient.to_string());
 
     encode(&[
         request_type_token,
-        partner_id_token,
-        dest_chain_id_bytes_token,
-        recipient_token,
-        src_token_token,
-        dest_amount_token,
+        Token::Tuple(vec![
+            partner_id_token,
+            dest_amount_token,
+            src_token_token,
+            refund_recipient_token,
+            dest_chain_id_bytes_token,
+        ]),
         dest_token_token,
+        recipient_token,
     ])
 }
 
@@ -1206,6 +1218,7 @@ fn get_isend_with_message_payload(
     src_token: AccountId,
     dest_amount: U128,
     dest_token: Vec<u8>,
+    refund_recipient: AccountId,
     message: Vec<u8>,
 ) -> Vec<u8> {
     let request_type_token: Token = Token::Uint(U256::from(tx_type.0));
@@ -1215,16 +1228,20 @@ fn get_isend_with_message_payload(
     let src_token_token: Token = Token::String(src_token.to_string());
     let dest_amount_token: Token = Token::Uint(U256::from(u128::from(dest_amount.clone())));
     let dest_token_token: Token = Token::Bytes(dest_token);
+    let refund_recipient_token: Token = Token::String(refund_recipient.to_string());
     let message_token: Token = Token::Bytes(message);
 
     encode(&[
         request_type_token,
-        partner_id_token,
-        dest_chain_id_bytes_token,
-        recipient_token,
-        src_token_token,
-        dest_amount_token,
+        Token::Tuple(vec![
+            partner_id_token,
+            dest_amount_token,
+            src_token_token,
+            refund_recipient_token,
+            dest_chain_id_bytes_token,
+        ]),
         dest_token_token,
+        recipient_token,
         message_token,
     ])
 }

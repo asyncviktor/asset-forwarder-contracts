@@ -41,15 +41,23 @@ export async function isend(
 
   const abiCoder = new ethers.AbiCoder();
   const msg = abiCoder.encode(
-    ["uint64", "uint128", "bytes32", "bytes", "string", "uint256", "bytes"],
+    [
+      "uint64",
+      "tuple(uint128,uint256,string,string,bytes32)",
+      "bytes",
+      "bytes",
+    ],
     [
       1, // request-type
-      1, // partner_id
-      "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
-      "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
-      token, //token
-      dest_amount,
+      [
+        1, // partner_id
+        dest_amount,
+        token, // token
+        account.accountId, // refund_recipient,
+        "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
+      ],
       dest_token,
+      "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
     ]
   );
 
@@ -111,22 +119,22 @@ export async function isend_with_message(
   const msg = abiCoder.encode(
     [
       "uint64",
-      "uint128",
-      "bytes32",
+      "tuple(uint128,uint256,string,string,bytes32)",
       "bytes",
-      "string",
-      "uint256",
       "bytes",
       "bytes",
     ],
     [
       2, // request-type
-      1, // partner_id
-      "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
-      "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
-      token, //token
-      dest_amount,
+      [
+        1, // partner_id
+        dest_amount,
+        token, //token
+        account.accountId, //refund_recipient,
+        "0x3433313133000000000000000000000000000000000000000000000000000000", // chain_id_bytes
+      ],
       dest_token,
+      "0x1C609537a32630c054202e2B089B9Da268667C5D", // recipient
       "0x3433313133000000000000000000000000000000000000000000000000000000", //meassge
     ]
   );

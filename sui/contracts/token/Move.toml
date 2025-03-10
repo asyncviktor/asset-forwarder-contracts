@@ -1,0 +1,13 @@
+[package]
+name = "token"
+version = "1.0.0"
+edition = "2024.beta"                                         # To use the Move 2024 edition, currently in alpha
+license = "MIT"                                               # e.g., "MIT", "GPL", "Apache 2.0"
+authors = ["Priyanshu Mishra (priyanshu@routerprotocol.com)"]
+published-at = "0xaac436889102934ce0f8b6477d2c9f3dfec295824fbf0a9a344a5e50f6eb2061"
+
+[dependencies]
+Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "framework/testnet" }
+
+[addresses]
+token = "0xaac436889102934ce0f8b6477d2c9f3dfec295824fbf0a9a344a5e50f6eb2061"

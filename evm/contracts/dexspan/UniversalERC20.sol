@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts-upgradeable/utils/math/SafeMathUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
@@ -25,7 +25,9 @@ library UniversalERC20 {
         }
 
         if (isETH(token)) {
-            (bool success, ) = payable(address(uint160(to))).call{value: amount}("");
+            (bool success, ) = payable(address(uint160(to))).call{
+                value: amount
+            }("");
             assert(success == true);
         } else {
             TransferHelper.safeTransfer(address(token), to, amount);
@@ -49,11 +51,15 @@ library UniversalERC20 {
                 "Wrong usage of ETH.universalTransferFrom()"
             );
             if (to != address(this)) {
-                (bool success, ) = payable(address(uint160(to))).call{value: amount}("");
+                (bool success, ) = payable(address(uint160(to))).call{
+                    value: amount
+                }("");
                 assert(success == true);
             }
             if (msg.value > amount) {
-                (bool success, ) = payable(msg.sender).call{value: msg.value.sub(amount)}("");
+                (bool success, ) = payable(msg.sender).call{
+                    value: msg.value.sub(amount)
+                }("");
                 assert(success == true);
             }
         } else {
@@ -72,7 +78,9 @@ library UniversalERC20 {
         if (isETH(token)) {
             if (msg.value > amount) {
                 // Return remainder if exist
-                (bool success, ) = payable(msg.sender).call{value: msg.value.sub(amount)}("");
+                (bool success, ) = payable(msg.sender).call{
+                    value: msg.value.sub(amount)
+                }("");
                 assert(success == true);
             }
         } else {

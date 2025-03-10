@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts-upgradeable/token/ERC20/IERC20Upgradeable.sol";
 
@@ -128,4 +128,15 @@ abstract contract IDexSpan is DexSpanFlags {
         uint256 parts,
         uint256 flags
     ) public view virtual returns (uint256 returnAmount);
+
+    function swapInSameChain(
+        address[] memory tokens,
+        uint256 amount,
+        uint256 minReturn,
+        uint256[] memory flags,
+        bytes[] memory dataTx,
+        bool isWrapper,
+        address recipient,
+        uint256 widgetID
+    ) public payable virtual returns (uint256 returnAmount);
 }

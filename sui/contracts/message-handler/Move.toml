@@ -1,0 +1,15 @@
+[package]
+name = "message_handler"
+version = "1.0.0"
+edition = "2024.beta"                                         # To use the Move 2024 edition, currently in alpha
+license = "MIT"                                               # e.g., "MIT", "GPL", "Apache 2.0"
+authors = ["Priyanshu Mishra (priyanshu@routerprotocol.com)"]
+published-at = "0x821df3309556c6b8e35bf230226d8d41b3dbb3590179bf3f70a2903ee3fb57fc"
+
+[dependencies]
+Sui = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-framework/packages/sui-framework", rev = "framework/testnet" }
+asset_forwarder = { local = "./../asset-forwarder" }
+router_protocol = { git = "https://github.com/router-protocol/router-gateway-contracts.git", subdir = "sui/contracts/router-protocol", rev = "feat/sui" }
+
+[addresses]
+message_handler = "0x821df3309556c6b8e35bf230226d8d41b3dbb3590179bf3f70a2903ee3fb57fc"

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-pragma solidity 0.8.18;
+pragma solidity ^0.8.20;
 
 // helper methods for interacting with ERC20 tokens and sending ETH that do not consistently return true/false
 library TransferHelper {
@@ -16,14 +15,23 @@ library TransferHelper {
     }
 
     function safeTransfer(address token, address to, uint256 value) internal {
-        // bytes4(keccak256(bytes('transfer(address,uint256)')));
-        (bool success, bytes memory data) = token.call(
-            abi.encodeWithSelector(0xa9059cbb, to, value)
-        );
-        require(
-            success && (data.length == 0 || abi.decode(data, (bool))),
-            "TransferHelper::safeTransfer: transfer failed"
-        );
+        // Tron USDT mainnet token
+        if (token == address(0xa614f803B6FD780986A42c78Ec9c7f77e6DeD13C)) {
+            // balance check will be handled by require operation
+            (bool success, ) = token.call(
+                abi.encodeWithSignature("transfer(address,uint256)", to, value)
+            );
+            require(success == true);
+        } else {
+            // bytes4(keccak256(bytes('transfer(address,uint256)')));
+            (bool success, bytes memory data) = token.call(
+                abi.encodeWithSelector(0xa9059cbb, to, value)
+            );
+            require(
+                success && (data.length == 0 || abi.decode(data, (bool))),
+                "TransferHelper::safeTransfer: transfer failed"
+            );
+        }
     }
 
     function safeTransferFrom(
