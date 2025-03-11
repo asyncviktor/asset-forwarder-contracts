@@ -98,7 +98,7 @@ pub fn load_and_remove_awaiting_ibc_transfer(
     Ok(data)
 }
 pub fn load_awaiting_ibc_transfer(
-    storage: &mut dyn Storage,
+    storage: &dyn Storage,
     channel: &str,
     sequence: u64,
 ) -> StdResult<IbcTransferState> {

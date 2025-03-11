@@ -1,9 +1,9 @@
-use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128};
+use cosmwasm_std::{Binary, StdResult, Deps, to_json_binary, Uint128, Order};
 
 use crate::state::{
     EXECUTE_RECORD, IS_PAUSED, IBC_RELAYER_INCENTIVE, CONFIG,
     TOTAL_STAKE_AMOUNT, TOKEN_TRANSFER_CHANNELS, IS_COMMUNITY_PAUSED_ENABLED,
-    PACKET_STATUS, PacketInfo, DEPOSIT_NONCE,
+    PACKET_STATUS, PacketInfo, DEPOSIT_NONCE, PacketStatus,
 };
 use crate::contract::DEFAULT_INCENTIVE;
 use hex;
@@ -27,6 +27,7 @@ pub fn handle_query_msg(
         QueryMsg::PacketStatus { nonce } => to_json_binary(&get_packet_status(deps, nonce)?),
         QueryMsg::Config {} => to_json_binary(&get_config(deps)?),
         QueryMsg::LatestDepositNonce {} => to_json_binary(&get_latest_deposit_nonce(deps)?),
+        QueryMsg::QueryAllPendingNonces { } => to_json_binary(&get_all_pending_nonces(deps)?)
     }
 }
 
@@ -83,4 +84,26 @@ pub fn get_latest_deposit_nonce(deps: Deps) -> StdResult<u64> {
     let deposit_nonce = DEPOSIT_NONCE.load(deps.storage)?;
 
     Ok(deposit_nonce)
+}
+
+pub fn get_all_pending_nonces(deps: Deps) -> StdResult<Vec<u64>> {
+    let iter = PACKET_STATUS.range(deps.storage, None, None, Order::Descending);
+    let mut pending_nonces: Vec<u64> = vec![];
+
+    for item in iter {
+        let (key, value) = item?;
+        
+        if value.status == PacketStatus::Expired {
+            let sequence = value.sequence;
+            let channel = value.channel;
+
+            if sequence.is_none() || channel.is_none() {
+                continue;
+            }
+
+            pending_nonces.push(key)
+        }
+    }
+
+    Ok(pending_nonces)
 }
