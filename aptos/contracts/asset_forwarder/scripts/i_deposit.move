@@ -4,8 +4,8 @@ script {
     use aptos_framework::primary_fungible_store;
     use asset_forwarder::asset_forwarder;
 
-    fun i_deposit_message(
-        caller: &signer,
+    fun i_deposit(
+        caller:&signer,
         token: address,
         amount: u64,
         // Deposit Data
@@ -15,8 +15,7 @@ script {
         dest_chain_id_bytes: vector<u8>,
         // Bytes
         dst_token: vector<u8>,
-        recipient: vector<u8>,
-        message: vector<u8>
+        recipient: vector<u8>
     ) {
         let asset;
         if (token == @native_token_metadata_address) {
@@ -29,16 +28,14 @@ script {
             let token_obj: Object<Metadata> = object::address_to_object(token);
             asset = primary_fungible_store::withdraw(caller, token_obj, amount);
         };
-        asset_forwarder::i_deposit_message(
-            caller,
+        asset_forwarder::i_deposit(
             asset,
             partner_id,
             dest_amount,
             refund_recipient,
             dest_chain_id_bytes,
             dst_token,
-            recipient,
-            message
+            recipient
         );
     }
 }

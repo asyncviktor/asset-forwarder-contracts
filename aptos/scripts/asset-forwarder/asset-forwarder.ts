@@ -34,16 +34,17 @@ export async function ifn() {
     const keypair = Account.fromPrivateKey({
       privateKey: new Ed25519PrivateKey(private_key),
     });
-    // await moveBuildScripts("asset-forwarder");
     // return;
     switch (type) {
-      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade" --net testnet
-      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade" --net testnet --upgrade true --package_id 0x68b8a0d95f59ca2631b59c2751331b196083bbab92f795301ab77a58c3029cc6
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade"  --package_name asset_forwarder --net testnet --router_protocol 0xeb5255c6f0b6f14341e810ca6b5b82ea61da6283e99ffeb07653faab227c00ea --gateway 0xc295de8a1652ed446a317829858f672948a193644cdf57ac5d507352d55702ab
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade"  --package_name message_handler --net testnet --asset_forwarder 0xf11f67075a144b08017fc479ea1556cc8920286d3a897201551b939a64e8335c --router_protocol 0xeb5255c6f0b6f14341e810ca6b5b82ea61da6283e99ffeb07653faab227c00ea --gateway 0xc295de8a1652ed446a317829858f672948a193644cdf57ac5d507352d55702ab
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade"  --package_name asset_forwarder --net testnet --upgrade true package_id 0x5b9435d992c47f18d2c59aeefa96f9ce672b0c6420152dee6161002f53a5d517 --router_protocol 0xeb5255c6f0b6f14341e810ca6b5b82ea61da6283e99ffeb07653faab227c00ea --gateway 0xc295de8a1652ed446a317829858f672948a193644cdf57ac5d507352d55702ab
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "publish_or_upgrade"  --package_name message_handler --net testnet --upgrade true package_id  --asset_forwarder 0x5b9435d992c47f18d2c59aeefa96f9ce672b0c6420152dee6161002f53a5d517 --router_protocol 0xeb5255c6f0b6f14341e810ca6b5b82ea61da6283e99ffeb07653faab227c00ea --gateway 0xc295de8a1652ed446a317829858f672948a193644cdf57ac5d507352d55702ab
       case "publish_or_upgrade": {
         await publish_or_upgrade(client, keypair);
         break;
       }
-      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "initialize" --net testnet --package_id 0x68b8a0d95f59ca2631b59c2751331b196083bbab92f795301ab77a58c3029cc6 --package_name asset_forwarder --router_middleware_base router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk
+      //NOTE: ts-node ./scripts/asset-forwarder/asset-forwarder.ts --type "initialize" --net testnet --package_id 0xf11f67075a144b08017fc479ea1556cc8920286d3a897201551b939a64e8335c --package_name asset_forwarder --router_middleware_base router14hj2tavq8fpesdwxxcu44rty3hh90vhujrvcmstl4zr3txmfvw9s00ztvk
       case "initialize": {
         await initialize(client, keypair);
         break;

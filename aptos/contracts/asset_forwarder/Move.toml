@@ -1,5 +1,5 @@
 [package]
-name = "asset-forwarder"
+name = "asset_forwarder"
 version = "1.0.0"
 upgrade_policy = "compatible"
 authors = ["Priyanshu Mishra <priyanshu@routerprotocol.com>"]
@@ -19,7 +19,7 @@ gateway = { git = "https://github.com/router-protocol/router-gateway-contracts",
 [dev-dependencies]
 
 [dev-addresses]
-asset_forwarder = "0x68b8a0d95f59ca2631b59c2751331b196083bbab92f795301ab77a58c3029cc6"
+asset_forwarder = "0xf11f67075a144b08017fc479ea1556cc8920286d3a897201551b939a64e8335c"
 deployer = "0x8669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d62"
-gateway = "0x2669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d65"
+gateway = "0xc295de8a1652ed446a317829858f672948a193644cdf57ac5d507352d55702ab"
 router_protocol = "0x8669af6c531f7da9f2ec956f3a2e175ef3d2339fafc7a7e7792187f3aef44d75"

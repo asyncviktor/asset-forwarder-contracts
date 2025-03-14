@@ -1,6 +1,5 @@
 module asset_forwarder::pending_requests {
     use std::signer;
-    use std::vector;
     use std::string::String;
     use aptos_std::smart_table;
     use aptos_std::smart_vector;
@@ -139,7 +138,7 @@ module asset_forwarder::pending_requests {
             request.dapp_signer,
             &message_hash
         );
-        destroy_execut_i_relay_message(
+        destroy_execute_i_relay_message(
             smart_table::remove(&mut state.i_relay_message_requests, message_hash)
         );
     }
@@ -148,7 +147,7 @@ module asset_forwarder::pending_requests {
     // Internal
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    fun destroy_execut_i_relay_message(v: ExecuteIRelayMessage) {
+    fun destroy_execute_i_relay_message(v: ExecuteIRelayMessage) {
         let ExecuteIRelayMessage {
                 message_hash: _,
                 dapp_signer: _,

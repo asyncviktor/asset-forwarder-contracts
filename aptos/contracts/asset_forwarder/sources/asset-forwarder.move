@@ -81,7 +81,6 @@ module asset_forwarder::asset_forwarder {
     }
 
     public fun i_deposit(
-        caller: &signer,
         asset: FungibleAsset,
         // Deposit Data
         partner_id: u128,
@@ -112,7 +111,6 @@ module asset_forwarder::asset_forwarder {
     }
 
     public fun i_deposit_message(
-        caller: &signer,
         asset: FungibleAsset,
         // Deposit Data
         partner_id: u128,

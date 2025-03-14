@@ -20,13 +20,19 @@ import { getIReceivePacket, getIRelayMessageHash } from "./utils";
 import assert from "assert";
 
 const filePath = "contracts";
-const packageName = "asset-forwarder";
-
 export async function publish_or_upgrade(
   client: Aptos,
   account: Ed25519Account
 ) {
-  let { net, upgrade, package_id } = parseCommandLineArgs();
+  let {
+    net,
+    upgrade,
+    package_name,
+    package_id,
+    router_protocol,
+    gateway,
+    asset_forwarder,
+  } = parseCommandLineArgs();
   // Artifacts to be generated when building the package
 
   // Which artifacts to include in the package. This can be one of `none`, `sparse`, and `all`. `none` is
@@ -41,14 +47,30 @@ export async function publish_or_upgrade(
   const includedArtifacts = "sparse";
   const response = await buildAndPublishOrUpgradePackage(
     client,
-    `${filePath}/${packageName}/`,
+    `${filePath}/${package_name}/`,
     account,
-    "asset_forwarder", //package name
+    package_name,
     [
       {
         name: "deployer",
         address: account.accountAddress.toString(),
       },
+      {
+        name: "router_protocol",
+        address: router_protocol,
+      },
+      {
+        name: "gateway",
+        address: gateway,
+      },
+      ...(package_name == "message_handler"
+        ? [
+            {
+              name: "asset_forwarder",
+              address: asset_forwarder,
+            },
+          ]
+        : []),
     ],
     includedArtifacts,
     getBoolean(upgrade),
@@ -343,6 +365,8 @@ export async function i_relay(
 }
 
 export async function i_receive(client: Aptos, account: Ed25519Account) {
+  // client.transaction.build.scriptComposer()
+
   let { net, package_id, recipient, tokens, amounts } = parseCommandLineArgs();
   recipient = recipient ? recipient : account.accountAddress;
   tokens = tokens.toString().split(",");
