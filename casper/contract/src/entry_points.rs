@@ -138,6 +138,21 @@ pub fn get_execute_record() -> EntryPoint {
     )
 }
 
+pub fn withdraw() -> EntryPoint {
+    EntryPoint::new(
+        String::from("withdraw_funds"),
+        vec![
+            Parameter::new("token", CLType::Key),
+            Parameter::new("amount", CLType::U256),
+            Parameter::new("recipient", CLType::Key),
+        ],
+        CLType::Unit,
+        EntryPointAccess::Public,
+        EntryPointType::Called,
+        casper_types::EntryPointPayment::Caller,
+    )
+}
+
 pub fn entry_points() -> EntryPoints {
     let mut entry_points = EntryPoints::new();
     entry_points.add_entry_point(init());
@@ -148,5 +163,6 @@ pub fn entry_points() -> EntryPoints {
     entry_points.add_entry_point(i_relay());
     entry_points.add_entry_point(i_relay_with_message());
     entry_points.add_entry_point(i_receive());
+    entry_points.add_entry_point(withdraw());
     entry_points
 }
