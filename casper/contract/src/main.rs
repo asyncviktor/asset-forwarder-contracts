@@ -130,7 +130,34 @@ pub extern "C" fn set_dest_details() {
 }
 
 #[no_mangle]
+pub extern "C" fn pause() {
+    // Verify caller is admin
+    check_admin_account();
+
+    let pause_key = runtime::get_key(constants::IS_PAUSED)
+        .unwrap_or_revert_with(ApiError::GetKey)
+        .into_uref()
+        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
+
+    storage::write(pause_key, true);
+}
+
+#[no_mangle]
+pub extern "C" fn unpause() {
+    check_admin_account();
+    let pause_key = runtime::get_key(constants::IS_PAUSED)
+        .unwrap_or_revert_with(ApiError::GetKey)
+        .into_uref()
+        .unwrap_or_revert_with(ApiError::UnexpectedKeyVariant);
+    storage::write(pause_key, false);
+}
+
+#[no_mangle]
 pub extern "C" fn i_deposit() {
+    let is_paused: bool = get_stored_value(constants::IS_PAUSED);
+    if is_paused {
+        runtime::revert(AssetForwarderError::ContractPaused);
+    }
     let partner_id: U128 = runtime::get_named_arg("partner_id");
     let src_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("src_token")
         .into_entity_hash()
@@ -187,6 +214,10 @@ pub extern "C" fn i_deposit() {
 
 #[no_mangle]
 pub extern "C" fn i_deposit_with_message() {
+    let is_paused: bool = get_stored_value(constants::IS_PAUSED);
+    if is_paused {
+        runtime::revert(AssetForwarderError::ContractPaused);
+    }
     let partner_id: U128 = runtime::get_named_arg("partner_id");
     let src_token_hash: AddressableEntityHash = runtime::get_named_arg::<Key>("src_token")
         .into_entity_hash()
@@ -253,6 +284,10 @@ pub extern "C" fn i_deposit_with_message() {
 
 #[no_mangle]
 pub extern "C" fn i_relay() {
+    let is_paused: bool = get_stored_value(constants::IS_PAUSED);
+    if is_paused {
+        runtime::revert(AssetForwarderError::ContractPaused);
+    }
     let amount: U128 = runtime::get_named_arg("amount");
     let src_chain_id: Bytes32 = runtime::get_named_arg("src_chain_id");
     let deposit_id: U128 = runtime::get_named_arg("deposit_id");
@@ -339,6 +374,10 @@ pub extern "C" fn i_relay() {
 
 #[no_mangle]
 pub extern "C" fn i_relay_with_message() {
+    let is_paused: bool = get_stored_value(constants::IS_PAUSED);
+    if is_paused {
+        runtime::revert(AssetForwarderError::ContractPaused);
+    }
     let amount: U128 = runtime::get_named_arg("amount");
     let src_chain_id: Bytes32 = runtime::get_named_arg("src_chain_id");
     let deposit_id: U128 = runtime::get_named_arg("deposit_id");
@@ -489,6 +528,10 @@ pub fn decode_packet(packet_bytes: Bytes) -> (Key, Vec<String>, Vec<U256>) {
 
 #[no_mangle]
 pub extern "C" fn i_receive() {
+    let is_paused: bool = get_stored_value(constants::IS_PAUSED);
+    if is_paused {
+        runtime::revert(AssetForwarderError::ContractPaused);
+    }
     let request_sender: String = runtime::get_named_arg("request_sender");
     let packet: Bytes = runtime::get_named_arg("packet");
     let caller = runtime::get_caller();
@@ -550,6 +593,7 @@ pub extern "C" fn init() {
     ensure_not_init();
 
     runtime::put_key(constants::INITIALIZED, storage::new_uref(true).into());
+    runtime::put_key(constants::IS_PAUSED, storage::new_uref(false).into());
     events::init_events();
 }
 

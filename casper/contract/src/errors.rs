@@ -20,6 +20,7 @@ pub enum AssetForwarderError {
     MissingContractHashForUpgrade = 17,
     FailedToDisableContractVersion = 18,
     AlreadyInitialized = 19,
+    ContractPaused = 20,
 }
 
 impl From<AssetForwarderError> for ApiError {

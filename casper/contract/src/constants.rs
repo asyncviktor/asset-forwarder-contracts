@@ -10,6 +10,7 @@ pub mod init {
     pub const INSTALLER: &str = "installer";
 }
 
+pub const IS_PAUSED: &str = "is_paused";
 pub const INITIALIZED: &str = "initialized";
 pub const I_DEPOSIT_ENTRYPOINT: &str = "i_deposit";
 pub const I_DEPOSIT_WITH_MESSAGE_ENTRYPOINT: &str = "i_deposit_with_message";
